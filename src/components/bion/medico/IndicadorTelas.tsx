@@ -25,7 +25,6 @@ export function IndicadorTelas({
   if (oculto || painel !== 1) return null;
   return (
     <nav
-      key={`s-${secao}`}
       aria-label="Seções do início"
       className="bm-indicador absolute right-1 top-[calc(50%-1.375rem)] -translate-y-1/2 z-20 flex flex-col items-center rounded-full bg-white/90 py-1 shadow-sm dark:bg-[#181b20]/90"
     >
@@ -36,7 +35,8 @@ export function IndicadorTelas({
           onClick={() => onSecao(i)}
           aria-label={`Ir para ${r}`}
           aria-current={secao === i ? "true" : undefined}
-          className="px-[3px] py-1"
+          // M-04: alvo de 24×24 (WCAG 2.5.8); o ponto visível continua 6 px.
+          className="flex h-6 w-6 items-center justify-center"
         >
           <span
             className={`block w-1.5 rounded-full transition-all ${

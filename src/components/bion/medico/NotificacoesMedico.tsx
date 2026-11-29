@@ -118,7 +118,11 @@ export function NotificacoesMedico({ onNavegar }: { onNavegar: (tipo: NotifTipo)
                 {n.lida ? (
                   <Check className="w-4 h-4 shrink-0 mt-1 text-bion-ink/75 dark:text-bion-paper/50" aria-hidden />
                 ) : (
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0 mt-2" aria-label="Não lida" />
+                  // L-10: aria-label em <span> sem role não é anunciado.
+                  <>
+                    <span aria-hidden className="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0 mt-2" />
+                    <span className="sr-only">Não lida</span>
+                  </>
                 )}
               </button>
             );

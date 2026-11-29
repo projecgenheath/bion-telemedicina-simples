@@ -850,17 +850,23 @@ export function ProntuarioPaciente({
                 {agruparEmissoes(docs).map((entrada) => {
                   const d0 = entrada.docs[0];
                   const aberto = relAberto === `d-${entrada.chave}`;
+                  // M-12: numa receita agrupada, item cancelado não aparecia no
+                  // cabeçalho — 1 de 3 cancelada parecia receita ativa.
+                  const cancelados = entrada.docs.filter(documentoCancelado).length;
                   return (
                     <li key={entrada.chave} className="bm2-ficha-rel">
                       <div className="bm2-ficha-rel-linha">
                         <div className="min-w-0">
                           <div className="bm2-ficha-rel-nome">
                             {d0.titulo}
-                            {entrada.docs.length === 1 ? <SeloCancelado d={d0} /> : null}
+                            {entrada.docs.length === 1 || cancelados === entrada.docs.length ? <SeloCancelado d={d0} /> : null}
                           </div>
                           <div className="bm2-ficha-rel-sub">
                             {d0.criadoEm ? fmtData(d0.criadoEm) : d0.data} · {ROTULO_DOC[d0.tipo]}
                             {entrada.docs.length > 1 ? ` · ${entrada.docs.length} medicamentos` : ""}
+                            {cancelados > 0 && cancelados < entrada.docs.length
+                              ? ` · ${cancelados} de ${entrada.docs.length} cancelados`
+                              : ""}
                           </div>
                         </div>
                         <BotaoExpandir aberto={aberto} rotulo={d0.titulo} onClick={() => setRelAberto(aberto ? null : `d-${entrada.chave}`)} />

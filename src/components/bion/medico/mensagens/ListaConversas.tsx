@@ -15,6 +15,7 @@ export function ListaConversas({
   naoLidasPorPaciente,
   atualChave,
   agora,
+  carregando = false,
   onAbrir,
 }: {
   pacientes: PacienteDoMedico[];
@@ -23,6 +24,8 @@ export function ListaConversas({
   naoLidasPorPaciente: ReadonlyMap<string, number>;
   atualChave: string;
   agora: number;
+  /** M-13: carga inicial em andamento (não é lista vazia de verdade). */
+  carregando?: boolean;
   onAbrir?: (p: PacienteDoMedico) => void;
 }) {
   const [soNaoLidas, setSoNaoLidas] = useState(false);
@@ -82,7 +85,9 @@ export function ListaConversas({
         </label>
       ) : null}
       {visiveis.length === 0 ? (
-        <p className="bm2-vazio px-4 py-3">{soNaoLidas ? "Nenhuma conversa não lida." : "Nenhuma conversa encontrada."}</p>
+        <p className="bm2-vazio px-4 py-3">
+          {carregando ? "Carregando conversas…" : soNaoLidas ? "Nenhuma conversa não lida." : "Nenhuma conversa encontrada."}
+        </p>
       ) : (
         <ul className="bm2-msg-itens">
           {visiveis.map(({ paciente: p, ultima, naoLidas }) => {

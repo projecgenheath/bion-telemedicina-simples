@@ -108,18 +108,50 @@ export function TelaSobreposta({
   });
 
   useEffect(() => {
+    // G-06: aria-modal sem prender o foco deixava o Tab escapar para o menu
+    // atrás da sobreposição. Guarda quem estava focado para devolver ao fechar.
+    const anterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     voltarRef.current?.focus();
+    const focaveis = () => {
+      const raiz = raizRef.current;
+      if (!raiz) return [] as HTMLElement[];
+      const lista = raiz.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      // offsetParent nulo = escondido; não entra no ciclo do Tab.
+      return Array.from(lista).filter((el) => el.offsetParent !== null);
+    };
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      // Um bottom sheet (Radix) aberto por cima trata o próprio Escape.
+      // Um bottom sheet (Radix) aberto por cima prende o próprio foco.
       if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+      if (e.key === "Tab") {
+        const lista = focaveis();
+        if (!lista.length) return;
+        const primeiro = lista[0];
+        const ultimo = lista[lista.length - 1];
+        if (!raizRef.current?.contains(document.activeElement)) {
+          e.preventDefault();
+          primeiro.focus();
+        } else if (e.shiftKey && document.activeElement === primeiro) {
+          e.preventDefault();
+          ultimo.focus();
+        } else if (!e.shiftKey && document.activeElement === ultimo) {
+          e.preventDefault();
+          primeiro.focus();
+        }
+        return;
+      }
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       // Sobreposições empilhadas (ficha aberta pela agenda): só a de cima fecha.
       const todas = document.querySelectorAll(".bm-sobreposicao");
       if (raizRef.current && todas.length > 1 && todas[todas.length - 1] !== raizRef.current) return;
       fecharRef.current();
     };
     window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
+    return () => {
+      window.removeEventListener("keydown", aoTeclar);
+      if (anterior?.isConnected) anterior.focus();
+    };
   }, []);
 
   return (

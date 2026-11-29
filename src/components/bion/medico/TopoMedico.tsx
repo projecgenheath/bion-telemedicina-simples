@@ -32,14 +32,25 @@ export function SinoTopo({ className = "" }: { className?: string }) {
   const topo = useContext(TopoMedicoContexto);
   if (!topo) return null;
   const { notificacoes: n, onNotificacoes, notificacoesAbertas } = topo;
+  // L-08: na tela de Notificações o sino continuava focável e não fazia nada.
+  if (notificacoesAbertas) {
+    return (
+      <span
+        aria-hidden
+        data-sino-topo=""
+        className={`bm2-icone-topo bm2-icone-topo-borda bm2-sino-topo bm2-sino-ativo relative grid h-11 w-11 shrink-0 place-items-center rounded-full ${className}`}
+      >
+        <Bell className="h-[1.15rem] w-[1.15rem]" aria-hidden />
+      </span>
+    );
+  }
   return (
     <button
       type="button"
-      onClick={notificacoesAbertas ? undefined : onNotificacoes}
-      aria-label={notificacoesAbertas ? "Notificações (tela atual)" : rotuloSino(n)}
-      aria-current={notificacoesAbertas ? "page" : undefined}
+      onClick={onNotificacoes}
+      aria-label={rotuloSino(n)}
       data-sino-topo=""
-      className={`bm2-icone-topo bm2-icone-topo-borda bm2-sino-topo relative grid h-11 w-11 shrink-0 place-items-center rounded-full ${notificacoesAbertas ? "bm2-sino-ativo" : ""} ${className}`}
+      className={`bm2-icone-topo bm2-icone-topo-borda bm2-sino-topo relative grid h-11 w-11 shrink-0 place-items-center rounded-full ${className}`}
     >
       <Bell className="h-[1.15rem] w-[1.15rem]" aria-hidden />
       {n > 0 && !notificacoesAbertas ? <span aria-hidden className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#C42B2B]" /> : null}

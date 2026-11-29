@@ -164,6 +164,12 @@ export function PainelEvolucao({
     setModelos(carregarModelos());
   }, []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // M-06: o flush no fechamento precisa do último valor digitado, não do
+  // valor do render em que o efeito foi criado — e só depois da carga, senão
+  // mandaria seções vazias por cima do que está no servidor.
+  const ultimoRef = useRef({ textos, cid });
+  ultimoRef.current = { textos, cid };
+  const carregadoRef = useRef(false);
   const concluida = estado?.evolucao?.status === "concluida";
   // Base/modelos escrevem no rascunho: sem a evolução carregada (ou com a
   // carga em erro), o conteúdo local está vazio e aplicar uma fonte
@@ -182,6 +188,7 @@ export function PainelEvolucao({
       return;
     }
     setErroCarga(false);
+    carregadoRef.current = true;
     setEstado({ ...j, historico: lerHistoricoClinico(j.historico) });
     if (j.evolucao) {
       setTextos({
@@ -206,11 +213,6 @@ export function PainelEvolucao({
       vivo = false;
     };
   }, [aberto, buscar, aplicar]);
-
-  // M-8: o timer do autosave (1,2 s) é limpo na desmontagem — antes, edições
-  // feitas até 1,2 s antes de fechar a tela eram perdidas (timer morto
-  // disparando em componente desmontado).
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   // Deslizar da borda direita (últimos 24 px) para a esquerda abre o painel.
   useEffect(() => {
@@ -246,9 +248,33 @@ export function PainelEvolucao({
     [base],
   );
 
+  // M-06: fechar a tela cancelava o timer do autosave e a última edição (até
+  // 1,2 s) ficava só no timer morto. Agora o que estava pendente é enviado no
+  // fechamento (keepalive: o navegador termina o PUT mesmo saindo da página).
+  useEffect(() => {
+    return () => {
+      if (!timer.current) return;
+      clearTimeout(timer.current);
+      timer.current = null;
+      // Sem carga concluída, o estado local está vazio: enviar apagaria o
+      // que está no servidor.
+      if (!carregadoRef.current) return;
+      const { textos: t, cid: c } = ultimoRef.current;
+      const corpo = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, { texto: v }]));
+      void fetch(base, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...corpo, cid: c }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+  }, [base]);
+
   const editar = (s: Secao, v: string) => {
     const novo = { ...textos, [s]: v };
     setTextos(novo);
+    // O cabeçalho dizia "Rascunho salvo" durante a janela do autosave.
+    setSalvo("salvando");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void salvar(novo, cid), 1200);
   };
@@ -295,6 +321,7 @@ export function PainelEvolucao({
   };
   const editarCid = (v: string) => {
     setCid(v);
+    setSalvo("salvando");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void salvar(textos, v), 1200);
   };
@@ -305,6 +332,7 @@ export function PainelEvolucao({
   const aplicarConteudo = (t: Record<Secao, string>, c: string) => {
     setTextos(t);
     setCid(c);
+    setSalvo("salvando");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void salvar(t, c), 1200);
   };
