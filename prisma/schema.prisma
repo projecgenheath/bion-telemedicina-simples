@@ -131,14 +131,18 @@ model PerfilMedico {
   // aqui. Ver comentário em stripeAccountId e prisma/indices-parciais.md.
 }
 
-/// Modelos de mensagem, kits de receita e pacotes de exame do próprio médico.
-/// JSON em texto, como o restante do schema. Migração 20261120a — não aplicada
-/// até o ok do Alisson.
+/// Modelos de mensagem, kits de receita, pacotes de exame e modelos de
+/// evolução do próprio médico. JSON em texto, como o restante do schema.
+/// Migração 20261120a (tabela) e 20261129a (coluna modelosEvolucao) — não
+/// aplicadas até o ok do Alisson.
 model AtalhoMedico {
   userId          String   @id
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   modelosMensagem String   @default("[]")
   bancoKits       String   @default("{\"kits\":[],\"pacotes\":[],\"exemplosOcultos\":[]}")
+  /// Decisão do Alisson (29/11): modelo de evolução é texto clínico e não pode
+  /// ficar só no aparelho. Mesmo formato JSON dos demais campos.
+  modelosEvolucao String   @default("[]")
   atualizadoEm    DateTime @updatedAt
 }
 

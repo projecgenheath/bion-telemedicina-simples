@@ -14,11 +14,19 @@ import {
   type ArmazenamentoKits,
   type BancoKits,
 } from "@/lib/kits-prescricao";
+import {
+  carregarModelos,
+  juntarModelos,
+  limparModelosLocais,
+  normalizarModelosEvolucao,
+  type ModeloEvolucao,
+} from "./evolucao/modelos-evolucao";
 
 const EVENTO_KITS = "bion-medico-kits";
 /** Sobe quando o aparelho grava, para um GET antigo não apagar o que acabou de ser salvo. */
 let geracaoModelos = 0;
 let geracaoKits = 0;
+let geracaoModelosEvolucao = 0;
 
 export const armazenamentoLocal: ArmazenamentoKits = {
   getItem: (k) => {
@@ -49,7 +57,12 @@ function gravarModelosLocal(chave: string, lista: string[]) {
   armazenamentoLocal.setItem(chave, JSON.stringify(lista));
 }
 
-type Conta = { modelosMensagem: unknown; bancoKits: unknown; existe: boolean };
+type Conta = {
+  modelosMensagem: unknown;
+  bancoKits: unknown;
+  modelosEvolucao: unknown;
+  existe: boolean;
+};
 
 async function lerConta(): Promise<Conta | null> {
   const res = await fetch("/api/medico/atalhos", { cache: "no-store" }).catch(() => null);
@@ -57,7 +70,11 @@ async function lerConta(): Promise<Conta | null> {
   return (await res.json().catch(() => null)) as Conta | null;
 }
 
-async function gravarConta(corpo: { modelosMensagem?: string[]; bancoKits?: BancoKits }): Promise<boolean> {
+async function gravarConta(corpo: {
+  modelosMensagem?: string[];
+  bancoKits?: BancoKits;
+  modelosEvolucao?: ModeloEvolucao[];
+}): Promise<boolean> {
   const res = await fetch("/api/medico/atalhos", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -191,4 +208,71 @@ export function useBancoKitsConta(medicoId: string) {
   );
 
   return { banco, persistir, naConta, chave: chaveKits(medicoId) };
+}
+
+/**
+ * Modelos de evolução: fonte é a CONTA (coluna modelosEvolucao da
+ * AtalhoMedico). Antes ficavam só no localStorage deste aparelho — texto
+ * clínico sem prazo e sem limpeza no logout (decisão do Alisson de 29/11:
+ * guardar no banco).
+ *
+ * Primeira sincronização: a lista da conta e a do aparelho são JUNTADAS (sem
+ * perder modelo de nenhum dos dois) e sobem. Deu certo → o aparelho é limpo.
+ * Sem rede → o que já estava no aparelho aparece e a tela avisa que não subiu.
+ */
+export function useModelosEvolucaoConta(medicoId: string | undefined) {
+  const [lista, setLista] = useState<ModeloEvolucao[]>([]);
+  const [naConta, setNaConta] = useState(false);
+
+  useEffect(() => {
+    if (!medicoId) return;
+    let vivo = true;
+    const visto = geracaoModelosEvolucao;
+    (async () => {
+      const local = carregarModelos();
+      const conta = await lerConta();
+      if (!vivo || geracaoModelosEvolucao !== visto) return;
+      if (!conta) {
+        // Sem conta agora: mostra o legado do aparelho e não apaga nada.
+        setLista(local);
+        setNaConta(false);
+        return;
+      }
+      const servidor = normalizarModelosEvolucao(conta.modelosEvolucao);
+      const juntos = juntarModelos(servidor, local);
+      const subiu = JSON.stringify(juntos) === JSON.stringify(servidor) ? true : await gravarConta({ modelosEvolucao: juntos });
+      if (!vivo || geracaoModelosEvolucao !== visto) return;
+      setLista(juntos);
+      if (subiu) {
+        limparModelosLocais();
+        setNaConta(true);
+      } else {
+        // Não subiu: mantém o aparelho e avisa pela tela.
+        setNaConta(false);
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [medicoId]);
+
+  const substituir = useCallback(
+    async (nova: ModeloEvolucao[]) => {
+      if (!medicoId) return false;
+      const limpa = normalizarModelosEvolucao(nova);
+      geracaoModelosEvolucao += 1;
+      const enviou = await gravarConta({ modelosEvolucao: limpa });
+      setNaConta(enviou);
+      if (enviou) {
+        // Só mostra o que a conta confirmou: falha de rede não deixa modelo
+        // fantasma na lista.
+        setLista(limpa);
+        limparModelosLocais();
+      }
+      return enviou;
+    },
+    [medicoId],
+  );
+
+  return { lista, naConta, substituir };
 }

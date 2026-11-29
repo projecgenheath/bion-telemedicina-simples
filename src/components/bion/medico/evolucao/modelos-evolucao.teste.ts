@@ -7,11 +7,16 @@
 import { readFileSync } from "node:fs";
 import {
   CHAVE_MODELOS_EVOLUCAO,
+  LIMITE_CID_MODELO,
+  LIMITE_JSON_MODELOS_EVOLUCAO,
   LIMITE_MODELOS,
+  LIMITE_TEXTO_SECAO_MODELO,
   adicionarModelo,
   fonteDoHistorico,
+  juntarModelos,
   lerModelos,
   mesclarConteudo,
+  normalizarModelosEvolucao,
   novoModelo,
   removerModelo,
   temConteudo,
@@ -140,13 +145,59 @@ igual("JSON que não é lista", lerModelos("{}"), []);
   igual("chave de armazenamento versionada", CHAVE_MODELOS_EVOLUCAO, "bion:modelos-evolucao:v1");
 }
 
+// ── normalizarModelosEvolucao: coluna da conta ──
+{
+  const m: ModeloEvolucao = {
+    id: "m1", nome: "IVAS", textos: { ...textosVazios(), conduta: "X" }, cid: "J06.9", criadoEm: "2026-10-30T12:00:00.000Z",
+  };
+  igual("string da coluna é lida", normalizarModelosEvolucao(JSON.stringify([m])).map((x) => x.id), ["m1"]);
+  igual("lista já lida passa", normalizarModelosEvolucao([m]).length, 1);
+  igual("null vira lista vazia", normalizarModelosEvolucao(null), []);
+  igual("sujeira é filtrada", normalizarModelosEvolucao([m, { id: 7 }]).length, 1);
+  const grande: ModeloEvolucao = {
+    ...m,
+    textos: { ...textosVazios(), conduta: "x".repeat(LIMITE_TEXTO_SECAO_MODELO + 500) },
+    cid: "1".repeat(LIMITE_CID_MODELO + 20),
+  };
+  const n = normalizarModelosEvolucao([grande])[0];
+  igual("seção corta no limite da tela", n.textos.conduta.length, LIMITE_TEXTO_SECAO_MODELO);
+  igual("CID corta no limite da tela", n.cid.length, LIMITE_CID_MODELO);
+}
+{
+  const cheio = {
+    ...textosVazios(),
+    dados: "d".repeat(LIMITE_TEXTO_SECAO_MODELO),
+    triagem: "t".repeat(LIMITE_TEXTO_SECAO_MODELO),
+    exames: "e".repeat(LIMITE_TEXTO_SECAO_MODELO),
+    medicamentos: "m".repeat(LIMITE_TEXTO_SECAO_MODELO),
+    conduta: "c".repeat(LIMITE_TEXTO_SECAO_MODELO),
+  };
+  const muitos = Array.from({ length: LIMITE_MODELOS }, (_, i) => ({
+    id: `g${i}`, nome: `G${i}`, textos: cheio, cid: "", criadoEm: "2026-10-30T12:00:00.000Z",
+  }));
+  const r = normalizarModelosEvolucao(muitos);
+  checa("JSON acima do teto é cortado", JSON.stringify(r).length <= LIMITE_JSON_MODELOS_EVOLUCAO);
+  checa("corte preserva os primeiros (mais recentes)", r.length > 0 && r.length < LIMITE_MODELOS && r[0].id === "g0");
+}
+
+// ── juntarModelos: migração conta + aparelho ──
+{
+  const a: ModeloEvolucao = { id: "a", nome: "A", textos: textosVazios(), cid: "", criadoEm: "2026-10-29T12:00:00.000Z" };
+  const b: ModeloEvolucao = { id: "b", nome: "B", textos: textosVazios(), cid: "", criadoEm: "2026-10-30T12:00:00.000Z" };
+  igual("junta as duas listas", juntarModelos([a], [b]).map((x) => x.id), ["b", "a"]);
+  igual("mesmo id não duplica", juntarModelos([a], [a]).map((x) => x.id), ["a"]);
+  igual("conta vence no mesmo id", juntarModelos([{ ...a, nome: "conta" }], [{ ...a, nome: "aparelho" }])[0].nome, "conta");
+  const conta = Array.from({ length: LIMITE_MODELOS }, (_, i) => ({ ...a, id: `c${i}` }));
+  igual("junta respeita o teto", juntarModelos(conta, [b]).length, LIMITE_MODELOS);
+}
+
 // ── Guardas estáticas da fiação no painel ──
 const painel = readFileSync(new URL("./PainelEvolucao.tsx", import.meta.url), "utf8");
 checa("painel usa a mescla única para base e modelos", painel.includes("mesclarConteudo"));
 checa("painel extrai a base do histórico", painel.includes("fonteDoHistorico"));
 checa("painel confirma antes de sobrescrever", painel.includes("sobrescreveu") && painel.includes("window.confirm"));
 checa("painel NÃO oferece base de outro médico", painel.includes("!h.deOutroMedico"));
-checa("painel avisa que o modelo fica neste aparelho", painel.includes("neste aparelho"));
+checa("painel salva o modelo na conta (não só no aparelho)", painel.includes("useModelosEvolucaoConta") && painel.includes("na sua conta") && !painel.includes("persistirModelos"));
 checa("aplicar passa pelo autosave existente (mesmo debounce de 1,2 s)", painel.includes("timer.current = setTimeout(() => void salvar(t, c), 1200)"));
 
 console.log(`modelos-evolucao: ${ok} ok, ${falhas} falha(s)`);
