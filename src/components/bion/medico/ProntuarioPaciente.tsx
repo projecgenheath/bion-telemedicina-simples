@@ -19,6 +19,7 @@ import type { Arquivo, Consulta, Documento } from "@/lib/bion-store";
 import { gerarDocumentoPDF, gerarReceitaCombinadaPDF } from "@/lib/receita-pdf";
 import { agruparEmissoes } from "@/lib/documentos-agrupados";
 import { rotuloStatusMedico } from "./metricas";
+import { numeroOuNull } from "./ficha-numeros";
 import { documentoCancelado, documentoEmitidoPor } from "./cancelar-documento";
 import { AvisoConsentimentoHistorico, CartaoHistoricoClinico } from "./cartao-historico-clinico";
 import { itensDeOutrosProfissionais, lerHistoricoClinico, type ItemHistoricoClinico } from "./historico-outros";
@@ -68,7 +69,11 @@ function valorMedicao(m: MedicaoSerie): string {
   return u ? `${base} ${u}` : base;
 }
 
-const numOuNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+/**
+ * G-02: peso e altura vêm do perfil como STRING (`peso String?` no banco,
+ * devolvidos como vieram pela rota da evolução). O parser fica em
+ * `ficha-numeros.ts` para ser testável sem React.
+ */
 
 function lerMedicamentos(bruto: unknown): MedicamentoEmUsoFicha[] {
   if (!Array.isArray(bruto)) return [];
@@ -313,7 +318,7 @@ export function ProntuarioPaciente({
         exames: (j.exames ?? []).map((e) => ({ ...e, itens: itensValidosSerie(e.itens) })),
         historico: lerHistoricoClinico(j.historico),
         medicamentos: lerMedicamentos(j.medicamentosEmUso),
-        perfil: { peso: numOuNull(j.paciente?.peso), altura: numOuNull(j.paciente?.altura) },
+        perfil: { peso: numeroOuNull(j.paciente?.peso), altura: numeroOuNull(j.paciente?.altura) },
         propria: {
           cid: ev?.cid?.trim() || null,
           conduta: typeof ev?.conduta?.texto === "string" ? ev.conduta.texto.trim() || null : null,

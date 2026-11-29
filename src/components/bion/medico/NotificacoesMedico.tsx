@@ -9,6 +9,7 @@ import {
   LifeBuoy,
   MessageSquare,
   Pill,
+  Star,
   type LucideIcon,
 } from "lucide-react";
 import { useBion, type NotifTipo } from "@/lib/bion-store";
@@ -30,6 +31,7 @@ const iconePorTipo: Partial<Record<NotifTipo, LucideIcon>> = {
   agenda: Calendar,
   exame: ClipboardList,
   suporte: LifeBuoy,
+  avaliacao: Star,
 };
 
 const rotuloPorTipo: Partial<Record<NotifTipo, string>> = {
@@ -39,6 +41,7 @@ const rotuloPorTipo: Partial<Record<NotifTipo, string>> = {
   agenda: "Agenda",
   exame: "Exame",
   suporte: "Suporte",
+  avaliacao: "Avaliação",
 };
 
 export function NotificacoesMedico({ onNavegar }: { onNavegar: (tipo: NotifTipo) => void }) {
