@@ -76,7 +76,7 @@ export function TabelaAdmin<T>({
                 <tr
                   key={id}
                   data-clicavel={onAbrir ? "true" : undefined}
-                  aria-selected={selecionada != null ? selecionada === id : undefined}
+                  aria-current={selecionada != null && selecionada === id ? "true" : undefined}
                   tabIndex={onAbrir ? 0 : undefined}
                   onClick={onAbrir ? () => onAbrir(l) : undefined}
                   onKeyDown={(e) => aoTeclar(e, l)}

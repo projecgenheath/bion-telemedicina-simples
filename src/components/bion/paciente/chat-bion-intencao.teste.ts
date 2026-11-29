@@ -81,6 +81,9 @@ igual("wizard: agendar abre", deveAbrirWizardAgendamento("quero agendar uma cons
 igual("wizard: marcar abre", deveAbrirWizardAgendamento("Quero marcar uma consulta com cardiologista"), true);
 igual("wizard: disponibilidade abre", deveAbrirWizardAgendamento("tem disponibilidade amanhã de manhã?"), true);
 igual("wizard: sintoma não abre", deveAbrirWizardAgendamento("estou com dor de cabeça há 2 dias"), false);
+// "consultar" (verbo) não é "consulta": pedido de exames vai para a IA.
+igual("wizard: consultar exames não abre", deveAbrirWizardAgendamento("quero consultar meus exames"), false);
+igual("wizard: consultar resultado não abre", deveAbrirWizardAgendamento("consigo consultar o resultado do exame?"), false);
 igual("gestão não captura agendamento novo", ehGestaoConsulta("quero marcar uma consulta"), false);
 
 console.log(`chat-bion-intencao: ${ok} ok, ${falhas} falha(s)`);

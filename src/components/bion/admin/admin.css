@@ -532,6 +532,9 @@ html.dark body:has(.ba-app) { background: #0e1013; }
   font-weight: 300;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  /* Valor grande (R$ 10.000,00) não pode estourar o cartão de 2 colunas no
+     celular e criar rolagem horizontal. Só age quando não cabe. */
+  overflow-wrap: anywhere;
 }
 @media (min-width: 1024px) {
   .ba2-numero-grande { font-size: 2.85rem; }
@@ -845,7 +848,7 @@ button.ba-card:hover, a.ba-card:hover, .ba-card[role="button"]:hover {
 .ba-tabela tbody tr:last-child td { border-bottom: 0; }
 .ba-tabela tbody tr[data-clicavel="true"] { cursor: pointer; }
 .ba-tabela tbody tr[data-clicavel="true"]:hover td { background: var(--ba-linha-destaque); }
-.ba-tabela tbody tr[aria-selected="true"] td { background: var(--ba-azul-ativo); }
+.ba-tabela tbody tr[aria-current="true"] td { background: var(--ba-azul-ativo); }
 .ba-tabela tbody tr:focus-visible { outline: 2px solid var(--ba-sinal); outline-offset: -2px; }
 .ba-tabela .ba-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ba-col-secundaria { display: none; }

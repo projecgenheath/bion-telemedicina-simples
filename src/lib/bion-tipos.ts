@@ -132,7 +132,12 @@ export type Documento = {
   codigoVerificacao?: string;
 };
 
-export type NotifTipo = "lembrete" | "mensagem" | "receita" | "agenda" | "exame" | "suporte";
+/**
+ * Tipos de notificação conhecidos pela UI. `avaliacao` foi separado de
+ * `mensagem` (auditoria M-8): o sino mostrava "Mensagem" e o clique levava à
+ * lista de pacientes quando o aviso era de avaliação nova.
+ */
+export type NotifTipo = "lembrete" | "mensagem" | "receita" | "agenda" | "exame" | "suporte" | "avaliacao";
 
 export type Mensagem = {
   id: string;

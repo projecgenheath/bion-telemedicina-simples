@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CalendarClock, Save, ShieldAlert } from "lucide-react";
 import { useBion, type Consulta } from "@/lib/bion-store";
 import { instanteFusoClinica } from "@/lib/bion-tipos";
@@ -77,11 +77,41 @@ export function EditarConsulta({
   const slotEscolhidoLivre = manual || horarios.some((h) => h.hora === hora && (h.livre || h.motivo === "atual"));
   const pode = Boolean(corpo) && !erroManual && !diaBloqueado && slotEscolhidoLivre && !enviando;
 
+  // Grade de horários como radiogroup de verdade: um único ponto de Tab e
+  // setas para andar. Só horários usáveis entram no roving tabindex.
+  const usaveis = horarios.filter((h) => (h.livre || h.motivo === "atual") && !diaBloqueado);
+  const primeiroUsavel = usaveis[0]?.hora;
+  const semEscolha = !horarios.some((h) => h.hora === hora && (h.livre || h.motivo === "atual"));
+
   const mexeu = (f: () => void) => {
     f();
     setErro(null);
-    onSujo(true);
   };
+
+  const moverHorario = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const teclas = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"];
+    if (!teclas.includes(e.key) || usaveis.length === 0) return;
+    e.preventDefault();
+    const atual = usaveis.findIndex((h) => h.hora === hora && !manual);
+    let i = atual;
+    if (e.key === "Home") i = 0;
+    else if (e.key === "End") i = usaveis.length - 1;
+    else if (e.key === "ArrowRight" || e.key === "ArrowDown") i = atual < 0 ? 0 : (atual + 1) % usaveis.length;
+    else i = atual <= 0 ? usaveis.length - 1 : atual - 1;
+    const alvo = usaveis[i];
+    mexeu(() => {
+      setManual(false);
+      setHora(alvo.hora);
+    });
+    requestAnimationFrame(() => document.getElementById(`slot-${alvo.hora}`)?.focus());
+  };
+
+  // Sujo = diferente do original, não "tocou em algo": voltar ao horário de
+  // antes não deve pedir confirmação ao fechar.
+  const temMudanca = Boolean(corpo);
+  useEffect(() => {
+    onSujo(temMudanca);
+  }, [temMudanca, onSujo]);
 
   const salvar = async () => {
     if (!corpo || !pode) return;
@@ -162,16 +192,18 @@ export function EditarConsulta({
         {horarios.length === 0 ? (
           <p className="text-sm ba-texto-2 mt-1">Este médico não tem grade de horários cadastrada. Use &quot;Outro horário&quot;.</p>
         ) : (
-          <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 mt-2" role="radiogroup" aria-label="Horários">
+          <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 mt-2" role="radiogroup" aria-label="Horários" onKeyDown={moverHorario}>
             {horarios.map((h) => {
               const escolhido = !manual && hora === h.hora;
               const usavel = (h.livre || h.motivo === "atual") && !diaBloqueado;
               return (
                 <button
                   key={h.hora}
+                  id={`slot-${h.hora}`}
                   type="button"
                   role="radio"
                   aria-checked={escolhido}
+                  tabIndex={escolhido || ((manual || semEscolha) && primeiroUsavel === h.hora) ? 0 : -1}
                   disabled={!usavel}
                   onClick={() => mexeu(() => {
                     setManual(false);
@@ -218,7 +250,7 @@ export function EditarConsulta({
               {medico?.nome ?? c.medico}
             </span>
           </p>
-          <p className="text-xs ba-texto-2 mt-1">Paciente e médico são avisados pelo app. Depois de salvar, dá para desfazer.</p>
+          <p className="text-xs ba-texto-2 mt-1">Paciente e médico são avisados pelo app. Depois de salvar, o aviso permite desfazer por 8 segundos.</p>
         </div>
       ) : (
         <p className="text-sm ba-texto-2">Escolha um novo horário ou outro médico.</p>

@@ -26,11 +26,19 @@ export function useFocoDialogo(
 
     const focaveis = () =>
       [...root.querySelectorAll<HTMLElement>(SELETOR)].filter(
-        (el) => el.tabIndex !== -1 && !el.hasAttribute("disabled") && el.getAttribute("aria-hidden") !== "true",
+        (el) =>
+          el.tabIndex !== -1 &&
+          !el.hasAttribute("disabled") &&
+          el.getAttribute("aria-hidden") !== "true" &&
+          // M-21/M-22: o véu (fundo clicável) vinha primeiro no DOM e recebia
+          // o foco ao abrir. Enter logo em seguida cancelava/recusava sem
+          // querer. O véu não entra no foco nem no Tab; ESC continua fechando.
+          !el.classList.contains("bpp-sheet-veu"),
       );
 
+    const lista = focaveis();
     const fecharBtn =
-      root.querySelector<HTMLElement>('[aria-label*="echar" i], [aria-label*="oltar" i]') ?? focaveis()[0];
+      lista.find((el) => /echar|oltar/i.test(el.getAttribute("aria-label") ?? "")) ?? lista[0];
     // requestAnimationFrame: o diálogo pode ainda estar montando o DOM
     const id = requestAnimationFrame(() => fecharBtn?.focus());
 

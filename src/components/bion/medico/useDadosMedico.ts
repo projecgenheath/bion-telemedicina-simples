@@ -136,7 +136,7 @@ export function usePacienteNaSala(consultaId: string | null): boolean {
  * Tudo deriva de dados reais do bootstrap — nenhum valor de reserva.
  */
 export function useDadosMedico() {
-  const { sessao, consultas, medicos, pacientes, avaliacoes, mensagens, anamneses, naoLidas } = useBion();
+  const { sessao, consultas, medicos, pacientes, avaliacoes, mensagens, anamneses, naoLidas, carregando } = useBion();
   const agora = useAgora();
 
   const minhas = useMemo(
@@ -241,6 +241,8 @@ export function useDadosMedico() {
 
   return {
     sessao,
+    /** M-13: carga inicial em andamento — as listas não devem dizer "vazio". */
+    carregando,
     agora,
     medico,
     minhas,

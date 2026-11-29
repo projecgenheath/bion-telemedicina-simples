@@ -19,6 +19,12 @@ export type SerieGrafico = {
   pontos: PontoSerie[];
   cor: string;
   area?: boolean;
+  /**
+   * Faixa de referência DESTA série (ex.: sistólica 90–120 e diastólica
+   * 60–80 na mesma medição de pressão). Antes havia uma faixa única para o
+   * gráfico inteiro: a de 70–120 pintava a diastólica de 110 como "normal".
+   */
+  faixa?: { min: number; max: number };
 };
 
 type Props = {
@@ -28,9 +34,15 @@ type Props = {
   altura?: number;
   corEixo?: string;
   ariaLabel: string;
+  /**
+   * M-34: quando o gráfico está dentro de um botão, o leitor de tela ignora o
+   * `aria-label` do SVG e usa só o texto do botão. Aqui o gráfico vira
+   * decoração (aria-hidden) e o resumo textual fica no botão.
+   */
+  decorativo?: boolean;
 };
 
-export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "var(--bpp-grafico-eixo, rgba(10,31,68,0.72))", ariaLabel }: Props & { ariaLabel: string }) {
+export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "var(--bpp-grafico-eixo, rgba(10,31,68,0.72))", ariaLabel, decorativo = false }: Props & { ariaLabel: string }) {
   const W = 320;
   const H = altura;
   const padX = 8;
@@ -39,9 +51,18 @@ export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "
 
   const valores = series.flatMap((s) => s.pontos.map((p) => p.valor)).filter((v): v is number => v !== null);
   const refs = [refMin, refMax].filter((v): v is number => typeof v === "number");
-  let min = Math.min(...valores, ...refs);
-  let max = Math.max(...valores, ...refs);
-  if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
+  const limitesFaixas = series.flatMap((s) => (s.faixa ? [s.faixa.min, s.faixa.max] : []));
+  let min = Math.min(...valores, ...refs, ...limitesFaixas);
+  let max = Math.max(...valores, ...refs, ...limitesFaixas);
+  // M-33: sem valores o componente devolvia `null` e sobrava um espaço vazio
+  // sem explicação. Agora diz por que o gráfico não aparece.
+  if (!Number.isFinite(min) || !Number.isFinite(max)) {
+    return (
+      <p className="rounded-xl border border-dashed border-current/20 px-3 py-4 text-center text-xs opacity-70">
+        Ainda não há dados suficientes para este gráfico.
+      </p>
+    );
+  }
   if (min === max) {
     min -= 1;
     max += 1;
@@ -74,8 +95,9 @@ export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "
     <svg
       viewBox={`0 0 ${W} ${H}`}
       className="w-full h-auto min-h-[120px] max-h-48"
-      role="img"
-      aria-label={ariaLabel}
+      role={decorativo ? undefined : "img"}
+      aria-label={decorativo ? undefined : ariaLabel}
+      aria-hidden={decorativo ? true : undefined}
       preserveAspectRatio="xMidYMid meet"
     >
       {typeof refMin === "number" && typeof refMax === "number" && (
@@ -86,6 +108,20 @@ export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "
           height={Math.max(2, y(refMin) - y(refMax))}
           fill="rgba(18,123,76,0.10)"
         />
+      )}
+      {/* Faixa por série: cada linha tem a própria referência (ver SerieGrafico.faixa). */}
+      {series.map((s, i) =>
+        s.faixa ? (
+          <rect
+            key={`faixa-${i}`}
+            x={padX}
+            y={y(s.faixa.max)}
+            width={W - padX * 2}
+            height={Math.max(2, y(s.faixa.min) - y(s.faixa.max))}
+            style={{ fill: s.cor }}
+            opacity={0.08}
+          />
+        ) : null,
       )}
       {[0.25, 0.5, 0.75].map((f) => (
         <line

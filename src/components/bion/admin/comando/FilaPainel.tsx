@@ -85,7 +85,7 @@ export function FilaPainel({ onAbrir, comTitulo = true }: { onAbrir: (view: stri
                 <p key={e} className="ba-texto-2 break-words">{e}</p>
               ))}
             </div>
-            <button type="button" onClick={() => void atualizar()} className="ba-botao ba-botao-secundario !min-h-9 !px-3 !text-xs shrink-0">
+            <button type="button" onClick={() => void atualizar()} disabled={atualizando} className="ba-botao ba-botao-secundario !min-h-9 !px-3 !text-xs shrink-0">
               Tentar de novo
             </button>
           </div>

@@ -443,6 +443,8 @@ export function PerfilMedicoPainel({
   };
 
   const encerrar = async () => {
+    // G-07: sair encerrava a sessão num toque só.
+    if (!window.confirm("Sair da sua conta neste aparelho? Você precisará entrar de novo.")) return;
     await sair();
     router.replace("/entrar");
   };

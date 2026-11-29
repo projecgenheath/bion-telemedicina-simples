@@ -29,7 +29,9 @@ export function ContagemConsulta({ ts }: { ts: number }) {
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${
         c.urgente ? "bg-emerald-700 text-white" : "bpp-contagem"
       }`}
-      aria-live="polite"
+      // M-23: era aria-live e o texto muda a cada 15 s — o leitor de tela
+      // repetia a contagem sem parar na tela inicial. Agora é lido quando o
+      // paciente passa pelo elemento, não a cada atualização.
     >
       <Hourglass className="w-3.5 h-3.5" aria-hidden /> {c.texto}
     </span>

@@ -9,7 +9,7 @@
 /* components/bion/Receitas.tsx, não muda).                             */
 /* ==================================================================== */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Ban, ClipboardList, Copy, Download, FileText, Pill, Printer, X } from "lucide-react";
 import { toast } from "sonner";
 import type { Documento } from "@/lib/bion-tipos";
@@ -26,15 +26,17 @@ export function aceitaPdf(d: Documento | undefined | null): d is Documento {
   return !!d && (d.tipo === "receita" || d.tipo === "atestado" || d.tipo === "exame" || d.tipo === "exame_solicitado");
 }
 
+export type ResultadoPdf = "compartilhado" | "baixado" | "cancelado" | "falhou";
+
 /** Compartilha o PDF quando o celular permite; senão baixa o arquivo. */
-export async function entregarPdf(d: Documento) {
+export async function entregarPdf(d: Documento): Promise<ResultadoPdf> {
   try {
     const { nome, blob } = gerarDocumentoPDF(d, "blob");
     const arquivo = new File([blob], nome, { type: "application/pdf" });
     const nav = navigator as Navigator & { canShare?: (data?: ShareData) => boolean };
     if (typeof nav.share === "function" && nav.canShare?.({ files: [arquivo] })) {
       await nav.share({ files: [arquivo], title: d.titulo });
-      return;
+      return "compartilhado";
     }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -44,10 +46,14 @@ export async function entregarPdf(d: Documento) {
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-    toast.success("PDF pronto para salvar.");
+    // M-28: não afirmar "foi salvo" sem saber onde caiu. Dá a orientação certa
+    // se o navegador tiver barrado o download.
+    toast.success("PDF gerado.", { description: "Se não abrir, veja os downloads do seu navegador." });
+    return "baixado";
   } catch (e) {
-    if (e instanceof DOMException && e.name === "AbortError") return;
+    if (e instanceof DOMException && e.name === "AbortError") return "cancelado";
     toast.error("Não foi possível gerar o PDF.");
+    return "falhou";
   }
 }
 
@@ -86,11 +92,22 @@ export function VisualizadorDocumento({ dados, paciente, onFechar }: { dados: Da
   const noApp = useAppNativo();
   const pdf = aceitaPdf(documento) ? documento : null;
   const Icone = ICONE[tipo] ?? FileText;
+  // M-28: "Gerando…" enquanto o jsPDF monta o arquivo, e trava o duplo toque.
+  const [gerando, setGerando] = useState(false);
+  const baixar = async () => {
+    if (!pdf || gerando) return;
+    setGerando(true);
+    try {
+      await entregarPdf(pdf);
+    } finally {
+      setGerando(false);
+    }
+  };
 
   const copiar = async () => {
     try {
       await navigator.clipboard.writeText([titulo, ...corpo].join("\n"));
-      toast.success("Texto do documento copiado.", { description: "Para imprimir ou salvar em PDF, abra o BION pelo navegador." });
+      toast.success("Texto do documento copiado.", { description: "Para imprimir, abra o BION pelo navegador." });
     } catch {
       toast.error("Não foi possível copiar. Para imprimir, abra o BION pelo navegador.");
     }
@@ -182,8 +199,8 @@ export function VisualizadorDocumento({ dados, paciente, onFechar }: { dados: Da
                 documento
               </h3>
               {pdf ? (
-                <button type="button" onClick={() => void entregarPdf(pdf)} aria-label="Baixar ou compartilhar PDF" title="Baixar PDF" className="bp2-redondo bp2-redondo-preto">
-                  <Download className="h-4 w-4" aria-hidden />
+                <button type="button" onClick={() => void baixar()} disabled={gerando} aria-label={gerando ? "Gerando PDF…" : "Baixar ou compartilhar PDF"} title="Baixar PDF" className="bp2-redondo bp2-redondo-preto">
+                  <Download className={`h-4 w-4 ${gerando ? "animate-pulse" : ""}`} aria-hidden />
                 </button>
               ) : null}
             </div>
@@ -220,8 +237,8 @@ export function VisualizadorDocumento({ dados, paciente, onFechar }: { dados: Da
         {/* Celular: ações grandes no rodapé */}
         <footer className="bp2-vdoc-acoes">
           {pdf ? (
-            <button type="button" onClick={() => void entregarPdf(pdf)} aria-label="Baixar ou compartilhar PDF" className="bp2-vdoc-botao bp2-vdoc-botao-azul">
-              <Download className="h-4 w-4" aria-hidden /> Baixar PDF
+            <button type="button" onClick={() => void baixar()} disabled={gerando} aria-label={gerando ? "Gerando PDF…" : "Baixar ou compartilhar PDF"} className="bp2-vdoc-botao bp2-vdoc-botao-azul">
+              <Download className="h-4 w-4" aria-hidden /> {gerando ? "Gerando…" : "Baixar PDF"}
             </button>
           ) : null}
           {noApp ? (

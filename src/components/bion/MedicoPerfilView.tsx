@@ -109,8 +109,8 @@ export function MedicoPerfilView({ medicoId }: { medicoId?: string }) {
   // Autoedição do médico: só campos permitidos pelo servidor
   // (PATCH /api/medicos/:id). Nome, CRM e especialidade são do administrador.
   const salvar = () => {
-    if (!Number.isFinite(valor) || valor < 1 || valor > 5000) {
-      toast.error("Valor inválido", { description: "Informe um valor entre R$ 1 e R$ 5.000." });
+    if (!Number.isFinite(valor) || valor <= 0) {
+      toast.error("Valor inválido", { description: "Informe um valor maior que zero." });
       return;
     }
     if (salvando) return;
@@ -204,8 +204,7 @@ export function MedicoPerfilView({ medicoId }: { medicoId?: string }) {
                 <input
                   aria-label="Valor da consulta (R$)"
                   type="number"
-                  min={1}
-                  max={5000}
+                  step="0.01"
                   value={valor}
                   onChange={(e) => setValor(Number(e.target.value))}
                   placeholder="Valor da consulta"

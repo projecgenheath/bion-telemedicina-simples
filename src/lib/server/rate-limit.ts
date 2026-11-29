@@ -165,15 +165,9 @@ export function obterIp(req: NextRequest): string {
   return req.headers.get("x-real-ip")?.trim() || "desconhecido";
 }
 
-export function validarSenhaForte(senha: string): string | null {
-  if (senha.length < 10 || senha.length > 64) {
-    return "A senha deve ter entre 10 e 64 caracteres.";
-  }
-  if (!/[A-Za-z]/.test(senha) || !/[0-9]/.test(senha)) {
-    return "A senha deve conter letras e números.";
-  }
-  return null;
-}
+/* M-02: a regra de senha forte morava só no servidor; agora o formulário usa
+   a MESMA função (src/lib/senha-forte.ts) antes de enviar. */
+export { validarSenhaForte } from "@/lib/senha-forte";
 
 export function resposta429(
   restanteSeg: number,

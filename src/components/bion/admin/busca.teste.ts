@@ -23,7 +23,7 @@ igual("falta uma palavra", casa("lgpd pix", "Privacidade & LGPD"), false);
 igual("termo vazio casa tudo", casa("", "x"), true);
 
 const medicos = [{ id: "m1", nome: "Dra. Ana Lima", crm: "CRM-SP 123456", especialidade: "Cardiologia" }] as Medico[];
-const pacientes = [{ id: "p1", nome: "José Ávila", email: "jose@exemplo.com", cpf: "123.456.789-09" }] as PacienteRegistro[];
+const pacientes = [{ id: "p1", nome: "José Ávila", email: "jose@exemplo.com", cpf: "***.456.789-**" }] as PacienteRegistro[];
 const consultas = [
   { id: "c1", paciente: "José Ávila", medico: "Dra. Ana Lima", especialidade: "Cardiologia", data: "06 Out", hora: "14:00", ts: 2 },
   { id: "c2", paciente: "José Ávila", medico: "Dra. Ana Lima", especialidade: "Cardiologia", data: "01 Out", hora: "09:00", ts: 1 },
@@ -34,8 +34,9 @@ const r = (t: string) => buscarGlobal(t, d).map((x) => `${x.tipo}:${x.id}`);
 
 igual("1 caractere não busca", r("a"), []);
 igual("médico por CRM", r("crm-sp 123456"), ["medico:admin-medicos?medico=m1"]);
-igual("só dígitos também tenta o CPF", r("123456"), ["medico:admin-medicos?medico=m1", "paciente:admin-pacientes?paciente=p1"]);
-igual("paciente por CPF (dígitos), sem mostrar o CPF", buscarGlobal("123.456.789", d).filter((x) => x.tipo === "paciente").map((x) => [x.id, x.detalhe]), [["admin-pacientes?paciente=p1", "jose@exemplo.com"]]);
+igual("só os 6 dígitos do meio acham o paciente pelo CPF", r("456789"), ["paciente:admin-pacientes?paciente=p1"]);
+igual("CPF completo colado também acha", r("123.456.789-09"), ["paciente:admin-pacientes?paciente=p1"]);
+igual("paciente por CPF (dígitos), sem mostrar o CPF", buscarGlobal("456.789", d).filter((x) => x.tipo === "paciente").map((x) => [x.id, x.detalhe]), [["admin-pacientes?paciente=p1", "jose@exemplo.com"]]);
 igual("pessoa sem acento acha paciente, consultas (mais recentes primeiro) e chamado", r("jose avila"), [
   "paciente:admin-pacientes?paciente=p1",
   "consulta:admin-agendamentos?consulta=c1",

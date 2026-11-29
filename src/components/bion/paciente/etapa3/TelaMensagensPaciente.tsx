@@ -15,6 +15,8 @@ import { ArrowLeft, CalendarPlus, ChevronRight, ChevronsLeft, ChevronsRight, Cli
 import { toast } from "sonner";
 import { useBion } from "@/lib/bion-store";
 import { useVoltarFecha } from "../useVoltarFecha";
+import { useFocoDialogo } from "../useFocoDialogo";
+import { consultaDoPaciente } from "../consulta-do-paciente";
 import { contarDocumentos, horaCurta, horaMensagem, iniciaisNome, linhasDaConversa, previaMensagem, rotuloDia } from "./etapa3-dados";
 
 const JANELA_DIAS = 30;
@@ -65,7 +67,7 @@ export function TelaMensagensPaciente({
   /* Contatos: médicos das consultas não canceladas (mesma regra de antes). */
   const contatos = useMemo(() => {
     const porMedico = new Map<string, { id: string; nome: string; especialidade: string; ultima: number }>();
-    for (const c of consultas.filter((x) => x.paciente === sessao.nome && x.status !== "cancelada")) {
+    for (const c of consultas.filter((x) => consultaDoPaciente(x, sessao) && x.status !== "cancelada")) {
       if (!c.medicoId) continue;
       const atual = porMedico.get(c.medicoId);
       if (!atual || c.ts > atual.ultima) porMedico.set(c.medicoId, { id: c.medicoId, nome: c.medico, especialidade: c.especialidade, ultima: c.ts });
@@ -102,6 +104,10 @@ export function TelaMensagensPaciente({
   const conversaAberta = Boolean(conversaAtiva && contatoAtivo);
   const telaCheia = conversaAberta && !larga;
   useVoltarFecha(telaCheia, () => onConversa(null));
+  // G-08: a conversa em tela cheia é um diálogo modal, mas o foco continuava
+  // na lista atrás e o Esc não fechava. O hook prende o Tab e trata o Esc.
+  const dialogoRef = useRef<HTMLDivElement>(null);
+  useFocoDialogo(telaCheia, () => onConversa(null), dialogoRef);
   const [alturaVisivel, setAlturaVisivel] = useState<number | null>(null);
   useEffect(() => {
     if (!telaCheia) return;
@@ -144,6 +150,14 @@ export function TelaMensagensPaciente({
     onConversa(maisRecente);
     marcarConversaLida(maisRecente);
   }, [ativo, larga, conversaAtiva, maisRecente, onConversa, marcarConversaLida]);
+
+  // G-07: mensagem que chega na conversa JÁ aberta também precisa ser marcada
+  // como lida. Antes o selo ficava preso até clicar em outra conversa e voltar.
+  const naoLidasDaAtiva = contatos.find((c) => c.id === conversaAtiva)?.naoLidas ?? 0;
+  useEffect(() => {
+    if (!conversaAtiva || naoLidasDaAtiva <= 0) return;
+    marcarConversaLida(conversaAtiva);
+  }, [conversaAtiva, naoLidasDaAtiva, marcarConversaLida]);
 
   const enviar = async () => {
     if (!contatoAtivo || enviando) return;
@@ -344,6 +358,7 @@ export function TelaMensagensPaciente({
   if (telaCheia) {
     return (
       <div
+        ref={dialogoRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="bp2-msg-conversa-t"
@@ -372,7 +387,7 @@ export function TelaMensagensPaciente({
   const docsDoMedico = documentos.filter((d) => d.medicoId === contatoAtivo.id || (!d.medicoId && d.medico === contatoAtivo.nome));
   const n = contarDocumentos(docsDoMedico);
   const proxima = consultas
-    .filter((c) => c.medicoId === contatoAtivo.id && c.paciente === sessao.nome && c.ts > agora && c.status !== "cancelada")
+    .filter((c) => c.medicoId === contatoAtivo.id && consultaDoPaciente(c, sessao) && c.ts > agora && c.status !== "cancelada")
     .sort((a, b) => a.ts - b.ts)[0];
   const especialidade = medicos.find((m) => m.id === contatoAtivo.id)?.especialidade ?? contatoAtivo.especialidade;
   const plural = (q: number, um: string, varios: string) => `${q} ${q === 1 ? um : varios}`;

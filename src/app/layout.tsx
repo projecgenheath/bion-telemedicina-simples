@@ -34,6 +34,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#24058D",
+  // Sem isto, env(safe-area-inset-*) vale 0 no iOS e o padding do notch
+  // (sheet, conta, rodapé) simplesmente não existe.
+  viewportFit: "cover",
 };
 
 // Aplica o tema salvo ANTES da primeira pintura para evitar flash branco (FOUC)

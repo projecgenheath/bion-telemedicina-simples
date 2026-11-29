@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Download, ExternalLink, RefreshCw, Wallet } from "lucide-react";
-import type { ReembolsoWire, RetidoWire, TransferenciaWire } from "@/lib/recebimento-modelo";
+import type { ReembolsoWire, RetidoWire, TotaisWire, TransferenciaWire } from "@/lib/recebimento-modelo";
 import { fmtCentavos } from "../metricas";
 import { baixarCsvRepasse, csvDetalheRepasse, csvHistoricoRepasses, previaTemConteudo } from "../repasses-csv";
 import {
@@ -390,6 +390,7 @@ export function RepassesSheet({
               ) : null}
 
               {lista.retido ? <RetidoPlataformaBloco dados={lista.retido} /> : null}
+              {lista.totais ? <TotaisPlataformaBloco dados={lista.totais} /> : null}
               {lista.transferencias && lista.transferencias.length > 0 ? (
                 <TransferenciasBloco itens={lista.transferencias} />
               ) : null}
@@ -524,6 +525,30 @@ export function RepassesSheet({
 const ROTULO_DIRETO: Record<string, string> = { consulta: "Consulta", renovacao: "Renovação", multa_remarcacao: "Taxa de remarcação" };
 
 /**
+ * Resumo do modelo novo (contrato, seção 2: `totais`). A rota já devolvia
+ * esses números e a folha não mostrava nenhum: o médico via as listas de
+ * retido/transferências/reembolsos e não o total. Campos vêm calculados do
+ * servidor; a tela só exibe.
+ */
+function TotaisPlataformaBloco({ dados }: { dados: TotaisWire }) {
+  return (
+    <div className="bp-glass p-4 space-y-1.5" aria-label="Resumo do modelo novo">
+      <div className="text-xs font-bold uppercase tracking-wider text-bion-ink/75 dark:text-bion-paper/75 mb-2">
+        Resumo (modelo novo)
+      </div>
+      <LinhaValor rotulo="Bruto das consultas" valor={dados.brutoCentavos} />
+      <LinhaValor rotulo="Comissão do app (10%)" valor={dados.comissaoCentavos} sinal="−" />
+      <LinhaValor rotulo="Taxa do cartão" valor={dados.taxasCentavos} sinal="−" />
+      <LinhaValor rotulo="Multas (sua parte)" valor={dados.multasCentavos} sinal="+" />
+      <LinhaValor rotulo="Reembolsos (sua parte)" valor={dados.reembolsosCentavos} sinal="−" />
+      <div className="border-t border-bion-ink/10 dark:border-white/10 pt-2 mt-2">
+        <LinhaValor rotulo="Líquido (sua parte)" valor={dados.liquidoCentavos} destaque />
+      </div>
+    </div>
+  );
+}
+
+/**
  * Valor RETIDO na conta da plataforma (modelo novo, decisão do Alisson de
  * 21/11/2026): o paciente paga na marcação e o dinheiro fica na plataforma
  * até a consulta terminar; depois da consulta realizada, 90% menos a taxa do
@@ -584,6 +609,7 @@ const ROTULO_STATUS_TRANSFERENCIA: Record<string, string> = {
   pendente: "pendente",
   enviada: "enviada",
   falhou: "falhou",
+  descontada: "descontada (taxas de chargeback)",
 };
 
 /** Transferências do modelo novo (parte do Admin; vazio enquanto a tabela não existir). */
@@ -599,8 +625,9 @@ function TransferenciasBloco({ itens }: { itens: TransferenciaWire[] }) {
             <span>
               {ROTULO_TIPO_TRANSFERENCIA[t.tipo] ?? t.tipo} · {fmtDataHora(t.criadaEm)} ·{" "}
               {ROTULO_STATUS_TRANSFERENCIA[t.status] ?? t.status}
+              {t.descontoChargebackCentavos > 0 ? ` · desconto chargeback (${fmtCentavos(t.descontoChargebackCentavos)})` : ""}
             </span>
-            <span>{fmtCentavos(t.liquidoCentavos)}</span>
+            <span>{fmtCentavos(t.liquidoCentavos - t.descontoChargebackCentavos)}</span>
           </li>
         ))}
       </ul>

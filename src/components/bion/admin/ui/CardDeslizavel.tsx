@@ -65,6 +65,10 @@ export function CardDeslizavel({
   const gesto = useRef<{ x: number; y: number; id: number; eixo: "?" | "x" | "y"; largura: number } | null>(null);
   const arrastou = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // O último deslocamento também em ref: no swipe rápido, o `pointerup` pode
+  // chegar antes de o React comitar o `setDx` do último `pointermove`, e a ação
+  // lida como dx = 0 não disparava.
+  const dxRef = useRef(0);
   const [dx, setDx] = useState(0);
   const [soltando, setSoltando] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -111,6 +115,7 @@ export function CardDeslizavel({
     setLargura(w);
     arrastou.current = false;
     setSoltando(false);
+    dxRef.current = 0;
     limparTimer();
     timer.current = setTimeout(() => {
       if (gesto.current?.eixo === "?") {
@@ -141,7 +146,9 @@ export function CardDeslizavel({
     if (g.eixo !== "x") return;
     arrastou.current = true;
     const temAcao = mx > 0 ? !!direita : !!esquerda;
-    setDx(temAcao ? mx : mx * 0.15); // resistência quando não há ação daquele lado
+    const valor = temAcao ? mx : mx * 0.15; // resistência quando não há ação daquele lado
+    dxRef.current = valor;
+    setDx(valor);
   };
 
   const aoSoltar = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -149,9 +156,11 @@ export function CardDeslizavel({
     const g = gesto.current;
     gesto.current = null;
     if (!g || g.id !== e.pointerId || g.eixo !== "x") return;
-    const a = dx > 0 ? direita : dx < 0 ? esquerda : undefined;
-    const disparou = a && Math.abs(dx) >= g.largura * LIMIAR;
+    const deslocamento = dxRef.current;
+    const a = deslocamento > 0 ? direita : deslocamento < 0 ? esquerda : undefined;
+    const disparou = a && Math.abs(deslocamento) >= g.largura * LIMIAR;
     setSoltando(true);
+    dxRef.current = 0;
     setDx(0);
     if (disparou && a) void disparar(a);
   };
@@ -161,6 +170,7 @@ export function CardDeslizavel({
     limparTimer();
     gesto.current = null;
     setSoltando(true);
+    dxRef.current = 0;
     setDx(0);
   };
 

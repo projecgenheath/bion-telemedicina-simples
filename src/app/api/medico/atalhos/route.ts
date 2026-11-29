@@ -9,15 +9,29 @@ import {
   normalizarModelosMensagem,
 } from "@/lib/atalhos-medico";
 import { bancoVazio } from "@/lib/kits-prescricao";
+import {
+  LIMITE_JSON_MODELOS_EVOLUCAO,
+  normalizarModelosEvolucao,
+} from "@/components/bion/medico/evolucao/modelos-evolucao";
 
 /**
- * GET/PUT /api/medico/atalhos — modelos de mensagem, kits de receita e
- * pacotes de exame do PRÓPRIO médico. Sem id na URL. Não entra no
- * diretório público. A tabela ainda precisa da migração 20261120a.
+ * GET/PUT /api/medico/atalhos — modelos de mensagem, kits de receita,
+ * pacotes de exame e modelos de evolução do PRÓPRIO médico. Sem id na URL.
+ * Não entra no diretório público.
+ *
+ * `modelosEvolucao` depende da coluna da migration 20261129a: até ela ser
+ * aplicada, este GET/PUT falha. Aplicar antes do merge.
  */
-const CORPO_MAX = LIMITE_JSON_ATALHOS + 2_000;
+const CORPO_MAX = LIMITE_JSON_ATALHOS + LIMITE_JSON_MODELOS_EVOLUCAO + 4_000;
 
-function resposta(linha: { modelosMensagem: string; bancoKits: string; atualizadoEm: Date } | null) {
+function resposta(
+  linha: {
+    modelosMensagem: string;
+    bancoKits: string;
+    modelosEvolucao: string;
+    atualizadoEm: Date;
+  } | null,
+) {
   let modelos: unknown = [];
   if (linha) {
     try {
@@ -30,6 +44,7 @@ function resposta(linha: { modelosMensagem: string; bancoKits: string; atualizad
     existe: !!linha,
     modelosMensagem: normalizarModelosMensagem(modelos),
     bancoKits: linha ? normalizarBancoKits(linha.bancoKits) : bancoVazio(),
+    modelosEvolucao: normalizarModelosEvolucao(linha?.modelosEvolucao ?? null),
     atualizadoEm: linha?.atualizadoEm.toISOString() ?? null,
   };
 }
@@ -60,8 +75,8 @@ export async function PUT(req: NextRequest) {
     if (!corpo || typeof corpo !== "object") {
       return Response.json({ erro: "Corpo da requisição inválido." }, { status: 400 });
     }
-    const entrada = corpo as { modelosMensagem?: unknown; bancoKits?: unknown };
-    const patch: { modelosMensagem?: string; bancoKits?: string } = {};
+    const entrada = corpo as { modelosMensagem?: unknown; bancoKits?: unknown; modelosEvolucao?: unknown };
+    const patch: { modelosMensagem?: string; bancoKits?: string; modelosEvolucao?: string } = {};
     if ("modelosMensagem" in entrada) patch.modelosMensagem = JSON.stringify(normalizarModelosMensagem(entrada.modelosMensagem));
     if ("bancoKits" in entrada) {
       const banco = normalizarBancoKits(entrada.bancoKits);
@@ -73,7 +88,15 @@ export async function PUT(req: NextRequest) {
       }
       patch.bancoKits = JSON.stringify(banco);
     }
-    if (!patch.modelosMensagem && !patch.bancoKits) {
+    if ("modelosEvolucao" in entrada) {
+      const modelos = normalizarModelosEvolucao(entrada.modelosEvolucao);
+      const texto = JSON.stringify(modelos);
+      if (texto.length > LIMITE_JSON_MODELOS_EVOLUCAO) {
+        return Response.json({ erro: "Modelos de evolução grandes demais." }, { status: 413 });
+      }
+      patch.modelosEvolucao = texto;
+    }
+    if (!patch.modelosMensagem && !patch.bancoKits && !patch.modelosEvolucao) {
       return Response.json({ erro: "Nada para salvar." }, { status: 400 });
     }
     const linha = await db.atalhoMedico.upsert({

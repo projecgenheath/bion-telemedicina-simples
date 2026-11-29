@@ -16,7 +16,10 @@ function igual(nome: string, obtido: unknown, esperado: unknown) {
   }
 }
 
-igual("rótulo com underscore", rotuloCampoColeta("pressao_arterial"), "Pressao arterial");
+igual("rótulo com underscore", rotuloCampoColeta("pressao_arterial"), "Pressão arterial");
+// L-03: acentuação dos termos clínicos conhecidos.
+igual("rótulo com acento", rotuloCampoColeta("frequencia_cardiaca"), "Frequência cardíaca");
+igual("palavra fora do dicionário fica igual", rotuloCampoColeta("peso"), "Peso");
 igual("rótulo simples", rotuloCampoColeta("relato"), "Relato");
 igual("interno _n", ehCampoInternoColeta("_n"), true);
 igual("campo clínico não é interno", ehCampoInternoColeta("peso"), false);

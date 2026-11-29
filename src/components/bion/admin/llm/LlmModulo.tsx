@@ -78,6 +78,8 @@ export function LlmModulo() {
       subtitulo={ultimo ? `Último turno ${relativo(ultimo, agora)} · atualiza sozinho a cada 60 s` : "Latência, sucesso e falhas da BION IA"}
       onAtualizar={recarregar}
       atualizando={monitor.carregando}
+      erroAtualizar={monitor.dados ? monitor.erro : null}
+      onTentarDeNovo={recarregar}
     >
       {primeiraCarga ? (
         <div className="ba-animar space-y-3">
@@ -113,7 +115,9 @@ export function LlmModulo() {
               </div>
               <div className="mt-4 pt-3 border-t space-y-2" style={{ borderColor: "var(--ba-borda)" }}>
                 <p className="ba-rotulo">Modelo em uso</p>
-                <p className="font-bold break-words">{modelo ?? "—"}</p>
+                <p className="font-bold break-words">
+                  {monitor.dados?.pausada ? "— (IA pausada)" : (modelo ?? "—")}
+                </p>
                 {modelos.length > 1 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {modelos.map((m) => (

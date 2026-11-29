@@ -27,6 +27,7 @@ import { tipoDaConsulta } from "./tipo-atendimento-ui";
 import { TelaMensagensPaciente } from "./etapa3/TelaMensagensPaciente";
 import { aceitaPdf, entregarPdf, VisualizadorDocumento, type DadosVisualizador } from "./etapa4/VisualizadorDocumento";
 import { avisoRenovacaoBloqueada, contarDocumentos, dataBR, iniciaisNome, seloCancelado } from "./etapa3/etapa3-dados";
+import { consultaDoPaciente } from "./consulta-do-paciente";
 
 /**
  * Página 4 do app do paciente (gesto direita → esquerda), etapa 3 do
@@ -43,6 +44,8 @@ const ICONE_DOC = {
   atestado: FileText,
   exame_solicitado: ClipboardList,
   prontuario: BadgeCheck,
+  // M-24: tipo legado "exame" não tinha rótulo nem ícone e aparecia sem nada.
+  exame: FileText,
 } as const;
 
 const ROTULO_DOC = {
@@ -50,6 +53,7 @@ const ROTULO_DOC = {
   atestado: "Atestado",
   exame_solicitado: "Pedido de exames",
   prontuario: "Prontuário da consulta",
+  exame: "Exame",
 } as const;
 
 export type VistaDocumentos = "documentos" | "mensagens";
@@ -87,10 +91,34 @@ export function DocumentosPainel({
   const realizadas = useMemo(
     () =>
       consultas
-        .filter((c) => c.paciente === sessao.nome && c.status === "concluida")
+        .filter((c) => consultaDoPaciente(c, sessao) && c.status === "concluida")
         .sort((a, b) => b.ts - a.ts),
-    [consultas, sessao.nome],
+    [consultas, sessao],
   );
+
+  /**
+   * G-10: dono de cada documento LEGADO (sem `consultaId`). A janela de
+   * recorte (−2/+7 dias) pode alcançar duas consultas do mesmo médico, e o
+   * documento aparecia (e era contado) nas duas. Aqui ele é atribuído uma
+   * única vez, à consulta concluída mais próxima da data de criação.
+   */
+  const donoDoLegado = useMemo(() => {
+    const mapa = new Map<string, string>();
+    const JANELA_ANTES = 2 * 86_400_000;
+    const JANELA_DEPOIS = 7 * 86_400_000;
+    for (const d of documentos) {
+      if (d.consultaId || d.paciente !== sessao.nome) continue;
+      const ts = d.criadoEm ? new Date(d.criadoEm).getTime() : NaN;
+      if (Number.isNaN(ts)) continue;
+      const candidatas = realizadas.filter(
+        (c) => c.medico === d.medico && ts >= c.ts - JANELA_ANTES && ts <= c.ts + JANELA_DEPOIS,
+      );
+      if (candidatas.length === 0) continue;
+      const maisProxima = candidatas.reduce((a, b) => (Math.abs(ts - b.ts) < Math.abs(ts - a.ts) ? b : a));
+      mapa.set(d.id, maisProxima.id);
+    }
+    return mapa;
+  }, [documentos, realizadas, sessao.nome]);
 
   // B10: a aba abria "vazia" — só os chips, nenhum documento à vista.
   // Pré-seleciona a consulta realizada mais recente (realizadas já vem
@@ -114,7 +142,11 @@ export function DocumentosPainel({
       // qualquer consulta concluída do mesmo médico.
       if (d.medico !== c.medico || d.paciente !== sessao.nome) return false;
       const ts = d.criadoEm ? new Date(d.criadoEm).getTime() : NaN;
-      return !Number.isNaN(ts) && ts >= ini && ts <= fim;
+      if (Number.isNaN(ts) || ts < ini || ts > fim) return false;
+      // G-10: a janela de −2/+7 dias pode alcançar mais de uma consulta do
+      // mesmo médico; o documento entrava em todas e era contado duas vezes.
+      // Agora ele fica só na consulta concluída mais próxima da criação.
+      return donoDoLegado.get(d.id) === c.id;
     });
     const lista = docs.map((d) => {
       // B11: o título específico era descartado e toda receita/atestado
@@ -201,7 +233,7 @@ export function DocumentosPainel({
         <p className="truncate text-[12px] bp2-t-2">{sub}</p>
       </div>
       <div role="tablist" aria-label="Documentos e mensagens" className="bp2-abas">
-        {(["documentos", "mensagens"] as const).map((v) => (
+        {(["documentos", "mensagens"] as const).map((v, i) => (
           <button
             key={v}
             type="button"
@@ -209,7 +241,17 @@ export function DocumentosPainel({
             id={`bp2-aba-${v}`}
             aria-selected={vista === v}
             aria-controls="bp2-docs-painel"
+            // M-38: roving tabIndex + setas — antes o Tab parava nas duas abas
+            // e as setas não mudavam de aba, como o padrão ARIA pede.
+            tabIndex={vista === v ? 0 : -1}
             onClick={() => onVista?.(v)}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+              e.preventDefault();
+              const outra = i === 0 ? "mensagens" : "documentos";
+              onVista?.(outra);
+              document.getElementById(`bp2-aba-${outra}`)?.focus();
+            }}
             className="bp2-aba"
           >
             {v === "documentos" ? "Documentos" : "Mensagens"}

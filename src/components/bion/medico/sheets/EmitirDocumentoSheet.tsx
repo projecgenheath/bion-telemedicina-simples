@@ -154,6 +154,9 @@ export function EmitirDocumentoSheet({
   // chega, o botão fica em "Emitindo…" e a folha NÃO fecha — em falha, ela
   // fica aberta com erro + retry, em vez de fechar fingindo sucesso.
   const [emitindo, setEmitindo] = useState(false);
+  // G-03: emissão enviada e ainda sem confirmação. Enquanto isto for true, a
+  // folha não deixa emitir de novo (era assim que saíam duas receitas iguais).
+  const [aguardando, setAguardando] = useState(false);
   const [erroEmitir, setErroEmitir] = useState<string | null>(null);
   const pendenteRef = useRef<
     | { tipo: "documento"; titulo: string; antes: Set<string> }
@@ -179,17 +182,27 @@ export function EmitirDocumentoSheet({
 
   const aguardarConfirmacao = () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    setAguardando(true);
     timeoutRef.current = setTimeout(() => {
       if (!pendenteRef.current) return;
-      pendenteRef.current = null;
+      // G-03: NÃO descarta o pendente aqui. O POST pode ter funcionado e o
+      // item chegar depois de 12 s; zerar o marcador fazia o médico emitir de
+      // novo e duplicar a receita. Avisa que ainda pode estar a caminho e
+      // segue escutando o delta por mais 48 s.
       setEmitindo(false);
-      setErroEmitir("Não foi possível confirmar a emissão. Verifique sua conexão e toque em Emitir novamente.");
+      setErroEmitir("A emissão foi enviada, mas a confirmação está demorando. Não emita de novo: confira a lista de documentos antes.");
+      timeoutRef.current = setTimeout(() => {
+        if (!pendenteRef.current) return;
+        pendenteRef.current = null;
+        setAguardando(false);
+        setErroEmitir("Não foi possível confirmar a emissão. Confira a lista de documentos antes de emitir novamente.");
+      }, 48_000);
     }, 12_000);
   };
 
   useEffect(() => {
     const p = pendenteRef.current;
-    if (!emitindo || !p) return;
+    if (!p) return;
     const chegou =
       p.tipo === "documento"
         ? documentos.some((d) => !p.antes.has(d.id) && d.titulo.trim() === p.titulo.trim())
@@ -198,10 +211,12 @@ export function EmitirDocumentoSheet({
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       pendenteRef.current = null;
       setEmitindo(false);
+      setAguardando(false);
+      setErroEmitir(null);
       toast.success(p.tipo === "documento" ? "Documento emitido" : "Arquivo enviado");
       onFechar();
     }
-  }, [documentos, arquivos, emitindo, onFechar]);
+  }, [documentos, arquivos, onFechar]);
 
   // ── Item 25: emissão agrupada ──────────────────────────────────────
   const atualizarLinha = (chave: number, patch: Partial<LinhaReceita>) =>
@@ -213,6 +228,23 @@ export function EmitirDocumentoSheet({
       setLinhas([{ chave: ++chaveLinhaRef.current, medicamento, posologia, duracao, controlado }]);
     } else {
       const primeira = linhas[0];
+      // G-08: desligar "Vários medicamentos" copiava só a primeira linha e as
+      // demais sumiam sem aviso, antes de emitir. Agora avisa e deixa desfazer.
+      const preenchidas = linhas.filter((l) => l.medicamento.trim() || l.posologia.trim() || l.duracao.trim());
+      if (preenchidas.length > 1) {
+        const guardadas = linhas;
+        toast("Só um medicamento no modo simples", {
+          description: `${preenchidas.length} linhas digitadas seriam descartadas; a primeira foi mantida. Use Desfazer para voltar à lista.`,
+          action: {
+            label: "Desfazer",
+            onClick: () => {
+              setLinhas(guardadas);
+              setAgrupado(true);
+            },
+          },
+          duration: 10000,
+        });
+      }
       if (primeira) {
         setMedicamento(primeira.medicamento);
         setPosologia(primeira.posologia);
@@ -371,6 +403,10 @@ export function EmitirDocumentoSheet({
   };
 
   const salvar = () => {
+    if (aguardando) {
+      setErroEmitir("Aguarde a confirmação da emissão anterior. Se o documento não aparecer na lista, feche esta folha e tente de novo.");
+      return;
+    }
     const e: Record<string, string> = {};
     if (tipo === "arquivo") {
       if (!arquivo) e.arquivo = "Escolha um arquivo.";
@@ -808,7 +844,7 @@ export function EmitirDocumentoSheet({
           <button
             type="button"
             onClick={salvar}
-            disabled={emitindo}
+            disabled={emitindo || aguardando}
             className="bp-acao w-full py-3 text-sm disabled:opacity-50"
           >
             Emitir os restantes ({grupo.linhas.length - grupo.confirmadas.size})
@@ -818,10 +854,12 @@ export function EmitirDocumentoSheet({
           </button>
         </div>
       ) : (
-        <button type="button" onClick={salvar} disabled={emitindo} className="bp-acao w-full py-3 text-sm mt-5 disabled:opacity-50">
+        <button type="button" onClick={salvar} disabled={emitindo || aguardando} className="bp-acao w-full py-3 text-sm mt-5 disabled:opacity-50">
           {emitindo
             ? "Emitindo…"
-            : tipo === "arquivo"
+            : aguardando
+              ? "Aguardando confirmação…"
+              : tipo === "arquivo"
               ? "Enviar arquivo"
               : base
                 ? "Emitir renovação"

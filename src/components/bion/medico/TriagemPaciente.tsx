@@ -9,10 +9,12 @@ import { ehCampoInternoColeta, rotuloCampoColeta, textoValorColeta } from "./tri
 export function BlocoAnamnese({ a, consulta }: { a: AnamneseResumo; consulta?: Consulta }) {
   const etapas = Object.entries(a.coleta);
   return (
-    <article className="bp-glass bm-animar p-4 space-y-3">
+    <article className="bp-glass bm-animar p-4 space-y-3" aria-label="Anamnese da BION IA">
       <header className="flex flex-col items-start gap-1.5">
         <div>
-          <div className="text-sm font-black">Anamnese · BION IA</div>
+          {/* L-04: o bloco não tinha título de verdade e as etapas iam de
+              h4 sem h3 acima. */}
+          <h2 className="text-sm font-black">Anamnese · BION IA</h2>
           <div className="text-xs text-bion-ink/75 dark:text-bion-paper/75">
             {consulta ? `Consulta de ${consulta.data} às ${consulta.hora}` : "Consulta"} · atualizada {a.atualizadaEm.toLowerCase()}
           </div>
@@ -56,9 +58,9 @@ export function BlocoAnamnese({ a, consulta }: { a: AnamneseResumo; consulta?: C
           if (!linhas.length) return null;
           return (
             <section key={etapa}>
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-bion-ink/75 dark:text-bion-paper/75">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-bion-ink/75 dark:text-bion-paper/75">
                 {ROTULOS_ANAMNESE[etapa] ?? etapa}
-              </h4>
+              </h3>
               <dl className="mt-1 space-y-0.5 text-sm">
                 {linhas.map(({ campo, texto }) => (
                   <div key={campo}>

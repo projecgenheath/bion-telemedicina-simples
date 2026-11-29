@@ -74,11 +74,18 @@ export function RenovacoesPendentes() {
   const [enviando, setEnviando] = useState(false);
 
   const carregar = useCallback(async () => {
-    const res = await fetch("/api/medico/renovacoes", { cache: "no-store" }).catch(() => null);
-    if (res?.ok) {
-      setPedidos(((await res.json()) as { pedidos: Pedido[] }).pedidos);
+    try {
+      const res = await fetch("/api/medico/renovacoes", { cache: "no-store" }).catch(() => null);
+      if (!res?.ok) {
+        setErroCarga("Não foi possível carregar os pedidos.");
+        return;
+      }
+      const j = (await res.json()) as { pedidos: Pedido[] };
+      setPedidos(j.pedidos);
       setErroCarga(null);
-    } else {
+    } catch {
+      // Resposta 200 com corpo inválido: antes a promise rejeitava e a tela
+      // ficava em "Carregando…" para sempre, sem botão de tentar de novo.
       setErroCarga("Não foi possível carregar os pedidos.");
     }
   }, []);
@@ -181,14 +188,19 @@ export function RenovacoesPendentes() {
         <li key={p.id} className="bp-glass p-4 space-y-2">
           <div className="font-bold">{p.paciente.nome}</div>
           <div className="text-xs opacity-75">Pedido feito {idadePedido(p.criadoEm)}</div>
-          <div className="text-sm">{p.documento?.titulo ?? "Receita"}{p.documento?.medicamento ? ` — ${p.documento.medicamento}` : ""}</div>
+          <div className="text-sm">
+            {/* L-10: sem documento, a tela escrevia "Receita" como se houvesse uma. */}
+            {p.documento
+              ? `${p.documento.titulo}${p.documento.medicamento ? ` — ${p.documento.medicamento}` : ""}`
+              : "Pedido sem receita anexada"}
+          </div>
           {p.documento?.posologia ? <div className="text-xs opacity-75">{p.documento.posologia}</div> : null}
           {p.observacaoPaciente ? <div className="text-xs italic">“{p.observacaoPaciente}”</div> : null}
           {p.exigeChamada ? <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">Controlado: renovação só por chamada.</div> : null}
           {aberto === p.id ? (
             <div className="space-y-2">
               <textarea value={mensagem} onChange={(e) => setMensagem(e.target.value)} rows={2} maxLength={1000}
-                placeholder="Mensagem para o paciente (obrigatória para recusar)" className="w-full rounded-xl border bg-background p-2 text-sm" />
+                placeholder="Mensagem para o paciente (obrigatória para recusar)" aria-label="Mensagem para o paciente" className="w-full rounded-xl border bg-background p-2 text-sm" />
               {!p.exigeChamada ? (
                 <>
                   <input value={medicamento} onChange={(e) => setMedicamento(e.target.value)} maxLength={200}
@@ -198,7 +210,7 @@ export function RenovacoesPendentes() {
                   <input value={duracao} onChange={(e) => setDuracao(e.target.value)} maxLength={100}
                     placeholder="Duração do tratamento" aria-label="Duração da receita nova" className="w-full rounded-xl border bg-background p-2 text-sm" />
                   <textarea value={conteudo} onChange={(e) => setConteudo(e.target.value)} rows={3} maxLength={6000}
-                    placeholder="Texto da receita nova" className="w-full rounded-xl border bg-background p-2 text-sm" />
+                    placeholder="Texto da receita nova" aria-label="Texto da receita nova" className="w-full rounded-xl border bg-background p-2 text-sm" />
                 </>
               ) : null}
               <input type="datetime-local" min={agoraLocal} value={quando} onChange={(e) => setQuando(e.target.value)} className="w-full rounded-xl border bg-background p-2 text-sm" aria-label="Horário da chamada curta" />
@@ -221,6 +233,11 @@ export function RenovacoesPendentes() {
               ) : null}
               <button type="button" className="text-sm underline" onClick={() => {
                 setAberto(p.id);
+                // M-3: a mensagem e o horário pertencem a UM pedido. Sem este
+                // reset, o texto/horário digitado para outro paciente ia junto
+                // na resposta deste (o paciente errado recebia a orientação).
+                setMensagem("");
+                setQuando("");
                 setConteudo(p.documento && !p.exigeChamada ? p.documento.conteudo : "");
                 setMedicamento(p.documento && !p.exigeChamada ? (p.documento.medicamento ?? "") : "");
                 setPosologia(p.documento && !p.exigeChamada ? (p.documento.posologia ?? "") : "");

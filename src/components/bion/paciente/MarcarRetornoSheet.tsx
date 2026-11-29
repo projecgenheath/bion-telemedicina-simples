@@ -12,6 +12,7 @@ import { EstadoCarregando } from "./EstadosPaciente";
 import { useVoltarFecha } from "./useVoltarFecha";
 import { useFocoDialogo } from "./useFocoDialogo";
 import { useArrastarFechar } from "./useArrastarFechar";
+import { instanteDeHorarioClinica } from "./instante-clinica";
 
 /** `Consulta.valor` no cliente é o texto já formatado ("R$ 150,00"); este é o
  *  mesmo parse de LinhaConsultaPagamento para recuperar o número. */
@@ -111,7 +112,7 @@ export function MarcarRetornoPainel({
   // Retorno grátis até 30 dias da consulta de origem (regra do servidor).
   const origemISO = origem.dataISO ?? null;
   const gratisAte = origemISO && !jaUsouGratis && Date.now() < fimRetornoGratis(origemISO).getTime() ? ultimoDiaRetornoGratis(origemISO) : null;
-  const instanteSel = diaSel && horaSel ? new Date(`${diaSel.iso}T${horaSel}:00-03:00`) : null;
+  const instanteSel = diaSel && horaSel ? instanteDeHorarioClinica(diaSel.iso, horaSel) : null;
   const gratis = !!(origemISO && instanteSel && retornoEhGratis(origemISO, instanteSel, jaUsouGratis));
   // Por que este retorno é cobrado (só quando a origem tem data conhecida).
   const avisoCobrado = !origemISO

@@ -121,7 +121,7 @@ export function ConversaPaciente({
    *  não cancelada — sem isso nada abre). */
   acaoInicial?: "emitir" | "medicao";
 }) {
-  const { mensagens, documentos, arquivos, enviarMensagem, marcarConversaLida } = useBion();
+  const { mensagens, documentos, arquivos, enviarMensagem, marcarConversaLida, carregando } = useBion();
   const { sessao, anamneses, listaPacientes, medico, naoLidasPorPaciente, agora } = dados;
   const pid = paciente.pacienteId;
   const [aba, setAbaLocal] = useState<Aba>("conversa");
@@ -311,7 +311,16 @@ export function ConversaPaciente({
     setEnviando(true);
     setErroEnvio(null);
     pendenteRef.current = { texto: corpo, antes: new Set(conversa.map((m) => m.id)) };
-    enviarMensagem(pid, corpo);
+    void enviarMensagem(pid, corpo).then((ok) => {
+      if (ok) return;
+      // M-07: o servidor recusou (o store já avisou por toast). Libera o
+      // botão na hora e mantém o texto, em vez de esperar os 12 s.
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (!pendenteRef.current) return;
+      pendenteRef.current = null;
+      setEnviando(false);
+      setErroEnvio("A mensagem não foi enviada. O texto continua aqui; tente de novo.");
+    });
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => {
       if (!pendenteRef.current) return;
@@ -390,7 +399,10 @@ export function ConversaPaciente({
     </>
   );
   const qConversa = buscaConversa.trim().toLowerCase();
-  const conversaVisivel = tres && qConversa ? conversa.filter((m) => m.texto.toLowerCase().includes(qConversa)) : conversa;
+  // M-13: busca sem acento ("pressao" acha "pressão").
+  const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const qConversaBusca = semAcento(qConversa);
+  const conversaVisivel = tres && qConversaBusca ? conversa.filter((m) => semAcento(m.texto).includes(qConversaBusca)) : conversa;
 
   // Balões como na ref. 06: mensagens seguidas da mesma pessoa (até 5 min) ficam juntas e só a última mostra a hora.
   const linhasConversa = conversaVisivel.map((m, i) => {
@@ -565,6 +577,7 @@ export function ConversaPaciente({
               naoLidasPorPaciente={naoLidasPorPaciente}
               atualChave={atual.chave}
               agora={agora}
+              carregando={carregando}
               onAbrir={onAbrirPaciente}
             />
             <section className="bm2-msg-chat" aria-label={`Conversa com ${atual.nome}`}>

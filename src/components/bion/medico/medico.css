@@ -1399,7 +1399,7 @@ html:not(.dark) .bm-app .bm2-agenda-fora, html:not(.dark) .bm-app .bm2-agenda-mi
 /* Dentro da agenda / notificações: no rodapé da camada (fluxo normal). */
 .bm-app .bm2-barra.bm2-barra-na-tela { position: relative; flex-shrink: 0; z-index: auto; }
 .bm-app .bm2-barra ul {
-  height: 62px; display: grid; grid-template-columns: repeat(5, 70px);
+  height: 62px; display: grid; grid-template-columns: repeat(5, minmax(0, 70px));
   justify-content: center; align-items: center; justify-items: center;
 }
 .bm-app .bm2-barra .bm2-barra-icone { width: 21px; height: 21px; stroke-width: 1.7; }

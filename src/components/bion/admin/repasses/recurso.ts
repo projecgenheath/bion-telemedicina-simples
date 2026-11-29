@@ -4,15 +4,43 @@ import { useCallback, useEffect, useState } from "react";
 
 export type RespostaApi<T> = { status: number; dados: T | null; erro: string | null };
 
-/** fetch com a sessão do navegador; nunca lança (status 0 = sem conexão). */
+/** Prazo de uma chamada do admin: sem isto, uma conexão pendurada deixa o botão em "Enviando…" para sempre. */
+export const PRAZO_API_MS = 20000;
+
+/** fetch com a sessão do navegador; nunca lança (status 0 = sem conexão ou prazo). */
 export async function chamarApi<T>(url: string, init?: RequestInit): Promise<RespostaApi<T>> {
   try {
-    const r = await fetch(url, { credentials: "same-origin", cache: "no-store", ...init });
-    const j = (await r.json().catch(() => null)) as (T & { erro?: string }) | null;
+    const r = await fetch(url, {
+      credentials: "same-origin",
+      cache: "no-store",
+      ...init,
+      signal: init?.signal ?? AbortSignal.timeout(PRAZO_API_MS),
+    });
+    const corpo = await r.text().catch(() => "");
+    let j: (T & { erro?: string }) | null = null;
+    if (corpo.trim()) {
+      try {
+        j = JSON.parse(corpo) as T & { erro?: string };
+      } catch {
+        j = null;
+      }
+    }
     if (!r.ok) return { status: r.status, dados: null, erro: j?.erro || `O servidor respondeu ${r.status}.` };
+    // 2xx com corpo que não é JSON não confirma nada: sem erro explícito, a tela
+    // fechava o formulário como se a ação tivesse sido aceita.
+    if (corpo.trim() && j === null) {
+      return { status: r.status, dados: null, erro: "O servidor respondeu sem confirmar a ação." };
+    }
     return { status: r.status, dados: j as T, erro: null };
-  } catch {
-    return { status: 0, dados: null, erro: "Sem conexão com o servidor." };
+  } catch (e) {
+    const prazo = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    return {
+      status: 0,
+      dados: null,
+      erro: prazo
+        ? "O servidor não respondeu a tempo. Confira se a ação foi concluída antes de repetir."
+        : "Sem conexão com o servidor.",
+    };
   }
 }
 
