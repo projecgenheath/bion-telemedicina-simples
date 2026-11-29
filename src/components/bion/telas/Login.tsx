@@ -61,7 +61,6 @@ export function Login({
       const bruto = sessionStorage.getItem(CHAVE_RASCUNHO_CADASTRO);
       if (!bruto) return;
       const r = JSON.parse(bruto) as { nome?: unknown; email?: unknown };
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restauração única do rascunho no cliente
       setModoCadastro(true);
       if (typeof r.nome === "string") setNome(r.nome);
       if (typeof r.email === "string") setIdentificador(r.email);
