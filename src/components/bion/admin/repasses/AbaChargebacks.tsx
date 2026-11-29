@@ -8,6 +8,30 @@ import { chamarApi, useRecurso } from "./recurso";
 
 const MOTIVO_MIN = 10;
 
+/** Status e motivo do Stripe em português: "lost"/"won" decidem cobrança e crédito. */
+const ROTULO_STRIPE: Record<string, string> = {
+  lost: "disputa perdida",
+  won: "disputa ganha",
+  needs_response: "precisa de resposta",
+  under_review: "em análise",
+  warning_needs_response: "aviso: precisa de resposta",
+  warning_under_review: "aviso: em análise",
+  warning_closed: "aviso encerrado",
+  charge_refunded: "cobrança estornada",
+};
+const ROTULO_MOTIVO_STRIPE: Record<string, string> = {
+  fraudulent: "fraude",
+  duplicate: "cobrança duplicada",
+  product_not_received: "produto não recebido",
+  product_unacceptable: "produto não aceito",
+  unrecognized: "não reconhecida pelo portador",
+  credit_not_processed: "crédito não processado",
+  subscription_canceled: "assinatura cancelada",
+  general: "geral",
+};
+const rotuloStripe = (s: string) => ROTULO_STRIPE[s] ?? s;
+const rotuloMotivoStripe = (s: string) => ROTULO_MOTIVO_STRIPE[s] ?? s;
+
 export type ChargebackLista = {
   id: string;
   stripeDisputeId: string;
@@ -27,6 +51,13 @@ export type ChargebackLista = {
   falhaBionPor: string | null;
   falhaBionEm: string | null;
   liquidado: boolean;
+  transferenciaFalhaBion: {
+    /** Só há transferência quando a cobrança é direta e a disputa já foi perdida. */
+    possivel: boolean;
+    valorCentavos: number;
+    status: string | null;
+    enviadoEm: string | null;
+  };
   taxasPlataforma: {
     status: string | null;
     valorCentavos: number | null;
@@ -67,6 +98,8 @@ function CardChargeback({ c, onMudou }: { c: ChargebackLista; onMudou: () => voi
   const tp = c.taxasPlataforma;
   const recuperado = tp ? tp.reversaoCentavos + tp.descontadoCentavos : 0;
   const podeCobrar = !!tp && !c.falhaBion && !credito && c.statusStripe === "lost" && (tp.status === null || tp.status === "falhou");
+  const transf = c.transferenciaFalhaBion;
+  const transfAgora = !credito && marcar && transf.possivel && transf.valorCentavos > 0;
 
   async function cobrarTaxas() {
     setEnviando(true);
@@ -98,8 +131,8 @@ function CardChargeback({ c, onMudou }: { c: ChargebackLista; onMudou: () => voi
       <p className="ba-rotulo">{c.medico ?? "Médico não identificado"}</p>
       <p className="ba-numero text-2xl">{brl(c.valorCentavos)}</p>
       <p className="text-xs ba-texto-2">
-        Stripe: {c.statusStripe}
-        {c.motivoStripe ? ` · ${c.motivoStripe}` : ""}
+        Stripe: {rotuloStripe(c.statusStripe)}
+        {c.motivoStripe ? ` · ${rotuloMotivoStripe(c.motivoStripe)}` : ""}
       </p>
       <p className="text-sm">
         {c.semMedico ? (
@@ -115,6 +148,11 @@ function CardChargeback({ c, onMudou }: { c: ChargebackLista; onMudou: () => voi
             <b>Falha da BION</b>: nada é descontado do médico.
             {c.falhaBionPor ? ` Marcado por ${c.falhaBionPor}.` : ""}
             {c.falhaBionMotivo ? ` Motivo: ${c.falhaBionMotivo}` : ""}
+            {c.transferenciaFalhaBion.enviadoEm ? (
+              <> Transferido ao médico: <b>{brl(c.transferenciaFalhaBion.valorCentavos)}</b>.</>
+            ) : c.transferenciaFalhaBion.status === "falhou" ? (
+              <> A transferência ao médico falhou; confirmar de novo tenta outra vez (não paga duas vezes).</>
+            ) : null}
           </>
         ) : tp ? (
           <>
@@ -181,9 +219,22 @@ function CardChargeback({ c, onMudou }: { c: ChargebackLista; onMudou: () => voi
               {erro}
             </p>
           ) : null}
+          {!credito && marcar ? (
+            <p className="text-xs ba-texto-2">
+              {transf.possivel ? (
+                transf.valorCentavos > 0 ? (
+                  <>Ao confirmar, a BION transfere <b>{brl(transf.valorCentavos)}</b> ao médico agora (taxa do cartão + taxa da disputa).</>
+                ) : (
+                  "Ao confirmar, nada é transferido: não há taxa a devolver."
+                )
+              ) : (
+                "Só marca a falha: a transferência ao médico acontece quando a disputa for perdida."
+              )}
+            </p>
+          ) : null}
           <div className="flex gap-2">
             <button type="button" className="ba-botao" disabled={enviando || motivo.trim().length < MOTIVO_MIN} onClick={() => void enviar()}>
-              {credito ? "Confirmar crédito devolvido" : marcar ? "Confirmar falha da BION" : "Confirmar desmarcar"}
+              {credito ? "Confirmar crédito devolvido" : marcar ? (transfAgora ? `Confirmar e transferir ${brl(transf.valorCentavos)}` : "Confirmar falha da BION") : "Confirmar desmarcar"}
             </button>
             <button type="button" className="ba-botao ba-botao-secundario" onClick={() => setAberto(false)}>
               Cancelar
