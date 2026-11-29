@@ -80,9 +80,6 @@ export function nvidiaLiberado(): boolean {
 export const nvidiaConfigurado = () =>
   process.env.BION_LLM_NVIDIA !== "0" && nvidiaLiberado() && !!nvidiaConfig().apiKey;
 
-/** Visão no NVIDIA só com flag explícita (o consentimento atual cita só o Google). */
-export const nvidiaVisaoHabilitada = () => nvidiaConfigurado() && process.env.BION_LLM_NVIDIA_VISAO === "1";
-
 /** Remove qualquer ocorrência da chave de um texto de erro. */
 function limparSegredo(texto: string, segredo: string): string {
   const t = texto.slice(0, 300);
@@ -441,7 +438,7 @@ export async function* streamNvidia(mensagens: MsgEntradaNv[], o: OpcoesNv): Asy
   }
 }
 
-/** Visão (imagem) no NVIDIA. PDFs NÃO passam aqui (seguem no Gemini). */
+/** Visão (imagem) no NVIDIA. PDFs NÃO passam aqui (a rota guarda o original). */
 export async function visaoNvidia(
   mime: string,
   base64: string,
@@ -462,6 +459,25 @@ export async function visaoNvidia(
     { temperatura: 0.1, maxTokens: 4096, ...o, thinking: false },
   );
   return r.texto; // extração de laudo: raciocínio não é usado
+}
+
+/**
+ * Laudo de exame (foto ou PDF) lido SÓ na NVIDIA. Decisão do Alisson em
+ * 29/11/2026: o aceite do paciente, os Termos 10.4 e a Política 7.3 citam a
+ * NVIDIA, então a rota do laudo NÃO tem reserva — não existe caminho para o
+ * Gemini. Se a NVIDIA não puder ler (sem liberação/chave, PDF — a visão dela
+ * recebe `image_url` —, erro ou prazo), devolve null e a rota guarda o
+ * original em Exames para o paciente e o médico.
+ */
+export async function visaoLaudoNvidia(
+  mime: string,
+  base64: string,
+  prompt: string,
+  o: OpcoesNv,
+): Promise<string | null> {
+  if (!nvidiaConfigurado()) return null;
+  if (!mime.startsWith("image/")) return null;
+  return visaoNvidia(mime, base64, prompt, o);
 }
 
 /**

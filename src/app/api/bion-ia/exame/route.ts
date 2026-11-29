@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import { dataIsoClinica } from "@/lib/server/fuso";
-import ZAI from "z-ai-web-dev-sdk";
 import { exigirConsentimentoIa } from "@/lib/server/consentimento-ia";
 import { db } from "@/lib/db";
 import { exigirPapel, registrarAudit } from "@/lib/server/auth";
@@ -17,7 +16,8 @@ import { usuarioSemNome } from "@/lib/server/audit-sem-nome";
 import { notificacaoNovoExame } from "@/lib/server/notificar-resultado";
 import { limitarAsync, resposta429 } from "@/lib/server/rate-limit";
 import { nomeCorresponde } from "@/lib/nome-laudo";
-import { iaPausada, obterLLM, respostaIaPausada, visaoGemini } from "@/lib/server/llm";
+import { iaPausada, respostaIaPausada } from "@/lib/server/llm";
+import { visaoLaudoNvidia } from "@/lib/server/llm-nvidia";
 import { supabaseServiceRoleKey } from "@/lib/supabase/env";
 import { garantirBuckets, uploadDocumento } from "@/lib/supabase/storage";
 
@@ -35,7 +35,9 @@ import { garantirBuckets, uploadDocumento } from "@/lib/supabase/storage";
  *
  * Fluxo de segurança (LGPD / integridade do prontuário):
  *  1. A IA transcreve o laudo e extrai o NOME COMPLETO do paciente impresso no documento;
- *     visão em cadeia: GOOGLE GEMINI (API própria) → SDK do sandbox;
+ *     visão SÓ na NVIDIA (decisão de 29/11/2026): esta rota não tem caminho
+ *     para o Gemini. Se a NVIDIA falhar (ou o arquivo for PDF, formato que a
+ *     visão dela não recebe), o original fica salvo em Exames para o médico;
  *  2. O servidor compara o nome extraído com o nome da conta autenticada
  *     (lib/nome-laudo: normalizado, ≥2 tokens e TODOS os tokens da conta —
  *     primeiro, meio e último — precisam constar no documento);
@@ -187,7 +189,6 @@ export async function POST(req: NextRequest) {
     const limpeza = limparMetadadosImagem(mime, original);
     if (limpeza.aviso) console.warn(`[BION IA exame] metadados não removidos (${limpeza.aviso}); arquivo enviado como veio`);
     const bytes = Buffer.from(limpeza.bytes);
-    const dataUrl = `data:${mime};base64,${bytes.toString("base64")}`;
     const base64Puro = bytes.toString("base64");
 
     const tipoArquivo = ehPdf ? "application/pdf" : mime;
@@ -200,54 +201,20 @@ export async function POST(req: NextRequest) {
       return ok({ ok: true, documentoRegistrado: true, leituraFalhou: true, arquivoId: salvo.id, mensagem: texto, dados });
     };
 
-    // Sem LLM acessível (produção/Vercel): guarda o original e avisa.
-    const clienteLlm = await obterLLM();
-    if (!clienteLlm) {
-      return responderSemLeitura(
-        `Documento **${arquivo.name || "anexo"}** recebido. Neste momento não consegui processar os valores automaticamente.`,
-      );
-    }
-
+    // Leitura SÓ na NVIDIA (decisão de 29/11/2026): esta rota não tem caminho
+    // para o Gemini nem para o SDK do sandbox. Falhou (sem liberação ou chave,
+    // PDF — a visão da NVIDIA recebe imagem —, erro ou prazo), o original fica
+    // salvo em Exames para o paciente e o médico verem.
     const promptExtracao = PROMPT_EXTRACAO.replace("{HOJE}", dataIsoClinica()); // dia em São Paulo, não em UTC
-    let texto = "";
-
-    if (clienteLlm.tipo === "gemini") {
-      // Canal preferencial: API própria do projeto (aceita foto e PDF nativamente).
-      texto = (await visaoGemini(mime, base64Puro, promptExtracao, TIMEOUT_MS)) ?? "";
-    } else {
-      const zai = clienteLlm.tipo === "sdk" ? clienteLlm.zai : null;
-      if (!zai) {
-        return responderSemLeitura("A leitura automática de laudos não está disponível agora.");
-      }
-      // O endpoint /chat/completions/vision escolhe o modelo de visão padrão do
-      // gateway quando "model" é omitido — comportamento validado em teste real.
-      const corpoVision = {
-        messages: [
-          {
-            role: "user" as const,
-            content: [
-              { type: "text" as const, text: promptExtracao },
-              ehPdf
-                ? { type: "file_url" as const, file_url: { url: dataUrl } }
-                : { type: "image_url" as const, image_url: { url: dataUrl } },
-            ],
-          },
-        ],
-        thinking: { type: "disabled" as const },
-      };
-
-      const completion = (await Promise.race([
-        zai.chat.completions.createVision(
-          corpoVision as Parameters<typeof zai.chat.completions.createVision>[0],
-        ),
-        new Promise<null>((_, rejeita) => setTimeout(() => rejeita(new Error("timeout")), TIMEOUT_MS)),
-      ])) as Awaited<ReturnType<typeof zai.chat.completions.createVision>> | null;
-      texto = completion?.choices?.[0]?.message?.content ?? "";
-    }
+    const texto = (await visaoLaudoNvidia(mime, base64Puro, promptExtracao, { timeoutMs: TIMEOUT_MS })) ?? "";
 
     const laudo = extrairJson(texto);
     if (!laudo || !Array.isArray(laudo.exames)) {
-      return responderSemLeitura("Não consegui ler os resultados deste laudo. Verifique se a foto ou o PDF está nítido.");
+      return responderSemLeitura(
+        ehPdf
+          ? "Não consegui ler os resultados deste PDF automaticamente."
+          : "Não consegui ler os resultados deste laudo. Verifique se a foto está nítida.",
+      );
     }
 
     // ---- Verificação de segurança: o laudo é do paciente autenticado? ----
