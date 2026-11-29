@@ -4,8 +4,23 @@ export function laudosDaIa<T extends { consulta: string }>(arquivos: T[]): T[] {
   return arquivos.filter((a) => a.consulta === "BION IA");
 }
 
-export function laudoTemResultado(nome: string, exames: { arquivoNome?: string | null }[]): boolean {
-  return exames.some((e) => !!e.arquivoNome && e.arquivoNome === nome);
+/**
+ * M-29: o que dizer sobre um arquivo enviado.
+ *
+ * A leitura era decidida só pelo nome do arquivo. Quando o paciente envia
+ * dois "laudo.pdf", os dois batem com o mesmo exame e a tela afirma
+ * resultado para o arquivo errado. Sem `arquivoId` no exame (depende do
+ * banco), o honesto é não decidir quando o nome se repete.
+ */
+export type ResultadoLaudo = "lido" | "sem-resultado" | "indefinido";
+
+export function resultadoDoLaudo(
+  nome: string,
+  exames: { arquivoNome?: string | null }[],
+  nomesRepetidos: ReadonlySet<string> = new Set(),
+): ResultadoLaudo {
+  if (nomesRepetidos.has(nome)) return "indefinido";
+  return exames.some((e) => !!e.arquivoNome && e.arquivoNome === nome) ? "lido" : "sem-resultado";
 }
 
 /**

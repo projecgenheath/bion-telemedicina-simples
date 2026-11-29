@@ -376,7 +376,12 @@ export function TriagemSlides({
                 </button>
               ) : acaoRodape === "continuar" ? (
                 <>
-                  <button type="button" onClick={() => void enviar("Pode pular esta etapa.")} className="text-xs font-semibold bpp-sheet-suave px-2">
+                  {/* G-12: "Pular" mandava "Pode pular esta etapa." como
+                      resposta do paciente e isso ia para o prontuário. A frase
+                      fala do sistema, não responde nada. "Não sei informar" é
+                      o que a pessoa quer dizer ao pular e é a mesma frase do
+                      motor da anamnese para registrar "não informado". */}
+                  <button type="button" onClick={() => void enviar("Não sei informar")} className="text-xs font-semibold bpp-sheet-suave px-2">
                     Pular
                   </button>
                   <button type="button" disabled={enviando || abrindo || !(rascunhos[item.id] ?? "").trim()} onClick={() => void enviar(rascunhos[item.id] ?? "")} className="flex-1 rounded-2xl py-3 text-sm font-bold bpp-sheet-primario disabled:opacity-40">
