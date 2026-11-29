@@ -276,7 +276,7 @@ function PainelGestao({ dados }: { dados: DadosMedico }) {
       })
       .catch((e: unknown) => {
         if (ctrl.signal.aborted || (e as Error)?.name === "AbortError") return;
-        setReceitaErro(true); // mantém o último valor bom, se houver
+        setReceitaErro(true); // a tela mostra "—" no lugar do valor
       });
     return () => ctrl.abort();
   }, [deA, ateA, deP, ateP]);
@@ -292,7 +292,14 @@ function PainelGestao({ dados }: { dados: DadosMedico }) {
             <button
               key={p.dias}
               type="button"
-              onClick={() => setDias(p.dias)}
+              onClick={() => {
+                if (p.dias === dias) return;
+                // M-01: sem limpar, o valor do período anterior ficava na tela
+                // com o detalhe novo ("no período de 90 dias").
+                setReceitas({ atual: null, anterior: null });
+                setReceitaErro(false);
+                setDias(p.dias);
+              }}
               aria-pressed={dias === p.dias}
               className={`text-xs font-bold px-2.5 py-1.5 rounded-full ${
                 dias === p.dias

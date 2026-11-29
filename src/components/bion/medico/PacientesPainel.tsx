@@ -35,7 +35,7 @@ export function PacientesPainel({
   dados: DadosMedico;
   onAbrirPaciente: (p: PacienteDoMedico) => void;
 }) {
-  const { listaPacientes, naoLidasPorPaciente } = dados;
+  const { listaPacientes, naoLidasPorPaciente, carregando } = dados;
   const [busca, setBusca] = useState("");
   // Item 33 (fidelização): filtro por segmento do vínculo; "todos" é o padrão
   // e a lista se comporta como antes. `agora` congela na abertura do painel.
@@ -152,7 +152,10 @@ export function PacientesPainel({
             if (p) onAbrirPaciente(p);
           }}
         />
-        {listaPacientes.length === 0 ? (
+        {listaPacientes.length === 0 && carregando ? (
+          // M-13: durante o bootstrap a lista está vazia de verdade ainda.
+          <p className="text-sm text-center mt-6 text-bion-ink/75 dark:text-bion-paper/75">Carregando pacientes…</p>
+        ) : listaPacientes.length === 0 ? (
           <div className="bp-glass p-6 text-center mt-4 bm-animar">
             <Users className="w-8 h-8 mx-auto opacity-70" aria-hidden />
             <p className="mt-2 text-sm font-bold">Nenhum paciente ainda</p>

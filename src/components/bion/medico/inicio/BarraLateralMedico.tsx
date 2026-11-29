@@ -77,6 +77,10 @@ export function BarraLateralMedico({
     };
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      // L-07: um sheet Radix aberto por cima tem prioridade no Escape. Antes o
+      // stopPropagation daqui engolia o Escape do sheet (a tecla só fechava o
+      // menu escondido atrás).
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return;
       // Escape fecha só o menu (não a tela por baixo).
       e.stopPropagation();
       setAjudaAberta(false);
@@ -109,7 +113,7 @@ export function BarraLateralMedico({
     <li key={it.id}>
       <button
         type="button"
-        onClick={it.onClick}
+        onClick={() => escolher(it.onClick)}
         aria-label={nomeAcessivel(it)}
         aria-current={ativo === it.id ? "page" : undefined}
         title={it.nome}
@@ -143,7 +147,7 @@ export function BarraLateralMedico({
           <li>
             <button
               type="button"
-              onClick={onConfiguracoes}
+              onClick={() => escolher(onConfiguracoes)}
               aria-label="Configurações e perfil"
               aria-current={ativo === "configuracoes" ? "page" : undefined}
               title="Configurações e perfil"
