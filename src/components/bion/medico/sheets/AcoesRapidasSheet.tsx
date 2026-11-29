@@ -72,7 +72,7 @@ export function AcoesRapidasSheet({
             paraEmitir.length === 0,
           )}
           {paraMedicao.length
-            ? opcao(Ruler, "Pedir medição", "Pressão, glicemia e outras, pelo app do paciente", () => setPasso("medicao"))
+            ? opcao(Ruler, "Pedir medição", "Pressão, peso e altura, pelo app do paciente", () => setPasso("medicao"))
             : null}
           {opcao(CalendarClock, "Horários e bloqueios", "Semana de atendimento e dias bloqueados", onHorarios)}
         </ul>

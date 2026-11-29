@@ -7,6 +7,7 @@ import {
   ClipboardList,
   CheckCheck,
   LifeBuoy,
+  Star,
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -20,6 +21,7 @@ const iconePorTipo: Record<NotifTipo, LucideIcon> = {
   agenda: Calendar,
   exame: ClipboardList,
   suporte: LifeBuoy,
+  avaliacao: Star,
 };
 
 const rotulo: Record<NotifTipo, string> = {
@@ -29,6 +31,7 @@ const rotulo: Record<NotifTipo, string> = {
   agenda: "Agenda",
   exame: "Exame",
   suporte: "Suporte",
+  avaliacao: "Avaliação",
 };
 
 /** Seção do app de cada tipo — a Notificacao não carrega o ID da entidade,
@@ -40,6 +43,9 @@ const destinoPorTipo: Record<NotifTipo, string> = {
   agenda: "/consultas",
   exame: "/historico",
   suporte: "/suporte",
+  // "avaliacao" é notificação do MÉDICO (auditoria M-8); no app do paciente
+  // não existe seção própria, então cai na inbox, como qualquer aviso.
+  avaliacao: "/mensagens",
 };
 
 export function Notificacoes() {

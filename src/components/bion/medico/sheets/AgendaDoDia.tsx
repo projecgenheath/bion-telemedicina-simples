@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { AlertTriangle, Ban, CalendarX2, CheckCircle2, Loader2, LockOpen, UserX, WifiOff } from "lucide-react";
 import { useBion, type Consulta, type Medico } from "@/lib/bion-store";
 import { diaFusoClinica, instanteFusoClinica } from "@/lib/bion-tipos";
@@ -309,11 +310,17 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
   }, []);
   const [marcacao, setMarcacao] = useState<Marcacao | null>(null);
   const [cancelamento, setCancelamento] = useState<Cancelamento | null>(null);
+  // GET do desfecho em andamento: os botões ficam desabilitados enquanto o
+  // modelo de pagamento é confirmado (antes não havia estado de carregamento).
+  const [verificando, setVerificando] = useState<string | null>(null);
 
   /** GET /api/medico/consultas/[id]/desfecho antes da confirmação: o `modelo` do
    *  servidor decide o texto (no plataforma a falta do paciente não paga o médico).
-   *  Sem o campo ou sem conexão, abre com o texto legado; o POST confere tudo de novo. */
+   *  Sem o modelo NA MÃO não abrimos a falta: o texto legado promete um
+   *  recebimento que não existe no modelo plataforma (regra 5 de 21/11). */
   const pedirDesfecho = async (consultaId: string, tipo: TipoDesfecho) => {
+    if (verificando) return;
+    setVerificando(consultaId);
     let modelo: ModeloPagamentoWire | undefined;
     try {
       const res = await fetch(`/api/medico/consultas/${encodeURIComponent(consultaId)}/desfecho`, {
@@ -322,7 +329,15 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
       const json = (await res.json().catch(() => null)) as { modelo?: ModeloPagamentoWire } | null;
       if (res.ok && json?.modelo) modelo = json.modelo;
     } catch {
-      /* mantém o texto legado */
+      /* sem modelo: abaixo decide por tipo */
+    } finally {
+      setVerificando(null);
+    }
+    if (!modelo && tipo === "falta_paciente") {
+      toast.error("Não foi possível confirmar o pagamento desta consulta", {
+        description: "Nada foi registrado. Tente de novo para ver o texto certo antes de marcar a falta.",
+      });
+      return;
     }
     setMarcacao({ consultaId, tipo, etapa: "confirmar", modelo });
   };
@@ -556,7 +571,7 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
               desfechos={desfechos}
               marcacao={marcacao}
               cancelamento={cancelamento}
-              ocupado={ocupado || marcacao?.etapa === "enviando" || cancelamento?.etapa === "enviando"}
+              ocupado={ocupado || verificando !== null || marcacao?.etapa === "enviando" || cancelamento?.etapa === "enviando"}
               onPedir={(consultaId, tipo) => void pedirDesfecho(consultaId, tipo)}
               onConfirmar={(m) => void marcarDesfecho(m)}
               onFechar={() => setMarcacao(null)}

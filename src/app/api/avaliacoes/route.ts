@@ -167,7 +167,10 @@ export async function POST(req: NextRequest) {
           usuarioId: usuario.id,
         },
         {
-          tipo: "mensagem",
+          // M-8 da auditoria: avaliação não é mensagem — com "mensagem" o sino
+          // mostrava "Mensagem" e o clique levava à lista de pacientes, onde a
+          // avaliação não fica. Tipo próprio leva ao perfil (avaliações).
+          tipo: "avaliacao",
           titulo: "Nova avaliação recebida",
           texto: `${usuario.nome} avaliou seu atendimento com ${nota} estrela(s).${body.comentario ? ` "${body.comentario.slice(0, 80)}"` : ""}`,
           usuarioId: medico.id,

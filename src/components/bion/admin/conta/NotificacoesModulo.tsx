@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ComponentType } from "react";
-import { Bell, Calendar, Check, CheckCheck, ClipboardList, LifeBuoy, MessageSquare, Pill } from "lucide-react";
+import { Bell, Calendar, Check, CheckCheck, ClipboardList, LifeBuoy, MessageSquare, Pill, Star } from "lucide-react";
 import { useBion, type NotifTipo } from "@/lib/bion-store";
 import { TelaModulo } from "../ui/TelaModulo";
 import { ChipEstado } from "../ui/ChipEstado";
@@ -17,6 +17,7 @@ const ICONE: Record<NotifTipo, Icone> = {
   agenda: Calendar,
   exame: ClipboardList,
   suporte: LifeBuoy,
+  avaliacao: Star,
 };
 const ROTULO: Record<NotifTipo, string> = {
   lembrete: "Lembrete",
@@ -25,6 +26,7 @@ const ROTULO: Record<NotifTipo, string> = {
   agenda: "Agenda",
   exame: "Exame",
   suporte: "Suporte",
+  avaliacao: "Avaliação",
 };
 
 /** Notificações do admin no visual Torre BION (mesmos dados e ações da tela antiga). */
