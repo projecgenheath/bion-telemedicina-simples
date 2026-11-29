@@ -9,15 +9,13 @@ import { BotaoDitado } from "@/components/bion/BotaoDitado";
 import { CampoCidBusca } from "@/components/bion/medico/campo-cid-busca";
 import {
   adicionarModelo,
-  carregarModelos,
   fonteDoHistorico,
   mesclarConteudo,
   novoModelo,
-  persistirModelos,
   removerModelo,
   temConteudo,
-  type ModeloEvolucao,
 } from "./modelos-evolucao";
+import { useModelosEvolucaoConta } from "../useAtalhosConta";
 import { lerHistoricoClinico, type ItemHistoricoClinico } from "../historico-outros";
 import { AvisoConsentimentoHistorico, CartaoHistoricoClinico } from "../cartao-historico-clinico";
 
@@ -35,8 +33,8 @@ import { AvisoConsentimentoHistorico, CartaoHistoricoClinico } from "../cartao-h
  * guardam um instantâneo das seções. Os dois passam pela MESMA mescla
  * conservadora (modelos-evolucao.ts): campo vazio nunca apaga, e
  * substituir texto já digitado pede confirmação. Aplicar só preenche o
- * rascunho pelo autosave — nunca conclui nada. Modelos pessoais ficam
- * no localStorage deste aparelho (sem servidor), e a UI diz isso.
+ * rascunho pelo autosave — nunca conclui nada. Modelos pessoais ficam na
+ * CONTA do médico (não só no aparelho): é texto clínico.
  */
 
 type Secao = "dados" | "triagem" | "exames" | "medicamentos" | "conduta";
@@ -143,7 +141,7 @@ export function PainelEvolucao({
   // documentos listados pela API — a API da evolução devolve só os
   // metadados; sem o documento completo no store, a linha fica sem botão
   // (nunca um botão que não funciona).
-  const { documentos: documentosStore } = useBion();
+  const { documentos: documentosStore, sessao } = useBion();
   const documentoCompletoPorId = useMemo(
     () => new Map(documentosStore.map((d) => [d.id, d])),
     [documentosStore],
@@ -153,16 +151,17 @@ export function PainelEvolucao({
   const [salvo, setSalvo] = useState<"ok" | "salvando" | "erro">("ok");
   const [erroCarga, setErroCarga] = useState(false);
   const [concluindo, setConcluindo] = useState(false);
-  // Modelos pessoais (item 16): vivem no localStorage deste aparelho. A
-  // leitura é DEPOIS da montagem (mesmo cuidado do IndicadorTelas): ler
-  // no inicializador divergia entre servidor e cliente.
-  const [modelos, setModelos] = useState<ModeloEvolucao[]>([]);
+  // Modelos pessoais (item 16): vivem na CONTA do médico. O hook lê o legado
+  // do aparelho uma vez, junta com o que já está na conta e sobe.
+  const {
+    lista: modelos,
+    naConta: modelosNaConta,
+    substituir: substituirModelos,
+  } = useModelosEvolucaoConta(sessao.id);
   const [modeloSel, setModeloSel] = useState("");
   const [salvandoModelo, setSalvandoModelo] = useState(false);
+  const [enviandoModelo, setEnviandoModelo] = useState(false);
   const [nomeModelo, setNomeModelo] = useState("");
-  useEffect(() => {
-    setModelos(carregarModelos());
-  }, []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const concluida = estado?.evolucao?.status === "concluida";
   // Base/modelos escrevem no rascunho: sem a evolução carregada (ou com a
@@ -366,7 +365,7 @@ export function PainelEvolucao({
     toast.success(`Modelo "${m.nome}" aplicado ao rascunho`);
   };
 
-  const salvarComoModelo = () => {
+  const salvarComoModelo = async () => {
     if (!nomeModelo.trim()) {
       toast.error("Dê um nome ao modelo", { description: "Ex.: IVAS — retorno em 7 dias." });
       return;
@@ -377,30 +376,40 @@ export function PainelEvolucao({
     }
     const modelo = novoModelo(nomeModelo, { textos, cid });
     if (!modelo) return;
+    if (enviandoModelo) return;
+    setEnviandoModelo(true);
     const lista = adicionarModelo(modelos, modelo);
-    if (!persistirModelos(lista)) {
-      toast.error("Não foi possível salvar neste aparelho", { description: "O armazenamento local recusou a gravação." });
+    const salvou = await substituirModelos(lista);
+    setEnviandoModelo(false);
+    if (!salvou) {
+      toast.error("Não foi possível salvar na sua conta", {
+        description: "O servidor não confirmou a gravação. Nada foi criado; tente de novo.",
+      });
       return;
     }
-    setModelos(lista);
     setModeloSel(modelo.id);
     setSalvandoModelo(false);
     setNomeModelo("");
-    toast.success("Modelo salvo neste aparelho");
+    toast.success("Modelo salvo na sua conta", { description: "Abre em qualquer aparelho em que você entrar." });
   };
 
-  const excluirModeloSelecionado = () => {
+  const excluirModeloSelecionado = async () => {
     const m = modelos.find((x) => x.id === modeloSel);
     if (!m) return;
-    if (!window.confirm(`Excluir o modelo "${m.nome}" deste aparelho?`)) return;
+    if (!window.confirm(`Excluir o modelo "${m.nome}" da sua conta?`)) return;
+    if (enviandoModelo) return;
+    setEnviandoModelo(true);
     const lista = removerModelo(modelos, m.id);
-    if (!persistirModelos(lista)) {
-      toast.error("Não foi possível excluir neste aparelho");
+    const salvou = await substituirModelos(lista);
+    setEnviandoModelo(false);
+    if (!salvou) {
+      toast.error("Não foi possível excluir da sua conta", {
+        description: "O servidor não confirmou. O modelo continua salvo; tente de novo.",
+      });
       return;
     }
-    setModelos(lista);
     setModeloSel("");
-    toast.success("Modelo excluído");
+    toast.success("Modelo excluído da sua conta");
   };
 
   const pedirMedicao = async (tipos: string[]) => {
@@ -555,7 +564,7 @@ export function PainelEvolucao({
                 className="px-3 py-1 rounded-full border font-bold disabled:opacity-50">
                 Aplicar
               </button>
-              <button type="button" onClick={excluirModeloSelecionado} disabled={!modeloSel}
+              <button type="button" onClick={() => void excluirModeloSelecionado()} disabled={!modeloSel || enviandoModelo}
                 className="p-1.5 rounded-full border disabled:opacity-50" aria-label="Excluir modelo selecionado">
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -574,9 +583,9 @@ export function PainelEvolucao({
                   className="flex-1 rounded-full border bg-background px-3 py-1"
                   aria-label="Nome do modelo"
                 />
-                <button type="button" onClick={salvarComoModelo}
-                  className="px-3 py-1 rounded-full bg-primary text-primary-foreground font-bold">
-                  Salvar
+                <button type="button" onClick={() => void salvarComoModelo()} disabled={enviandoModelo}
+                  className="px-3 py-1 rounded-full bg-primary text-primary-foreground font-bold disabled:opacity-50">
+                  {enviandoModelo ? "Salvando…" : "Salvar"}
                 </button>
                 <button type="button" onClick={() => { setSalvandoModelo(false); setNomeModelo(""); }}
                   className="px-3 py-1 rounded-full border">
@@ -585,7 +594,8 @@ export function PainelEvolucao({
               </div>
             ) : null}
             <p className="text-[11px] opacity-75">
-              Modelos são atalhos com o texto das suas seções e ficam salvos apenas neste aparelho — não vão para o servidor.
+              Modelos são atalhos com o texto das suas seções e ficam salvos na sua conta BION — abrem em qualquer aparelho em que você entrar.
+              {modelosNaConta ? "" : " Sem conexão com a conta agora: o que você salvar pode não subir."}
             </p>
           </div>
         ) : null}
