@@ -24,7 +24,20 @@ type Modo = ModoDetalhe;
  * cancelar e corrigir desfecho no mesmo painel. Consulta fora das carregadas
  * (a Fila abre por id): só o "Corrigir desfecho", que lê tudo do servidor.
  */
-export function DetalheConsulta({ id, agora, modoInicial = "detalhe", onFechar }: { id: string | null; agora: number; modoInicial?: Modo; onFechar: () => void }) {
+export function DetalheConsulta({
+  id,
+  agora,
+  modoInicial = "detalhe",
+  onFechar,
+  hrefConsulta = linkConsultaAdmin,
+}: {
+  id: string | null;
+  agora: number;
+  modoInicial?: Modo;
+  onFechar: () => void;
+  /** Link de outra consulta (origem/continuação); a tela passa a URL com os filtros atuais. */
+  hrefConsulta?: (id: string) => string;
+}) {
   const { consultas } = useBion();
   const c = id ? consultas.find((x) => x.id === id) : undefined;
   const [modo, setModo] = useState<Modo>(modoInicial);
@@ -130,7 +143,7 @@ export function DetalheConsulta({ id, agora, modoInicial = "detalhe", onFechar }
               <>
                 <dt className="ba-texto-2">Origem</dt>
                 <dd className="break-words">
-                  <Link href={linkConsultaAdmin(c.consultaOrigemId)} scroll={false} className="underline font-bold">
+                  <Link href={hrefConsulta(c.consultaOrigemId)} scroll={false} className="underline font-bold">
                     {origem ? `${origem.especialidade} · ${dataLonga(origem.ts)} às ${horaDe(origem.ts)}` : "Abrir consulta de origem"}
                   </Link>
                 </dd>
@@ -174,7 +187,7 @@ export function DetalheConsulta({ id, agora, modoInicial = "detalhe", onFechar }
               <ul className="space-y-1.5">
                 {continuacoes.map((f) => (
                   <li key={f.id}>
-                    <Link href={linkConsultaAdmin(f.id)} scroll={false} className="underline">
+                    <Link href={hrefConsulta(f.id)} scroll={false} className="underline">
                       {ROTULO_TIPO_ATENDIMENTO[tipoDe(f)]} · {dataLonga(f.ts)} às {horaDe(f.ts)} · {f.medico}
                     </Link>
                   </li>

@@ -170,7 +170,7 @@ function TorreInterna({ children }: { children: ReactNode }) {
       mensagensNaoLidas={naoLidasMensagens}
       onNotificacoes={() => router.push(urlDa("notificacoes"))}
       onMensagens={() => router.push(urlDa("mensagens"))}
-      abrirNaFila={comando && naFila}
+      abrirNaFila={naFila}
       buscar={buscar}
       modulo={comando ? undefined : { titulo: info?.rotulo ?? "Página", icone: info?.icone, onVoltar: () => router.push("/painel") }}
     >

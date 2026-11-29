@@ -50,6 +50,54 @@ export function continuacoesDe(consultas: Consulta[], origemId: string): Consult
 /** Link do admin para abrir uma consulta (ex.: a de origem). */
 export const linkConsultaAdmin = (id: string) => `/admin-agendamentos?consulta=${encodeURIComponent(id)}`;
 
+export type AbaAgenda = "agenda" | "reembolsos";
+
+const PERIODOS_VALIDOS: Periodo[] = ["hoje", "proximas", "passadas", "todas"];
+const PAGOS_VALIDOS: FiltroPago[] = ["todos", "pago", "nao_pago"];
+
+/**
+ * Lê os filtros da URL (?busca=&status=&pago=&tipo=&medico=&periodo=).
+ * Valor fora da lista volta ao padrão: link antigo ou editado à mão não
+ * esconde a agenda nem quebra a tela.
+ */
+export function filtrosDaUrl(q: { get(nome: string): string | null }): Filtros {
+  const status = q.get("status");
+  const pago = q.get("pago");
+  const tipo = q.get("tipo");
+  const periodo = q.get("periodo");
+  return {
+    busca: q.get("busca") ?? "",
+    status: STATUS_FILTRO.includes(status as ApptStatus) ? (status as ApptStatus) : "todos",
+    medicoId: q.get("medico") ?? "",
+    periodo: PERIODOS_VALIDOS.includes(periodo as Periodo) ? (periodo as Periodo) : FILTROS_PADRAO.periodo,
+    pago: PAGOS_VALIDOS.includes(pago as FiltroPago) ? (pago as FiltroPago) : "todos",
+    tipo: TIPO_FILTRO.includes(tipo as TipoAtendimento) ? (tipo as TipoAtendimento) : "todos",
+  };
+}
+
+/**
+ * URL da tela de Agendamentos com o estado atual (aba, detalhe e filtros).
+ * Só grava o que difere do padrão: filtros iguais geram a mesma URL, então
+ * voltar/recarregar não cria entradas repetidas no histórico.
+ */
+export function urlAgenda(
+  f: Filtros,
+  extra: { aba?: AbaAgenda; consulta?: string | null; acao?: "desfecho" | null } = {},
+): string {
+  const q = new URLSearchParams();
+  if (extra.aba === "reembolsos") q.set("aba", "reembolsos");
+  if (extra.consulta) q.set("consulta", extra.consulta);
+  if (extra.acao === "desfecho" && extra.consulta) q.set("acao", "desfecho");
+  if (f.busca) q.set("busca", f.busca);
+  if (f.status !== "todos") q.set("status", f.status);
+  if (f.pago !== "todos") q.set("pago", f.pago);
+  if (f.tipo !== "todos") q.set("tipo", f.tipo);
+  if (f.medicoId) q.set("medico", f.medicoId);
+  if (f.periodo !== FILTROS_PADRAO.periodo) q.set("periodo", f.periodo);
+  const s = q.toString();
+  return `/admin-agendamentos${s ? `?${s}` : ""}`;
+}
+
 /** Minúsculas e sem acento (busca "jose" encontra "José"). */
 export function normalizar(t: string | null | undefined): string {
   return String(t ?? "")

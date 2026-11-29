@@ -145,6 +145,28 @@ export function AdminShell({
   const abrirFila = useCallback(() => {
     setLancador(false);
     setLateral("fila");
+    // A Fila vira endereço (#fila): o link é compartilhável, recarregar reabre
+    // e o Voltar do navegador fecha a camada.
+    if (window.location.hash !== "#fila") {
+      window.history.pushState(null, "", `${window.location.pathname}${window.location.search}#fila`);
+    }
+  }, []);
+
+  // Fechou a Fila (X, Esc, troca de módulo, navegação): tira o #fila da URL.
+  useEffect(() => {
+    if (lateral !== "fila" && window.location.hash === "#fila") {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    }
+  }, [lateral]);
+
+  // Voltar/avançar do navegador abre ou fecha a Fila conforme o #fila.
+  useEffect(() => {
+    const aoVoltar = () => {
+      const naFila = window.location.hash === "#fila";
+      setLateral((atual) => (naFila ? "fila" : atual === "fila" ? null : atual));
+    };
+    window.addEventListener("popstate", aoVoltar);
+    return () => window.removeEventListener("popstate", aoVoltar);
   }, []);
 
   const camadas = useMemo(() => ({ fechar: fecharCamadas, abrirFila }), [fecharCamadas, abrirFila]);
