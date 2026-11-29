@@ -171,6 +171,8 @@ export function TriagemSlides({
   };
 
   const concluir = async () => {
+    // Trava de reentrada: dois toques mandavam dois PATCH /api/anamnese.
+    if (enviando) return;
     setEnviando(true);
     const ok = await concluirAnamnese(consultaId);
     setEnviando(false);
@@ -365,8 +367,8 @@ export function TriagemSlides({
                 <ArrowLeft className="w-4 h-4" />
               </button>
               {acaoRodape === "enviar-medico" ? (
-                <button type="button" onClick={() => void concluir()} className="flex-1 rounded-2xl py-3 text-sm font-bold bp2-triagem-enviar">
-                  Enviar ao médico
+                <button type="button" onClick={() => void concluir()} disabled={enviando} className="flex-1 rounded-2xl py-3 text-sm font-bold bp2-triagem-enviar disabled:opacity-50">
+                  {enviando ? "Enviando…" : "Enviar ao médico"}
                 </button>
               ) : acaoRodape === "continuar" ? (
                 <>

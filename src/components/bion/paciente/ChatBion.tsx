@@ -56,9 +56,15 @@ const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", cur
  */
 
 
-/** Mantém o compositor acima do teclado no mobile (visualViewport). */
-function useAcimaDoTeclado(ref: React.RefObject<HTMLElement | null>) {
+/**
+ * Mantém o compositor acima do teclado no mobile (visualViewport).
+ * Depende de `aberto`: o componente devolve `null` enquanto fechado, então o
+ * ref só aponta para o elemento depois que o chat abre. Sem isso o efeito
+ * rodava uma vez com o ref nulo e o campo ficava atrás do teclado.
+ */
+function useAcimaDoTeclado(ref: React.RefObject<HTMLElement | null>, aberto: boolean) {
   useEffect(() => {
+    if (!aberto) return;
     const el = ref.current;
     if (!el || !window.visualViewport) return;
     const vv = window.visualViewport;
@@ -75,7 +81,7 @@ function useAcimaDoTeclado(ref: React.RefObject<HTMLElement | null>) {
       vv.removeEventListener("scroll", ajustar);
       el.style.paddingBottom = "";
     };
-  }, [ref]);
+  }, [ref, aberto]);
 }
 
 export function ChatBion({
@@ -568,8 +574,11 @@ export function ChatBion({
     // com o caminho real (deveAbrirWizardAgendamento dá precedência à
     // gestão; ver chat-bion-intencao.ts).
     if (deveAbrirWizardAgendamento(texto) && etapa === null && !anamneseAtiva) {
+      // A pergunta do paciente entra no histórico junto com a fala da IA.
+      // Antes só a fala da IA era adicionada e o que a pessoa digitou sumia.
       setMensagens((m) => [
         ...m,
+        { remetente: "usuario", texto },
         { remetente: "ia", texto: "Claro! Vou te guiar no agendamento. Escolha a especialidade desejada:" },
       ]);
       setEscolha({});
@@ -778,7 +787,7 @@ export function ChatBion({
 
   const dialogoRef = useRef<HTMLDivElement>(null);
   const compositorRef = useRef<HTMLDivElement>(null);
-  useAcimaDoTeclado(compositorRef);
+  useAcimaDoTeclado(compositorRef, aberto);
   useVoltarFecha(aberto, onFechar);
   useFocoDialogo(aberto, onFechar, dialogoRef);
 

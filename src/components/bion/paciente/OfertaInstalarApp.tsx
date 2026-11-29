@@ -27,15 +27,23 @@ export function OfertaInstalarApp({ mostrarContinuar = true }: { mostrarContinua
   const [pediu, setPediu] = useState(false);
 
   useEffect(() => {
-    setInstalado(jaInstalado());
+    // Estado que só existe no navegador (instalado/userAgent). Lido no quadro
+    // seguinte: evita divergência de hidratação (SSR não conhece nenhum dos
+    // dois) e o setState síncrono dentro do efeito, que o React 19 proíbe.
     const nav = navigator as Navigator & { userAgent?: string };
-    setIos(/iPad|iPhone|iPod/.test(nav.userAgent ?? ""));
+    const id = requestAnimationFrame(() => {
+      setInstalado(jaInstalado());
+      setIos(/iPad|iPhone|iPod/.test(nav.userAgent ?? ""));
+    });
     const aoOferecer = (e: Event) => {
       e.preventDefault();
       setPrompt(e as PromptInstalacao);
     };
     window.addEventListener("beforeinstallprompt", aoOferecer);
-    return () => window.removeEventListener("beforeinstallprompt", aoOferecer);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener("beforeinstallprompt", aoOferecer);
+    };
   }, []);
 
   const baixar = async () => {

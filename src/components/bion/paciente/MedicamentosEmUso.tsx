@@ -199,12 +199,15 @@ export function MedicamentosEmUso({ onGerenciarLembretes }: { onGerenciarLembret
     return lembretesMed.filter((l) => ks.has(chave(l.medicamento))).sort((x, y) => x.horario.localeCompare(y.horario));
   };
   // Lembretes de medicação sem medicamento correspondente na lista: uma linha por remédio, sem repetir.
-  const nomesAtivos = new Set(ativos.flatMap(chavesDe));
+  // Inclui os SUSPENSOS: o lembrete deles não é apagado ao marcar "parei de
+  // tomar" (a rota preserva o histórico), então sem isto o remédio suspenso
+  // voltava a aparecer como linha ATIVA em "Medicamentos em uso".
+  const nomesConhecidos = new Set([...ativos, ...suspensos].flatMap(chavesDe));
   const avulsos = new Map<string, { nome: string; lembretes: Lembrete[] }>();
   for (const l of lembretesMed) {
     const nome = l.medicamento?.trim() || l.titulo;
     const k = chave(nome);
-    if (nomesAtivos.has(k)) continue;
+    if (nomesConhecidos.has(k)) continue;
     const g = avulsos.get(k) ?? { nome, lembretes: [] };
     g.lembretes.push(l);
     avulsos.set(k, g);

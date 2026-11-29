@@ -84,5 +84,9 @@ export function ehGestaoConsulta(texto: string): boolean {
  */
 export function deveAbrirWizardAgendamento(texto: string): boolean {
   if (ehGestaoConsulta(texto)) return false;
-  return /agend|marcar|marcacao|marcação|consulta|disponibilidade|horario|horário/.test(texto.toLowerCase());
+  // Limites de palavra: sem eles "consulta" casava dentro de "consultar" e
+  // "quero consultar meus exames" abria o wizard de agendamento.
+  return /\b(agendar|agendamento|agenda|marcar|marcacao|marcação|consulta|disponibilidade|horario|horário)\b/.test(
+    texto.toLowerCase(),
+  );
 }

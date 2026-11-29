@@ -19,6 +19,12 @@ export type SerieGrafico = {
   pontos: PontoSerie[];
   cor: string;
   area?: boolean;
+  /**
+   * Faixa de referência DESTA série (ex.: sistólica 90–120 e diastólica
+   * 60–80 na mesma medição de pressão). Antes havia uma faixa única para o
+   * gráfico inteiro: a de 70–120 pintava a diastólica de 110 como "normal".
+   */
+  faixa?: { min: number; max: number };
 };
 
 type Props = {
@@ -39,8 +45,9 @@ export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "
 
   const valores = series.flatMap((s) => s.pontos.map((p) => p.valor)).filter((v): v is number => v !== null);
   const refs = [refMin, refMax].filter((v): v is number => typeof v === "number");
-  let min = Math.min(...valores, ...refs);
-  let max = Math.max(...valores, ...refs);
+  const limitesFaixas = series.flatMap((s) => (s.faixa ? [s.faixa.min, s.faixa.max] : []));
+  let min = Math.min(...valores, ...refs, ...limitesFaixas);
+  let max = Math.max(...valores, ...refs, ...limitesFaixas);
   if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
   if (min === max) {
     min -= 1;
@@ -86,6 +93,20 @@ export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "
           height={Math.max(2, y(refMin) - y(refMax))}
           fill="rgba(18,123,76,0.10)"
         />
+      )}
+      {/* Faixa por série: cada linha tem a própria referência (ver SerieGrafico.faixa). */}
+      {series.map((s, i) =>
+        s.faixa ? (
+          <rect
+            key={`faixa-${i}`}
+            x={padX}
+            y={y(s.faixa.max)}
+            width={W - padX * 2}
+            height={Math.max(2, y(s.faixa.min) - y(s.faixa.max))}
+            style={{ fill: s.cor }}
+            opacity={0.08}
+          />
+        ) : null,
       )}
       {[0.25, 0.5, 0.75].map((f) => (
         <line

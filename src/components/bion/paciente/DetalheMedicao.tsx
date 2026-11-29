@@ -330,7 +330,14 @@ function DetalhePa({ onFechar }: { onFechar: () => void }) {
           <GraficoLinha
             ariaLabel="Gráfico da evolução da pressão arterial"
             series={[
-              { pontos: pas.map((p) => ({ valor: p.valor1, rotulo: rotuloCurto(p.criadoEm) })), cor: "var(--bpp-grafico-linha)", area: true },
+              {
+                pontos: pas.map((p) => ({ valor: p.valor1, rotulo: rotuloCurto(p.criadoEm) })),
+                cor: "var(--bpp-grafico-linha)",
+                area: true,
+                // Referência da sistólica. A diastólica tem a própria faixa:
+                // uma faixa única de 70–120 escondia diastólica alta como "normal".
+                faixa: { min: 90, max: 120 },
+              },
               ...(pas.some((p) => p.valor2 !== undefined)
                 ? [
                     {
@@ -338,12 +345,11 @@ function DetalhePa({ onFechar }: { onFechar: () => void }) {
                       // diastólica era plotada igual à sistólica.
                       pontos: pas.map((p) => ({ valor: p.valor2 ?? null, rotulo: rotuloCurto(p.criadoEm) })),
                       cor: "var(--bpp-grafico-alerta)",
+                      faixa: { min: 60, max: 80 },
                     },
                   ]
                 : []),
             ]}
-            refMin={70}
-            refMax={120}
           />
           <div className="flex gap-4 justify-center text-xs text-bion-ink/75 dark:text-bion-paper/75 mt-2">
             <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[var(--bpp-grafico-linha)] inline-block" /> Sistólica</span>

@@ -213,14 +213,25 @@ export function TelaSaudePaciente({
               ariaLabel="Evolução da pressão arterial"
               altura={110}
               series={[
-                { pontos: pas.map((p) => ({ valor: p.valor1, rotulo: rotuloCurto(p.criadoEm) })), cor: "var(--bpp-grafico-linha)", area: true },
+                // Referência por série (90–120 sistólica, 60–80 diastólica):
+                // uma faixa única de 70–120 pintava diastólica de 110 como normal.
+                {
+                  pontos: pas.map((p) => ({ valor: p.valor1, rotulo: rotuloCurto(p.criadoEm) })),
+                  cor: "var(--bpp-grafico-linha)",
+                  area: true,
+                  faixa: { min: 90, max: 120 },
+                },
                 ...(pas.some((p) => p.valor2 !== undefined)
                   ? // M18: sem valor2 o ponto é omitido (null) — a diastólica não é inventada.
-                    [{ pontos: pas.map((p) => ({ valor: p.valor2 ?? null, rotulo: rotuloCurto(p.criadoEm) })), cor: "var(--bpp-grafico-alerta)" }]
+                    [
+                      {
+                        pontos: pas.map((p) => ({ valor: p.valor2 ?? null, rotulo: rotuloCurto(p.criadoEm) })),
+                        cor: "var(--bpp-grafico-alerta)",
+                        faixa: { min: 60, max: 80 },
+                      },
+                    ]
                   : []),
               ]}
-              refMin={70}
-              refMax={120}
             />
           ) : (
             <span className="block py-3 text-[13px] bp2-t-2">
