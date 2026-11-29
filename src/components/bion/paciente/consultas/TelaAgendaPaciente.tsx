@@ -143,7 +143,7 @@ export function TelaAgendaPaciente({
       return;
     }
     toast.success(
-      stripeAtivo === false
+      r.demonstracao
         ? `Consulta marcada em modo de demonstração — nenhum valor foi cobrado. ${r.especialidade} com ${r.medico}, ${r.quando}.`
         : `Pagamento confirmado. ${r.especialidade} com ${r.medico}, ${r.quando}.`,
     );

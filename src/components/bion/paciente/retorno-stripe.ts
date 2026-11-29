@@ -33,7 +33,10 @@ export function textoRetornoStripe(args: {
     return volta === "cancelado"
       ? {
           titulo: "Pagamento não concluído",
-          texto: "Nada foi cobrado. Você pode tentar de novo pelo app.",
+          // M-48: sem `consulta` não há polling — o retorno não pode AFIRMAR
+          // que nada foi cobrado (uma tentativa anterior pode ter passado).
+          texto:
+            "O pagamento não foi concluído nesta volta e não há confirmação de cobrança por aqui. Se o valor aparecer na fatura do seu cartão, fale com o suporte (Perfil → Suporte). Você pode tentar de novo pelo app.",
         }
       : {
           titulo: "Pagamento enviado",

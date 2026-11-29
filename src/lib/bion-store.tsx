@@ -217,6 +217,10 @@ type DeltaWire = {
   notificacoes?: EstadoFresco["notificacoes"];
   audit?: EstadoFresco["auditLogs"][number];
   consultaCriada?: string;
+  /** POST /api/consultas: cartão ligado e consulta ainda não paga → abrir checkout. */
+  pagarComCartao?: boolean;
+  /** POST /api/consultas: cobrança criada (via "simulado" = nada foi cobrado). */
+  pagamento?: { via?: string; status?: string } | null;
   lembrete?: EstadoFresco["lembretes"][number];
   lembreteRemovido?: string;
   medicao?: NonNullable<EstadoFresco["medicoes"]>[number];
@@ -233,6 +237,18 @@ type DeltaWire = {
   exameRemovido?: string;
   /** PATCH /api/perfil — perfil COMPLETO do paciente (inclui nome sincronizado na sessão). */
   perfilPacienteCompleto?: NonNullable<EstadoFresco["pacientePerfil"]>;
+};
+
+/**
+ * Retorno de `adicionarConsulta` (POST /api/consultas). B-05: o servidor
+ * pode criar a consulta AGUARDANDO PAGAMENTO (`pagarComCartao: true`, status
+ * `em_espera`) — quem chama precisa abrir o checkout antes de dizer
+ * "marcada". O tipo anterior (boolean) descartava esse flag.
+ */
+export type ResultadoConsultaCriada = {
+  ok: boolean;
+  consultaId?: string;
+  pagarComCartao?: boolean;
 };
 
 /* ==================================================================== */
@@ -538,8 +554,10 @@ type Store = {
   cancelarConsulta: (id: string, motivo: string) => Promise<boolean>;
   remarcarConsulta: (id: string, data: string, hora: string) => Promise<boolean>;
   concluirConsulta: (id: string, resumo?: string) => void;
-  /** Resolve true quando o servidor criou a consulta; false em erro (o toast já foi mostrado). */
-  adicionarConsulta: (c: Omit<Consulta, "id" | "status" | "ts"> & { status?: "pendente_anamnese" }, vinculo?: { tipoAtendimento: "retorno"; consultaOrigemId: string }) => Promise<boolean>;
+  /** Resolve `ok: false` em erro (o toast já foi mostrado). Com `pagarComCartao`
+   *  a consulta nasceu aguardando pagamento: abra o checkout antes de dizer
+   *  que está marcada. */
+  adicionarConsulta: (c: Omit<Consulta, "id" | "status" | "ts"> & { status?: "pendente_anamnese" }, vinculo?: { tipoAtendimento: "retorno"; consultaOrigemId: string }) => Promise<ResultadoConsultaCriada>;
   concluirAnamnese: (consultaId: string) => Promise<boolean>;
   pularAnamnese: (consultaId: string) => Promise<boolean>;
   registrarDocAnamnese: (consultaId: string, doc: { nome: string; tipo: string; exameImportado: boolean; resumo?: string }) => void;
@@ -1336,13 +1354,13 @@ export function BionProvider({ children }: { children: ReactNode }) {
       c: Omit<Consulta, "id" | "status" | "ts">,
       // Retorno (Teleconsulta v2): vínculo com a consulta de origem (ver lib/atendimento-tipo.ts).
       vinculo?: { tipoAtendimento: "retorno"; consultaOrigemId: string },
-    ): Promise<boolean> => {
+    ): Promise<ResultadoConsultaCriada> => {
       // Médico identificado por ID quando o chamador o tem (nunca por nome —
       // homônimos existem); a busca por nome fica só como último recurso.
       const medicoId = c.medicoId ?? medicosRef.current.find((m) => m.nome === c.medico)?.id;
       if (!medicoId) {
         toast.error("Médico não encontrado para o agendamento.");
-        return false;
+        return { ok: false };
       }
       // Status e pagamento são decididos PELO SERVIDOR: o pagamento confirma
       // a consulta (gateway simulado no ato; webhook real depois) e a triagem
@@ -1359,9 +1377,11 @@ export function BionProvider({ children }: { children: ReactNode }) {
           ...(vinculo ?? {}),
         }),
       });
-      if (!d) return false;
+      if (!d) return { ok: false };
       aplicarDelta(d);
-      return true;
+      // B-05: repassa o flag para quem chama abrir o checkout (antes era
+      // descartado e a folha fechava dizendo "Retorno marcado").
+      return { ok: true, consultaId: d.consultaCriada, pagarComCartao: d.pagarComCartao === true };
     },
     [aplicarDelta],
   );

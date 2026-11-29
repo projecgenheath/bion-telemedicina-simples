@@ -9,6 +9,7 @@ import { Avatar } from "../inicio/TelaInicioPaciente";
 import { iniciaisNome, plural } from "../inicio/inicio-dados";
 import { GradeHorarios, MiniCalendario } from "./AgendaPecas";
 import { fimDoHorario } from "./consultas-dados";
+import type { SituacaoCheckout } from "../pagamento-stripe-cliente";
 
 /**
  * Agendamento pela BION IA (etapa 2 do redesign): o mesmo assistente de
@@ -217,12 +218,23 @@ export function ResumoAgendamento({
   escolha: EscolhaAssistente;
   medico?: Medico;
   valor: number;
-  stripeAtivo: boolean | null;
+  /** null = ainda verificando; "incerto" = a verificação falhou (não é "desligado"). */
+  stripeAtivo: SituacaoCheckout | null;
   pagando: boolean;
   onPagar: () => void;
   onCancelar: () => void;
 }) {
   const [inteiro, centavos] = fmtBRL(valor).replace(/^R\$\s*/, "").split(",");
+  // G-14: só diz "demonstração / nada cobrado" quando o servidor respondeu
+  // "desligado". "incerto" e null têm texto próprio.
+  const modo: "demonstracao" | "cartao" | "incerto" | "verificando" =
+    stripeAtivo === "desligado"
+      ? "demonstracao"
+      : stripeAtivo === "ligado"
+        ? "cartao"
+        : stripeAtivo === "incerto"
+          ? "incerto"
+          : "verificando";
   return (
     <section className="bp2-resumo bp2-v2" data-resumo-agendamento aria-labelledby="bp2-resumo-t">
       <div className="bp2-ficha-cartao">
@@ -269,7 +281,15 @@ export function ResumoAgendamento({
           <div>
             <dt>Pagamento</dt>
             <dd>
-              <span className="bp2-ficha-valor bp2-ficha-valor-texto">{stripeAtivo === false ? "Demonstração" : "Cartão"}</span>
+              <span className="bp2-ficha-valor bp2-ficha-valor-texto">
+                {modo === "demonstracao"
+                  ? "Demonstração"
+                  : modo === "cartao"
+                    ? "Cartão"
+                    : modo === "incerto"
+                      ? "Não confirmado"
+                      : "Verificando…"}
+              </span>
             </dd>
           </div>
         </dl>
@@ -280,9 +300,13 @@ export function ResumoAgendamento({
         {/* F10: o texto acompanha o modo real — Stripe ligado, página
             segura; desligado (demonstração), confirmação simulada. */}
         <p className="text-[13px]">
-          {stripeAtivo === false
+          {modo === "demonstracao"
             ? "Demonstração: a confirmação é simulada e nenhum cartão é cobrado."
-            : "Cartão de crédito, na página segura do Stripe. Não aceitamos Pix."}
+            : modo === "cartao"
+              ? "Cartão de crédito, na página segura do Stripe. Não aceitamos Pix."
+              : modo === "incerto"
+                ? "Não consegui confirmar a forma de pagamento agora. Toque em Pagar para tentar de novo — o servidor decide no clique."
+                : "Verificando a forma de pagamento…"}
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <button
@@ -291,9 +315,14 @@ export function ResumoAgendamento({
             disabled={pagando}
             className="bp2-botao-azul inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[0.6rem] px-4 text-[13px] font-medium disabled:opacity-60"
           >
-            <Lock className="h-4 w-4" aria-hidden /> {stripeAtivo === false ? `Confirmar ${fmtBRL(valor)} (demonstração)` : `Pagar ${fmtBRL(valor)} e agendar`}
+            <Lock className="h-4 w-4" aria-hidden /> {modo === "demonstracao" ? `Confirmar ${fmtBRL(valor)} (demonstração)` : `Pagar ${fmtBRL(valor)} e agendar`}
           </button>
-          <button type="button" onClick={onCancelar} className="bp2-botao-contorno inline-flex h-11 items-center justify-center rounded-[0.6rem] px-5 text-[13px]">
+          <button
+            type="button"
+            onClick={onCancelar}
+            disabled={pagando}
+            className="bp2-botao-contorno inline-flex h-11 items-center justify-center rounded-[0.6rem] px-5 text-[13px] disabled:opacity-60"
+          >
             Cancelar
           </button>
         </div>
