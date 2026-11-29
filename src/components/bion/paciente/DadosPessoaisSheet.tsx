@@ -191,7 +191,8 @@ export function DadosPessoaisSheet({ campoInicial, onFechar }: { campoInicial?: 
     }
   };
 
-  const campo = "bpp-sheet-campo mt-1 w-full rounded-xl border px-4 py-3 text-sm";
+  // M-08: 16 px evita o zoom automático do Safari no iOS ao focar o campo.
+  const campo = "bpp-sheet-campo mt-1 w-full rounded-xl border px-4 py-3 text-base";
   const rotulo = "text-xs font-bold bpp-sheet-suave";
 
   return (

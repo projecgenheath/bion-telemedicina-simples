@@ -101,13 +101,30 @@ export function PedidosMedicao({ consultaId, variante = "app" }: { consultaId?: 
   const escuro = variante === "chamada";
   return (
     <div
-      className={
-        escuro
-          ? "pointer-events-auto mx-auto w-full max-w-sm space-y-2"
-          : "space-y-3"
-      }
-      aria-label="Pedidos de medição do médico"
-    >
+        className={
+          escuro
+            ? "pointer-events-auto mx-auto w-full max-w-sm space-y-2"
+            : "space-y-3"
+        }
+        role="region"
+        aria-label="Pedidos de medição do médico"
+      >
+        {/* M-37: com pedidos na tela, a falha de recarga era engolida. */}
+        {erroCarga ? (
+          <div
+            role="alert"
+            className={
+              escuro
+                ? "rounded-xl border border-amber-300/40 bg-amber-500/15 p-3 text-xs text-white"
+                : "rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-100"
+            }
+          >
+            Não consegui atualizar os pedidos agora.{" "}
+            <button type="button" onClick={() => void carregar()} className="font-bold underline">
+              Tentar de novo
+            </button>
+          </div>
+        ) : null}
       {pedidos.map((p) => (
         <div
           key={p.id}

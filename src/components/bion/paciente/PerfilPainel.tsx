@@ -28,6 +28,7 @@ import { formatarCpfExibicao } from "@/lib/cpf";
 import { iniciaisNome } from "@/lib/iniciais";
 import { formatarDataNascimento, idadeDeNascimento, type ComDataNascimento } from "@/lib/idade";
 import { LinhaConsultaPagamento } from "./LinhaConsultaPagamento";
+import { consultaDoPaciente } from "./consulta-do-paciente";
 import { EstadoVazio } from "./EstadosPaciente";
 import { aplicarTema, useTemaHtml } from "./useTemaHtml";
 import type { CampoPerfil } from "./DadosPessoaisSheet";
@@ -162,8 +163,8 @@ export function PerfilPainel({
   });
 
   const consultasDoPaciente = useMemo(
-    () => consultas.filter((c) => c.paciente === sessao.nome).sort((a, b) => b.ts - a.ts),
-    [consultas, sessao.nome],
+    () => consultas.filter((c) => consultaDoPaciente(c, sessao)).sort((a, b) => b.ts - a.ts),
+    [consultas, sessao],
   );
   const uploads = useMemo(
     () => arquivos.filter((a) => a.enviadoPor === "paciente" || a.consulta === "BION IA"),
@@ -288,7 +289,7 @@ export function PerfilPainel({
             <br />
             de saúde
           </h3>
-          <button type="button" onClick={() => onEditar("tipoSanguineo")} className="bp2-redondo" aria-label="Editar tipo sanguíneo, alergias e comorbidades" title="Editar">
+          <button type="button" onClick={() => onEditar("tipoSanguineo")} className="bp2-redondo bp2-pf-editar" aria-label="Editar tipo sanguíneo, alergias e comorbidades" title="Editar">
             <Pencil className="h-4 w-4" aria-hidden />
           </button>
         </div>

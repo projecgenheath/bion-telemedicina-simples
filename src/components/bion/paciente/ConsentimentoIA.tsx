@@ -80,7 +80,11 @@ function FormConsentimentoIA({
   // Véu/ESC da folha chamam ESTA função (registrada na casca), nunca o
   // onRecusar cru: tocar fora não pode perder o aceite dos Termos marcado.
   const recusarRef = useRef(recusar);
-  recusarRef.current = recusar;
+  // Ref atualizada em efeito (não durante o render): escrever `.current` no
+  // render é proibido pelo React 19 e falhava no lint (react-hooks/refs).
+  useEffect(() => {
+    recusarRef.current = recusar;
+  });
   useEffect(() => {
     registrarDescarte?.(() => {
       void recusarRef.current();

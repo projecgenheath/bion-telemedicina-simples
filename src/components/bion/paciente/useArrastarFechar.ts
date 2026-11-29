@@ -16,10 +16,21 @@ const ZONA_TOPO_PX = 72;
  * Usa touch events nativos (passive: false) para poder impedir a rolagem
  * da página só quando o gesto já é um arrasto para baixo.
  */
-export function useArrastarFechar(painelRef: RefObject<HTMLElement | null>, onFechar: () => void) {
+export function useArrastarFechar(
+  painelRef: RefObject<HTMLElement | null>,
+  onFechar: () => void,
+  /**
+   * M-47: devolve `false` enquanto não pode fechar (ex.: envio em curso). Sem
+   * isso, arrastar durante o envio tirava a folha da tela mas `fechar()`
+   * recusava — ficava um véu invisível bloqueando os cliques.
+   */
+  podeFechar?: () => boolean,
+) {
   const fecharRef = useRef(onFechar);
+  const podeRef = useRef(podeFechar);
   useEffect(() => {
     fecharRef.current = onFechar;
+    podeRef.current = podeFechar;
   });
 
   useEffect(() => {
@@ -50,6 +61,7 @@ export function useArrastarFechar(painelRef: RefObject<HTMLElement | null>, onFe
 
     function inicio(e: TouchEvent) {
       if (e.touches.length !== 1 || !painel) return;
+      if (podeRef.current && !podeRef.current()) return;
       const t = e.touches[0];
       const alvo = e.target as Element | null;
       const topoPainel = painel.getBoundingClientRect().top;
@@ -91,6 +103,8 @@ export function useArrastarFechar(painelRef: RefObject<HTMLElement | null>, onFe
       arrastando = null;
       const dy = ultY - y0;
       if (deveFecharArrasto(dy, vel)) {
+        // O envio pode ter começado durante o arrasto.
+        if (podeRef.current && !podeRef.current()) { aplicar(0, true); return; }
         if (semMovimento) { fecharRef.current(); return; }
         aplicar(painel!.offsetHeight + 40, true);
         window.setTimeout(() => fecharRef.current(), 180);

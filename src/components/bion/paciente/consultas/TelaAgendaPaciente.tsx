@@ -37,7 +37,10 @@ import { useAgendamentoPaciente, type EscolhaAgendamento } from "./useAgendament
  * agenda livre, mesmo POST /api/consultas e mesmo checkout Stripe.
  */
 
-const ALTURA_HORA = 56; // px por hora, como a grade do médico
+// M-39: a grade ia a 56 px por hora e o encaixe de 30 min ficava com 26 px de
+// altura — bem abaixo dos 44 px de alvo de toque. 92 px por hora deixa cada
+// encaixe com 44 px; a grade rola na vertical, então o restante da tela não muda.
+const ALTURA_HORA = 92; // px por hora, como a grade do médico
 const TONS = ["azul", "lavanda", "pessego"] as const;
 const DIAS_CURTOS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
@@ -98,11 +101,16 @@ export function TelaAgendaPaciente({
     const doEsp = medicosAtivos.filter((m) => m.especialidade === esp);
     const med = doEsp.length === 1 ? doEsp[0]!.nome : undefined;
     setAviso(null);
+    // M-45: trocar de especialidade/médico volta à primeira semana, senão a
+    // seta "semana anterior" fica acesa apontando uma semana que não existe
+    // para o novo profissional.
+    setSemana(0);
     setEscolha({ especialidade: esp, medico: med });
     setEtapa(med ? "dia" : "medico");
   };
   const escolherMedico = (nome: string) => {
     setAviso(null);
+    setSemana(0);
     setEscolha((c) => ({ especialidade: c.especialidade, medico: nome }));
     setEtapa("dia");
   };
@@ -128,7 +136,7 @@ export function TelaAgendaPaciente({
   };
 
   const pagar = async () => {
-    const r = await ag.pagarEAgendar("Agendamento pela agenda do app — Cartão");
+    const r = await ag.pagarEAgendar("Agendamento pela agenda do app");
     if (!r || r.tipo === "checkout") return;
     if (r.tipo === "erro") {
       setAviso(r.texto);

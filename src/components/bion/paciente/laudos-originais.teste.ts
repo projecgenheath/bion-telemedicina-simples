@@ -1,7 +1,7 @@
 /**
  * Laudos enviados à BION IA. Rodar: bun src/components/bion/paciente/laudos-originais.teste.ts
  */
-import { laudoTemResultado, laudosDaIa } from "./laudos-originais";
+import { laudosDaIa, resultadoDoLaudo } from "./laudos-originais";
 
 let ok = 0;
 let falhas = 0;
@@ -24,9 +24,21 @@ eq(
   laudosDaIa(arquivos).map((a) => a.id),
   ["1", "3"],
 );
-eq("nome igual ao exame conta como lido", laudoTemResultado("hemograma.pdf", [{ arquivoNome: "hemograma.pdf" }]), true);
-eq("sem resultado não conta", laudoTemResultado("foto.jpg", [{ arquivoNome: "hemograma.pdf" }]), false);
-eq("exame sem nome de arquivo não conta", laudoTemResultado("foto.jpg", [{ arquivoNome: null }]), false);
+eq("nome igual ao exame conta como lido", resultadoDoLaudo("hemograma.pdf", [{ arquivoNome: "hemograma.pdf" }]), "lido");
+eq("sem resultado não conta", resultadoDoLaudo("foto.jpg", [{ arquivoNome: "hemograma.pdf" }]), "sem-resultado");
+eq("exame sem nome de arquivo não conta", resultadoDoLaudo("foto.jpg", [{ arquivoNome: null }]), "sem-resultado");
+// M-29: dois "laudo.pdf" — a tela não pode afirmar resultado para um só.
+eq(
+  "nome repetido fica indefinido",
+  resultadoDoLaudo("laudo.pdf", [{ arquivoNome: "laudo.pdf" }], new Set(["laudo.pdf"])),
+  "indefinido",
+);
+eq(
+  "nome repetido nem afirma ausência",
+  resultadoDoLaudo("laudo.pdf", [], new Set(["laudo.pdf"])),
+  "indefinido",
+);
+eq("outro nome segue decidindo", resultadoDoLaudo("exame.pdf", [{ arquivoNome: "exame.pdf" }], new Set(["laudo.pdf"])), "lido");
 
 console.log(`laudos-originais: ${ok} ok, ${falhas} falha(s)`);
 if (falhas > 0) process.exit(1);

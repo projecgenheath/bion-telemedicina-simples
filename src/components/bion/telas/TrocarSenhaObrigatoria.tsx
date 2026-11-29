@@ -4,6 +4,7 @@ import { useState } from "react";
 import { KeyRound, Lock, LogOut, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useBion } from "@/lib/bion-store";
+import { validarSenhaForte } from "@/lib/senha-forte";
 
 /**
  * V4 — Troca de senha OBRIGATÓRIA no primeiro acesso.
@@ -31,8 +32,10 @@ export function TrocarSenhaObrigatoria() {
       toast.error("A nova senha deve ter entre 10 e 64 caracteres.");
       return;
     }
-    if (!/[A-Za-z]/.test(nova) || !/[0-9]/.test(nova)) {
-      toast.error("A nova senha deve conter letras e números.");
+    // Mesma regra do servidor (src/lib/senha-forte.ts), sem duplicar o texto.
+    const erroNova = validarSenhaForte(nova);
+    if (erroNova) {
+      toast.error(erroNova);
       return;
     }
     if (nova !== confirma) {
@@ -64,7 +67,13 @@ export function TrocarSenhaObrigatoria() {
           </p>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submeter();
+          }}
+        >
           <div className="flex flex-col gap-1.5">
             <label htmlFor="senha-atual" className="text-xs font-semibold text-muted-foreground">
               Senha temporária atual
@@ -76,7 +85,7 @@ export function TrocarSenhaObrigatoria() {
               onChange={(e) => setSenhaAtual(e.target.value)}
               autoComplete="current-password"
               placeholder="Senha temporária recebida"
-              className="h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-2 focus:ring-primary/40"
+              className="h-11 rounded-xl border border-border bg-background px-3 text-base text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -90,7 +99,7 @@ export function TrocarSenhaObrigatoria() {
               onChange={(e) => setNova(e.target.value)}
               autoComplete="new-password"
               placeholder="Mínimo 10 caracteres, com letras e números"
-              className="h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-2 focus:ring-primary/40"
+              className="h-11 rounded-xl border border-border bg-background px-3 text-base text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -103,17 +112,13 @@ export function TrocarSenhaObrigatoria() {
               value={confirma}
               onChange={(e) => setConfirma(e.target.value)}
               autoComplete="new-password"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void submeter();
-              }}
               placeholder="Repita a nova senha"
-              className="h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-2 focus:ring-primary/40"
+              className="h-11 rounded-xl border border-border bg-background px-3 text-base text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>
 
           <button
-            type="button"
-            onClick={() => void submeter()}
+            type="submit"
             disabled={enviando}
             className="h-11 rounded-xl bg-primary text-primary-foreground text-sm font-bold shadow-md transition-opacity hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2"
           >
@@ -129,7 +134,7 @@ export function TrocarSenhaObrigatoria() {
             <LogOut className="w-4 h-4" />
             Sair da conta
           </button>
-        </div>
+        </form>
 
         <div className="mt-6 flex items-start gap-2 rounded-xl bg-muted/50 p-3">
           <Lock className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />

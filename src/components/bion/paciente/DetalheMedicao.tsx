@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useBion } from "@/lib/bion-store";
-import { calcularImc, faixaImc, formatarAltura, formatarPeso, lerAlturaCm, lerPesoKg, ROTULO_FAIXA_IMC, type FaixaImc } from "@/lib/medidas-paciente";
+import { calcularImc, faixaImc, formatarAltura, formatarImc, formatarPeso, lerAlturaCm, lerPesoKg, ROTULO_FAIXA_IMC, type FaixaImc } from "@/lib/medidas-paciente";
 import { FREQUENCIAS_LEMBRETE, HORA, validarResposta } from "@/lib/saude-paciente";
 import { FUSO_CLINICA, partesFusoClinica } from "@/lib/bion-tipos";
 import { GraficoLinha } from "./GraficoLinha";
@@ -212,7 +212,7 @@ function DetalheImc({ onFechar }: { onFechar: () => void }) {
       <div className="bp-glass p-5 text-center">
         {imcAtual ? (
           <>
-            <div className="text-4xl font-black text-bion-ink dark:text-bion-paper">{imcAtual.toFixed(1)}</div>
+            <div className="text-4xl font-black text-bion-ink dark:text-bion-paper">{formatarImc(imcAtual)}</div>
             <div className={`text-sm font-semibold mt-1 ${classe?.cor}`}>{classe?.rotulo}</div>
             <div className="text-xs text-bion-ink/75 dark:text-bion-paper/75 mt-1">
               {formatarPeso(pesoAtual)} · {formatarAltura(alturaAtual)}
@@ -277,7 +277,7 @@ function DetalheImc({ onFechar }: { onFechar: () => void }) {
                     <Scale className="w-4 h-4 opacity-80" /> {rotuloCurto(p.criadoEm)}
                   </span>
                   <span className="font-semibold">
-                    {p.valor1} kg{imc ? ` · IMC ${imc.toFixed(1)}` : ""}
+                    {formatarPeso(p.valor1)}{imc ? ` · IMC ${formatarImc(imc)}` : ""}
                   </span>
                 </li>
               );
@@ -330,7 +330,14 @@ function DetalhePa({ onFechar }: { onFechar: () => void }) {
           <GraficoLinha
             ariaLabel="Gráfico da evolução da pressão arterial"
             series={[
-              { pontos: pas.map((p) => ({ valor: p.valor1, rotulo: rotuloCurto(p.criadoEm) })), cor: "var(--bpp-grafico-linha)", area: true },
+              {
+                pontos: pas.map((p) => ({ valor: p.valor1, rotulo: rotuloCurto(p.criadoEm) })),
+                cor: "var(--bpp-grafico-linha)",
+                area: true,
+                // Referência da sistólica. A diastólica tem a própria faixa:
+                // uma faixa única de 70–120 escondia diastólica alta como "normal".
+                faixa: { min: 90, max: 120 },
+              },
               ...(pas.some((p) => p.valor2 !== undefined)
                 ? [
                     {
@@ -338,12 +345,11 @@ function DetalhePa({ onFechar }: { onFechar: () => void }) {
                       // diastólica era plotada igual à sistólica.
                       pontos: pas.map((p) => ({ valor: p.valor2 ?? null, rotulo: rotuloCurto(p.criadoEm) })),
                       cor: "var(--bpp-grafico-alerta)",
+                      faixa: { min: 60, max: 80 },
                     },
                   ]
                 : []),
             ]}
-            refMin={70}
-            refMax={120}
           />
           <div className="flex gap-4 justify-center text-xs text-bion-ink/75 dark:text-bion-paper/75 mt-2">
             <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[var(--bpp-grafico-linha)] inline-block" /> Sistólica</span>
@@ -493,17 +499,23 @@ function DetalheLembretes({ onFechar }: { onFechar: () => void }) {
                   key={l.id}
                   className="flex items-center gap-3 rounded-2xl bg-white/50 dark:bg-white/5 px-4 py-3"
                 >
+                  {/* M-26: círculo de 28 px com área de toque de 44 px ao redor. */}
                   <button type="button"
                     onClick={() => alternarLembrete(l.id)}
                     aria-label={l.feito ? `Desmarcar ${l.titulo}` : `Marcar ${l.titulo} como tomado`}
                     aria-pressed={l.feito}
-                    className={`w-7 h-7 rounded-full border-2 shrink-0 inline-flex items-center justify-center transition ${
-                      l.feito
-                        ? "bg-emerald-700 border-emerald-700 text-white"
-                        : "border-bion-ink/60 dark:border-bion-paper/60 text-transparent"
-                    }`}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center"
                   >
-                    <Check className="w-4 h-4" />
+                    <span
+                      aria-hidden="true"
+                      className={`w-7 h-7 rounded-full border-2 inline-flex items-center justify-center transition ${
+                        l.feito
+                          ? "bg-emerald-700 border-emerald-700 text-white"
+                          : "border-bion-ink/60 dark:border-bion-paper/60 text-transparent"
+                      }`}
+                    >
+                      <Check className="w-4 h-4" />
+                    </span>
                   </button>
                   <div className="flex-1 min-w-0">
                     <div className={`text-sm font-semibold truncate ${l.feito ? "line-through opacity-80" : ""} text-bion-ink dark:text-bion-paper`}>
@@ -516,7 +528,7 @@ function DetalheLembretes({ onFechar }: { onFechar: () => void }) {
                   <button type="button"
                     onClick={() => removerLembrete(l.id)}
                     aria-label={`Remover ${l.titulo}`}
-                    className="p-2 rounded-full text-bion-ink/75 dark:text-bion-paper/75 hover:text-red-700 dark:hover:text-red-300"
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-bion-ink/75 dark:text-bion-paper/75 hover:text-red-700 dark:hover:text-red-300"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

@@ -10,6 +10,7 @@ import { useFocoDialogo } from "./useFocoDialogo";
 import { LinhaConsultaPagamento } from "./LinhaConsultaPagamento";
 import { EstadoVazio } from "./EstadosPaciente";
 import { TelaConsultasPaciente, type PropsTelaConsultas } from "./consultas/TelaConsultasPaciente";
+import { consultaDoPaciente } from "./consulta-do-paciente";
 
 /**
  * "Ver tudo" do Perfil (fase 3): consultas e pagamentos (lista única) ou
@@ -39,8 +40,8 @@ function ListaCompletaAntiga({ lista, onFechar, onAgendar }: { lista: ListaPerfi
   useFocoDialogo(true, onFechar, raizRef);
 
   const doPaciente = useMemo(
-    () => consultas.filter((c) => c.paciente === sessao.nome).sort((a, b) => b.ts - a.ts),
-    [consultas, sessao.nome],
+    () => consultas.filter((c) => consultaDoPaciente(c, sessao)).sort((a, b) => b.ts - a.ts),
+    [consultas, sessao],
   );
   const uploads = useMemo(
     () => arquivos.filter((a) => a.enviadoPor === "paciente" || a.consulta === "BION IA"),
