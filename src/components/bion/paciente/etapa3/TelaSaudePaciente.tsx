@@ -155,7 +155,7 @@ export function TelaSaudePaciente({
           type="button"
           onClick={() => onDetalhe("imc")}
           className="bp2-cartao bp2-saude-grafico bp2-animar bp2-animar-d2"
-          aria-label={`IMC: ${imcAtual ? `${imcAtual.toFixed(1)}, ${faixa}` : "sem dados"}. ${serieImc.length > 1 ? "Ver gráfico de evolução e atualizar peso e altura" : "Abrir histórico e atualizar peso e altura"}`}
+          aria-label={`IMC: ${imcAtual ? `${fmtNum(imcAtual)}, ${faixa}` : "sem dados"}.${serieImc.length > 1 ? ` Evolução em ${serieImc.length} registros, de ${serieImc[0].rotulo} (${fmtNum(serieImc[0].valor)}) a ${serieImc[serieImc.length - 1].rotulo} (${fmtNum(serieImc[serieImc.length - 1].valor)}). Ver gráfico e atualizar peso e altura.` : " Abrir histórico e atualizar peso e altura."}`}
         >
           <span className="bp2-saude-grafico-cab">
             <span className="bp2-ficha-titulo">IMC</span>
@@ -167,7 +167,7 @@ export function TelaSaudePaciente({
             ) : null}
           </span>
           {serieImc.length > 1 ? (
-            <GraficoLinha ariaLabel="Evolução do IMC" altura={110} series={[{ pontos: serieImc, cor: "var(--bpp-grafico-linha)", area: true }]} refMin={18.5} refMax={24.9} />
+            <GraficoLinha ariaLabel="Evolução do IMC" decorativo altura={110} series={[{ pontos: serieImc, cor: "var(--bpp-grafico-linha)", area: true }]} refMin={18.5} refMax={24.9} />
           ) : (
             <span className="block py-3 text-[13px] bp2-t-2">
               {imcAtual

@@ -205,11 +205,12 @@ export async function perguntarBionIa(
 }
 
 /** Estado do portão da IA: consentimento da IA e Termos/Política, separados. */
-export type EstadoPortaoIa = { ia: boolean; termos: boolean };
+export type EstadoPortaoIa = { ia: boolean; termos: boolean; erro?: boolean };
 
 /**
- * Estado atual (falha de rede ou resposta inesperada = false nos dois: falha
- * fechada, mostra o card de consentimento).
+ * Estado atual. Falha de rede ou resposta inesperada devolve `erro: true`:
+ * antes o `catch` devolvia "sem aceite" e quem já tinha aceitado via o card de
+ * consentimento e o campo travado, sem caminho de volta.
  */
 export async function consultarEstadoIa(): Promise<EstadoPortaoIa> {
   try {
@@ -217,11 +218,12 @@ export async function consultarEstadoIa(): Promise<EstadoPortaoIa> {
       fetch("/api/paciente/consentimento-ia", { cache: "no-store" }),
       fetch("/api/paciente/aceite-termos", { cache: "no-store" }),
     ]);
-    const j = ia.ok ? ((await ia.json().catch(() => null)) as { vigente?: unknown; versao?: unknown } | null) : null;
-    const t = termos.ok ? ((await termos.json().catch(() => null)) as { pendente?: unknown } | null) : null;
+    if (!ia.ok || !termos.ok) return { ia: false, termos: false, erro: true };
+    const j = (await ia.json().catch(() => null)) as { vigente?: unknown; versao?: unknown } | null;
+    const t = (await termos.json().catch(() => null)) as { pendente?: unknown } | null;
     return { ia: j?.vigente === true && j.versao === VERSAO_CONSENTIMENTO_IA, termos: t?.pendente === false };
   } catch {
-    return { ia: false, termos: false };
+    return { ia: false, termos: false, erro: true };
   }
 }
 

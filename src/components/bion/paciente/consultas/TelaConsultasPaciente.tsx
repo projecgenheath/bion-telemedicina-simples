@@ -14,6 +14,7 @@ import type { AcaoSala } from "../entrada-sala";
 import { tipoDaConsulta } from "../tipo-atendimento-ui";
 import { Avatar, Estado } from "../inicio/TelaInicioPaciente";
 import { dataHora, iniciaisNome, plural } from "../inicio/inicio-dados";
+import { consultaDoPaciente } from "../consulta-do-paciente";
 import { consultaEmFoco, filtrarConsultas, fimDoHorario, podeMexer, proximasConsultas } from "./consultas-dados";
 
 /**
@@ -69,7 +70,10 @@ export function TelaConsultasPaciente(p: PropsTelaConsultas) {
   useFocoDialogo(true, p.onFechar, raizRef);
 
   const agora = Date.now();
-  const minhas = useMemo(() => consultas.filter((c) => c.paciente === sessao.nome).sort((a, b) => b.ts - a.ts), [consultas, sessao.nome]);
+  const minhas = useMemo(
+    () => consultas.filter((c) => consultaDoPaciente(c, sessao)).sort((a, b) => b.ts - a.ts),
+    [consultas, sessao],
+  );
   const filtradas = useMemo(() => filtrarConsultas(minhas, busca), [minhas, busca]);
   const proximas = useMemo(() => proximasConsultas(minhas, agora), [minhas, agora]);
   const foco: ConsultaComNota | null = (escolhida ? minhas.find((c) => c.id === escolhida) : null) ?? consultaEmFoco(minhas, agora);

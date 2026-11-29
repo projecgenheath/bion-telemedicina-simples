@@ -1,5 +1,5 @@
 /** Rodar: bun --conditions=react-server src/lib/medidas-paciente.teste.ts */
-import { calcularImc, faixaImc, ROTULO_FAIXA_IMC } from "./medidas-paciente";
+import { calcularImc, faixaImc, formatarImc, ROTULO_FAIXA_IMC } from "./medidas-paciente";
 
 let ok = 0;
 let falhas = 0;
@@ -34,6 +34,12 @@ igual("toda faixa tem rótulo", ["abaixo", "normal", "sobrepeso", "obesidade"].e
 // Sanidade: calcularImc continua coerente com a faixa (70 kg, 178 cm ≈ 22,1).
 const imc = calcularImc(70, 178);
 igual("imc 70kg/178cm na faixa normal", imc !== null && faixaImc(imc) === "normal", true);
+
+// M-25: o IMC sai com vírgula, como o resto do app (antes era toFixed(1) → "24.5").
+igual("imc com vírgula", formatarImc(24.5), "24,5");
+igual("imc arredonda uma casa", formatarImc(22.06), "22,1");
+igual("imc sem valor", formatarImc(null), "");
+igual("imc zero", formatarImc(0), "0");
 
 console.log(`medidas-paciente: ${ok} ok, ${falhas} falha(s)`);
 if (falhas) process.exit(1);

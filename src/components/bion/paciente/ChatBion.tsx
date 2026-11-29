@@ -1,7 +1,7 @@
 "use client";
 
 import { textoNota } from "@/lib/medico-exibicao";
-import { ErroBionIa, consultarConsentimentoIa, perguntarBionIa } from "@/lib/bion-ia-cliente";
+import { ErroBionIa, consultarEstadoIa, perguntarBionIa } from "@/lib/bion-ia-cliente";
 import { AVISO_DADOS_PESSOAIS_IA, ehConsentimentoIaPendente } from "@/lib/consentimento-ia";
 import React, { useEffect, useRef, useState } from "react";
 import { useVoltarFecha } from "./useVoltarFecha";
@@ -44,6 +44,22 @@ import {
 
 /** Mesmo formato do fluxo principal (PassoPagamento): "R$ 150,00". */
 const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/**
+ * Prazo das requisições do chat (triagem e laudo). Antes o `fetch` não tinha
+ * limite: rota pendurada deixava "Digitando…" para sempre, com o campo travado.
+ */
+const LIMITE_REQUISICAO_MS = 45_000;
+
+function sinalComPrazo() {
+  const ctl = new AbortController();
+  let expirou = false;
+  const t = setTimeout(() => {
+    expirou = true;
+    ctl.abort();
+  }, LIMITE_REQUISICAO_MS);
+  return { signal: ctl.signal, expirou: () => expirou, terminar: () => clearTimeout(t) };
+}
 
 /**
  * BION IA do app do paciente — conversa livre (LLM real) + ações estruturadas:
@@ -142,6 +158,12 @@ export function ChatBion({
   // A IA é opcional: a paciente escolheu "Usar o app sem a IA" (só nesta
   // conversa; o consentimento continua não dado e pode ser ativado depois).
   const [iaRecusada, setIaRecusada] = useState(false);
+  // G-06: falha de rede ao checar o aceite não é "não aceitou" — sem isto,
+  // quem já tinha aceito via o card de aceite e o campo travado sem saída.
+  const [aceiteIndisponivel, setAceiteIndisponivel] = useState(false);
+  // G-05: trava de duplo toque no "Concordo e enviar" do laudo (state atrasa
+  // um render; a ref fecha a corrida do toque duplo).
+  const enviandoLaudoRef = useRef(false);
   // Triagem no chat sem a IA (servidor mandou semIa): aviso + card sob demanda.
   const [triagemSemIa, setTriagemSemIa] = useState(false);
   const [cardTriagemIa, setCardTriagemIa] = useState(false);
@@ -176,8 +198,16 @@ export function ChatBion({
   useEffect(() => {
     if (!aberto || iaLiberada !== null) return;
     let vivo = true;
-    void consultarConsentimentoIa().then((v) => {
-      if (vivo) setIaLiberada(v);
+    void consultarEstadoIa().then((e) => {
+      if (!vivo) return;
+      if (e.erro) {
+        // G-06: rede/500 não é recusa — mostra "verificar de novo".
+        setAceiteIndisponivel(true);
+        setIaLiberada(false);
+        return;
+      }
+      setAceiteIndisponivel(false);
+      setIaLiberada(e.ia && e.termos);
     });
     return () => {
       vivo = false;
@@ -185,7 +215,9 @@ export function ChatBion({
   }, [aberto, iaLiberada]);
 
   useEffect(() => {
-    fimRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    // M-19: "smooth" a cada delta e a cada segundo atropelava as animações.
+    // O salto instantâneo acompanha o stream sem brigar com ele.
+    fimRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
   }, [mensagens, etapa, pensando, anamneseAtiva, segundosEspera]);
 
 
@@ -217,11 +249,13 @@ export function ChatBion({
       setMensagens((m) => [...m, { remetente: "ia", texto: info.avisoPrevio!, tipo: "anamnese" }]);
       histAnamneseRef.current.push({ remetente: "ia", texto: info.avisoPrevio });
     }
+    const prazo = sinalComPrazo();
     try {
       const res = await fetch("/api/anamnese", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ consultaId, historico: [] }),
+        signal: prazo.signal,
       });
       const json = (await res.json()) as RespostaAnamnese;
       if (!res.ok || !json.texto) throw new Error(json.erro ?? "Falha");
@@ -237,10 +271,17 @@ export function ChatBion({
     } catch {
       setMensagens((m) => [
         ...m,
-        { remetente: "ia", texto: "Não consegui iniciar a triagem agora — a conexão com a nuvem falhou. Toque em “Continuar triagem” em instantes.", tipo: "erro" },
+        {
+          remetente: "ia",
+          texto: prazo.expirou()
+            ? "A nuvem demorou demais para responder e eu parei de esperar. Toque em “Continuar triagem” para tentar de novo."
+            : "Não consegui iniciar a triagem agora — a conexão com a nuvem falhou. Toque em “Continuar triagem” em instantes.",
+          tipo: "erro",
+        },
       ]);
       setAnamneseAtiva(null);
     } finally {
+      prazo.terminar();
       setPensando(false);
     }
   };
@@ -278,11 +319,13 @@ export function ChatBion({
     histAnamneseRef.current.push({ remetente: "usuario", texto: t });
     setEntrada("");
     setPensando(true);
+    const prazo = sinalComPrazo();
     try {
       const res = await fetch("/api/anamnese", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ consultaId, mensagem: t, historico: histAnamneseRef.current.slice(-14) }),
+        signal: prazo.signal,
       });
       const json = (await res.json()) as RespostaAnamnese;
       if (!res.ok || !json.texto) throw new Error(json.erro ?? "Falha");
@@ -298,9 +341,16 @@ export function ChatBion({
     } catch {
       setMensagens((m) => [
         ...m,
-        { remetente: "ia", texto: "Não consegui responder agora — a conexão com a nuvem falhou. Tente enviar novamente.", tipo: "erro" },
+        {
+          remetente: "ia",
+          texto: prazo.expirou()
+            ? "A nuvem demorou demais para responder e eu parei de esperar. Envie a resposta de novo."
+            : "Não consegui responder agora — a conexão com a nuvem falhou. Tente enviar novamente.",
+          tipo: "erro",
+        },
       ]);
     } finally {
+      prazo.terminar();
       setPensando(false);
     }
   };
@@ -381,14 +431,19 @@ export function ChatBion({
   };
 
   const aoEscolherArquivo = async (arquivo: File) => {
+    // G-05: toque duplo no "Concordo e enviar" mandava dois POSTs (e duas
+    // bolhas) — a ref fecha a corrida antes do setState.
+    if (enviandoLaudoRef.current) return;
+    enviandoLaudoRef.current = true;
     const emAnamnese = Boolean(anamneseAtiva);
     setEnviandoLaudo(true);
     setMensagens((m) => [...m, { remetente: "usuario", texto: `[Documento anexado] ${arquivo.name}` }]);
+    const prazo = sinalComPrazo();
     try {
       const form = new FormData();
       form.append("arquivo", arquivo);
       form.append(CAMPO_CONSENTIMENTO_IA_EXAME, VERSAO_CONSENTIMENTO_IA_EXAME);
-      const res = await fetch("/api/bion-ia/exame", { method: "POST", body: form });
+      const res = await fetch("/api/bion-ia/exame", { method: "POST", body: form, signal: prazo.signal });
       const json = (await res.json()) as {
         codigo?: string;
         ok?: boolean;
@@ -408,6 +463,9 @@ export function ChatBion({
 
       if (ehConsentimentoIaPendente(res.status, json)) {
         // Nada foi enviado à IA: mostra o card de aceite e reenvia o laudo depois.
+        // G-05: a bolha "[Documento anexado]" sai agora e volta só no reenvio —
+        // antes ela ficava e o aceite criava uma segunda bolha do mesmo arquivo.
+        setMensagens((m) => m.slice(0, -1));
         setAceiteIaPendente({ arquivo });
         setIaLiberada(false);
         return;
@@ -463,8 +521,19 @@ export function ChatBion({
         ]);
       }
     } catch {
-      setMensagens((m) => [...m, { remetente: "ia", texto: "Falha de conexão ao enviar o documento. Tente novamente.", tipo: "erro" }]);
+      setMensagens((m) => [
+        ...m,
+        {
+          remetente: "ia",
+          texto: prazo.expirou()
+            ? "A leitura do laudo demorou demais e eu parei de esperar. Envie o arquivo de novo."
+            : "Falha de conexão ao enviar o documento. Tente novamente.",
+          tipo: "erro",
+        },
+      ]);
     } finally {
+      prazo.terminar();
+      enviandoLaudoRef.current = false;
       setEnviandoLaudo(false);
       if (inputArquivoRef.current) inputArquivoRef.current.value = "";
     }
@@ -472,11 +541,19 @@ export function ChatBion({
 
   /* ------------------------------ agendamento ---------------------------- */
 
-  const enviar = async (texto: string) => {
+  const enviar = async (texto: string, repetir = false) => {
     const t = texto.trim();
     if (!t || pensando) return;
-    const historico = [...mensagens, { remetente: "usuario" as const, texto: t }];
-    setMensagens(historico);
+    // M-20: ao repetir, a bolha de erro anterior sai e o texto do paciente não
+    // é anexado de novo (antes "Tentar de novo" duplicava a pergunta dele).
+    const repetindo = repetir && mensagens[mensagens.length - 1]?.tipo === "erro";
+    const base = repetir
+      ? repetindo
+        ? mensagens.slice(0, -1)
+        : [...mensagens]
+      : [...mensagens, { remetente: "usuario" as const, texto: t }];
+    const historico = [...base];
+    setMensagens(base);
     setEntrada("");
     setPensando(true);
     setUltimaFalha(null);
@@ -833,9 +910,17 @@ export function ChatBion({
           <div className="flex-1 min-w-0">
             <div className="font-bold text-bion-ink dark:text-bion-paper">BION IA</div>
             <div className={`text-xs font-medium ${iaPausada ? "text-amber-800 dark:text-amber-200" : "text-emerald-800 dark:text-emerald-200"}`}>
-              {/* F11: "responde na hora" prometia instantaneidade que o
-                  backend não promete (respostas típicas de 4–25 s). */}
-              {pensando || enviandoLaudo || pagando ? "Digitando…" : iaPausada ? "IA pausada no momento" : "Online agora"}
+              {/* M-17: o selo só diz "Online agora" quando a IA está liberada de
+                  fato; sem aceite (ou verificando) ele não promete atendimento. */}
+              {pensando || enviandoLaudo || pagando
+                ? "Digitando…"
+                : iaPausada
+                  ? "IA pausada no momento"
+                  : iaLiberada === true
+                    ? "Online agora"
+                    : iaLiberada === null
+                      ? "Verificando…"
+                      : "IA desativada"}
             </div>
           </div>
           <button type="button" onClick={onFechar} aria-label="Fechar conversa" className="rounded-full p-2.5 bp-glass text-bion-ink dark:text-bion-paper">
@@ -886,7 +971,27 @@ export function ChatBion({
         {iaLiberada === false && iaRecusada && !anamneseAtiva ? (
           <AvisoSemIA onAtivar={() => setIaRecusada(false)} />
         ) : null}
-        {iaLiberada === false && !iaRecusada && !anamneseAtiva ? (
+        {iaLiberada === false && aceiteIndisponivel && !iaRecusada && !anamneseAtiva ? (
+          <div className="bp-glass p-4 space-y-2">
+            <p className="text-sm font-semibold text-bion-ink dark:text-bion-paper">
+              Não consegui verificar seu aceite da BION IA
+            </p>
+            <p className="text-xs opacity-80">
+              A conexão falhou ao consultar seu consentimento. Se você já aceitou, o aceite continua salvo — é só verificar de novo.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setAceiteIndisponivel(false);
+                setIaLiberada(null);
+              }}
+              className="bp-acao px-4 py-2.5 rounded-xl text-sm font-bold"
+            >
+              Verificar de novo
+            </button>
+          </div>
+        ) : null}
+        {iaLiberada === false && !aceiteIndisponivel && !iaRecusada && !anamneseAtiva ? (
           <CardAceiteIA
             onRecusar={() => {
               setAceiteIaPendente(null);
@@ -906,7 +1011,7 @@ export function ChatBion({
         {ultimaFalha && !pensando ? (
           <button
             type="button"
-            onClick={() => void enviar(ultimaFalha)}
+            onClick={() => void enviar(ultimaFalha, true)}
             className="rounded-full px-4 py-2 text-sm font-semibold bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-600/40 dark:border-amber-400/30 w-fit"
           >
             Tentar de novo
@@ -1117,7 +1222,15 @@ export function ChatBion({
                 enviarComIntencao(entrada);
               }
             }}
-            placeholder={anamneseAtiva ? "Conte com suas palavras…" : iaLiberada === true ? "Pergunte à BION IA…" : "BION IA desativada"}
+            placeholder={
+              anamneseAtiva
+                ? "Conte com suas palavras…"
+                : iaLiberada === true
+                  ? "Pergunte à BION IA…"
+                  : iaLiberada === null
+                    ? "Verificando seu aceite…"
+                    : "BION IA desativada"
+            }
             aria-label={anamneseAtiva ? "Resposta para a anamnese" : "Mensagem para a BION IA"}
             disabled={pensando || enviandoLaudo || (etapa !== null && !anamneseAtiva) || (!anamneseAtiva && iaLiberada !== true)}
             className="flex-1 bg-transparent outline-none text-sm text-bion-ink dark:text-bion-paper placeholder:text-bion-ink/60 dark:placeholder:text-white/60 disabled:opacity-50"

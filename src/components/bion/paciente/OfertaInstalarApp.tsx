@@ -6,6 +6,7 @@ import { estaNoAppNativo } from "@/lib/app-nativo";
 
 type PromptInstalacao = Event & {
   prompt: () => Promise<void>;
+  userChoice?: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
 
 function jaInstalado(): boolean {
@@ -25,6 +26,8 @@ export function OfertaInstalarApp({ mostrarContinuar = true }: { mostrarContinua
   const [prompt, setPrompt] = useState<PromptInstalacao | null>(null);
   const [ios, setIos] = useState(false);
   const [pediu, setPediu] = useState(false);
+  // M-12: cancelar a instalação não podia esconder o botão para sempre.
+  const [recusou, setRecusou] = useState(false);
 
   useEffect(() => {
     // Estado que só existe no navegador (instalado/userAgent). Lido no quadro
@@ -48,7 +51,13 @@ export function OfertaInstalarApp({ mostrarContinuar = true }: { mostrarContinua
 
   const baixar = async () => {
     if (!prompt) return;
-    await prompt.prompt();
+    const atual = prompt;
+    await atual.prompt();
+    // M-12: `beforeinstallprompt` só pode ser usado uma vez. Se o paciente
+    // cancelou, avisamos por onde instalar depois, em vez de sumir com a
+    // opção sem explicação.
+    const escolha = await atual.userChoice?.catch(() => null);
+    if (escolha?.outcome === "dismissed") setRecusou(true);
     setPediu(true);
     setPrompt(null);
   };
@@ -74,6 +83,11 @@ export function OfertaInstalarApp({ mostrarContinuar = true }: { mostrarContinua
           {ios && !prompt ? (
             <p className="leading-relaxed opacity-80">
               No iPhone ou iPad, abra o menu Compartilhar do Safari e toque em Adicionar à Tela de Início.
+            </p>
+          ) : null}
+          {recusou ? (
+            <p className="leading-relaxed opacity-80" role="status">
+              Tudo bem. Se mudar de ideia, use o menu do navegador e escolha “Instalar aplicativo”.
             </p>
           ) : null}
         </>

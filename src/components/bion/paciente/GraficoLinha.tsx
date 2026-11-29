@@ -34,9 +34,15 @@ type Props = {
   altura?: number;
   corEixo?: string;
   ariaLabel: string;
+  /**
+   * M-34: quando o gráfico está dentro de um botão, o leitor de tela ignora o
+   * `aria-label` do SVG e usa só o texto do botão. Aqui o gráfico vira
+   * decoração (aria-hidden) e o resumo textual fica no botão.
+   */
+  decorativo?: boolean;
 };
 
-export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "var(--bpp-grafico-eixo, rgba(10,31,68,0.72))", ariaLabel }: Props & { ariaLabel: string }) {
+export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "var(--bpp-grafico-eixo, rgba(10,31,68,0.72))", ariaLabel, decorativo = false }: Props & { ariaLabel: string }) {
   const W = 320;
   const H = altura;
   const padX = 8;
@@ -48,7 +54,15 @@ export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "
   const limitesFaixas = series.flatMap((s) => (s.faixa ? [s.faixa.min, s.faixa.max] : []));
   let min = Math.min(...valores, ...refs, ...limitesFaixas);
   let max = Math.max(...valores, ...refs, ...limitesFaixas);
-  if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
+  // M-33: sem valores o componente devolvia `null` e sobrava um espaço vazio
+  // sem explicação. Agora diz por que o gráfico não aparece.
+  if (!Number.isFinite(min) || !Number.isFinite(max)) {
+    return (
+      <p className="rounded-xl border border-dashed border-current/20 px-3 py-4 text-center text-xs opacity-70">
+        Ainda não há dados suficientes para este gráfico.
+      </p>
+    );
+  }
   if (min === max) {
     min -= 1;
     max += 1;
@@ -81,8 +95,9 @@ export function GraficoLinha({ series, refMin, refMax, altura = 132, corEixo = "
     <svg
       viewBox={`0 0 ${W} ${H}`}
       className="w-full h-auto min-h-[120px] max-h-48"
-      role="img"
-      aria-label={ariaLabel}
+      role={decorativo ? undefined : "img"}
+      aria-label={decorativo ? undefined : ariaLabel}
+      aria-hidden={decorativo ? true : undefined}
       preserveAspectRatio="xMidYMid meet"
     >
       {typeof refMin === "number" && typeof refMax === "number" && (

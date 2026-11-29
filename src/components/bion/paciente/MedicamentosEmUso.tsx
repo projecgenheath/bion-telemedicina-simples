@@ -15,6 +15,7 @@ import {
 import { apiSaude } from "./api-saude";
 import { Esqueleto } from "./EstadosPaciente";
 import type { Lembrete } from "@/lib/bion-tipos";
+import { diaSemanaClinica } from "@/lib/bion-tipos";
 
 export type MedicamentoWire = {
   id: string;
@@ -43,7 +44,7 @@ const chipAtivo = `rounded-full px-3 py-1.5 text-xs font-bold ${botaoPrincipal}`
 
 type EstadoAvisos = { modo: ModoFrequencia; horarios: string[]; diaSemana: number };
 
-const estadoNovoAvisos = (): EstadoAvisos => ({ modo: "1x", horarios: ["08:00"], diaSemana: new Date().getDay() });
+const estadoNovoAvisos = (): EstadoAvisos => ({ modo: "1x", horarios: ["08:00"], diaSemana: diaSemanaClinica() });
 
 /** Pré-preenche o editor a partir da posologia e dos lembretes que já tocam. */
 function estadoDeMedicamento(m: MedicamentoWire, atuais: Lembrete[]): EstadoAvisos {
@@ -55,7 +56,7 @@ function estadoDeMedicamento(m: MedicamentoWire, atuais: Lembrete[]): EstadoAvis
   const n = Math.min(4, Math.max(1, p.vezesAoDia ?? (tocando.length || p.horarios?.length || 1)));
   const base = tocando.length ? tocando : (p.horarios ?? []);
   const horarios = base.length === n ? base : horariosSugeridos(n, base[0] ?? "08:00");
-  return { modo: `${n}x` as ModoFrequencia, horarios, diaSemana: new Date().getDay() };
+  return { modo: `${n}x` as ModoFrequencia, horarios, diaSemana: diaSemanaClinica() };
 }
 
 /** Corpo p/ as rotas de criar (POST /medicamentos) e substituir (POST .../avisos). */

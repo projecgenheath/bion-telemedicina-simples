@@ -10,6 +10,7 @@ import { AceiteTermos } from "@/components/bion/AceiteTermos";
 import { aceiteTermosPayload, ERRO_ACEITE_TERMOS } from "@/lib/aceite-termos";
 import { destinoDepoisDeEntrar } from "@/lib/agendar-publico";
 import { useAppNativo } from "@/lib/useAppNativo";
+import { validarSenhaForte } from "@/lib/senha-forte";
 
 // Só os e-mails das contas demo: a senha NUNCA vai para o bundle do cliente
 // (repo público). Ela é definida no seed via SEED_DEMO_PASSWORD/SEED_ADMIN_PASSWORD.
@@ -98,13 +99,20 @@ export function Login({
     }
     setFormErro(null);
     setEnviando(true);
-    const r = await entrar(identificador.trim(), senha);
-    setEnviando(false);
-    if (r.ok) {
-      toast.success("Bem-vindo(a) de volta!");
-      router.replace(destinoDepoisDeEntrar(r.role, voltar));
-    } else {
-      setFormErro("Não foi possível entrar. Verifique e-mail e senha.");
+    try {
+      const r = await entrar(identificador.trim(), senha);
+      if (r.ok) {
+        toast.success("Bem-vindo(a) de volta!");
+        router.replace(destinoDepoisDeEntrar(r.role, voltar));
+      } else {
+        setFormErro("Não foi possível entrar. Verifique e-mail e senha.");
+      }
+    } catch {
+      // M-01: se `entrar` lançar (ex.: conta sem papel), o botão não pode
+      // ficar preso em "Aguarde..." sem mensagem.
+      setFormErro("Não foi possível entrar agora. Tente de novo em instantes.");
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -116,16 +124,18 @@ export function Login({
       toast.error(msg);
       return;
     }
-    if (!identificador.trim().includes("@")) {
+    // M-03: mesma checagem do servidor (regex completa), não só `includes("@")`.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(identificador.trim())) {
       const msg = "Informe um e-mail válido.";
       setFormErro(msg);
       toast.error(msg);
       return;
     }
-    if (senha.length < 10) {
-      const msg = "A senha deve ter pelo menos 10 caracteres.";
-      setFormErro(msg);
-      toast.error(msg);
+    // M-02: a MESMA regra do servidor (10–64, letras e números).
+    const erroSenha = validarSenhaForte(senha);
+    if (erroSenha) {
+      setFormErro(erroSenha);
+      toast.error(erroSenha);
       return;
     }
     if (senha !== confirmaSenha) {
@@ -207,9 +217,11 @@ export function Login({
                     name="name"
                     autoComplete="name"
                     value={nome}
+                    aria-invalid={Boolean(formErro)}
+                    aria-describedby={formErro ? "login-erro" : undefined}
                     onChange={(e) => setNome(e.target.value)}
                     placeholder="Seu nome completo"
-                    className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
                 <div>
@@ -225,9 +237,11 @@ export function Login({
                     type="email"
                     autoComplete="email"
                     value={identificador}
+                    aria-invalid={Boolean(formErro)}
+                    aria-describedby={formErro ? "login-erro" : undefined}
                     onChange={(e) => setIdentificador(e.target.value)}
                     placeholder="seu@email.com"
-                    className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
                 {/* Senhas lado a lado só a partir de sm: em 360px cada campo ficava
@@ -246,9 +260,11 @@ export function Login({
                       type="password"
                       autoComplete="new-password"
                       value={senha}
+                      aria-invalid={Boolean(formErro)}
+                      aria-describedby={formErro ? "login-erro" : undefined}
                       onChange={(e) => setSenha(e.target.value)}
                       placeholder="Mínimo 10 caracteres"
-                      className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                      className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                   <div>
@@ -264,9 +280,11 @@ export function Login({
                       type="password"
                       autoComplete="new-password"
                       value={confirmaSenha}
+                      aria-invalid={Boolean(formErro)}
+                      aria-describedby={formErro ? "login-erro" : undefined}
                       onChange={(e) => setConfirmaSenha(e.target.value)}
                       placeholder="Repita a senha"
-                      className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                      className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -325,9 +343,11 @@ export function Login({
                       type="email"
                       autoComplete="username"
                       value={identificador}
+                      aria-invalid={Boolean(formErro)}
+                      aria-describedby={formErro ? "login-erro" : undefined}
                       onChange={(e) => setIdentificador(e.target.value)}
                       placeholder="Seu e-mail"
-                      className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                      className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                   <div>
@@ -343,9 +363,11 @@ export function Login({
                       type="password"
                       autoComplete="current-password"
                       value={senha}
+                      aria-invalid={Boolean(formErro)}
+                      aria-describedby={formErro ? "login-erro" : undefined}
                       onChange={(e) => setSenha(e.target.value)}
                       placeholder="Digite sua senha"
-                      className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                      className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                 </div>
@@ -354,6 +376,7 @@ export function Login({
 
             {formErro && (
               <div
+                id="login-erro"
                 role="alert"
                 aria-live="assertive"
                 className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive"

@@ -356,6 +356,17 @@ const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "O
  */
 export const FUSO_CLINICA = "America/Sao_Paulo";
 
+/**
+ * M-35: dia da semana (0 = domingo) no fuso da clínica. O lembrete de
+ * medicamento usava `new Date().getDay()`, que segue o fuso do aparelho —
+ * um paciente viajando criava o lembrete no dia errado.
+ */
+export function diaSemanaClinica(d: Date | string | number = Date.now()): number {
+  const nome = new Intl.DateTimeFormat("en-US", { timeZone: FUSO_CLINICA, weekday: "short" }).format(new Date(d));
+  const i = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(nome);
+  return i < 0 ? new Date(d).getDay() : i;
+}
+
 type PartesData = { ano: number; mes: number; dia: number; hora: number; minuto: number };
 
 const fmtPartes = new Intl.DateTimeFormat("en-US", {

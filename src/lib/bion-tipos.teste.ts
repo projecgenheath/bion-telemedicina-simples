@@ -1,5 +1,5 @@
 /** Rodar: bun src/lib/bion-tipos.teste.ts */
-import { fmtValorBRL } from "./bion-tipos";
+import { diaSemanaClinica, fmtValorBRL } from "./bion-tipos";
 
 let ok = 0;
 let falhas = 0;
@@ -25,6 +25,12 @@ igual("milhar inteiro", fmtValorBRL(1234), "R$ 1.234");
 igual("milhão", fmtValorBRL(1000000.5), "R$ 1.000.000,50");
 // Sem NBSP: a string usa o espaço comum, como a histórica.
 igual("sem NBSP nem NBSP estreito", /[\u00a0\u202f]/.test(fmtValorBRL(1234.56)), false);
+
+// M-35: o dia da semana do lembrete segue o fuso da clínica.
+// 2026-11-30 02:00 UTC = 2026-11-29 23:00 em São Paulo (domingo, 0).
+igual("domingo em SP às 23h", diaSemanaClinica("2026-11-30T02:00:00Z"), 0);
+// 2026-11-30 03:00 UTC = 2026-11-30 00:00 em São Paulo (segunda, 1).
+igual("segunda em SP à 0h", diaSemanaClinica("2026-11-30T03:00:00Z"), 1);
 
 console.log(`bion-tipos: ${ok} ok, ${falhas} falha(s)`);
 if (falhas) process.exit(1);

@@ -944,7 +944,8 @@
 .bp2-app .bp2-agp-titulo-mes h3 { font-size: 18px; line-height: 22px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
 .bp2-app .bp2-agp-titulo-mes h3 span { font-weight: 400; color: var(--bp2-texto-2); }
 .bp2-app .bp2-agp-navega { display: flex; align-items: center; gap: 2px; }
-.bp2-app .bp2-agp-navega button { height: 28px; min-width: 28px; border-radius: 9999px; display: grid; place-items: center; color: var(--bp2-texto-2); }
+/* M-39: setas de semana com 44 px de alvo (eram 28×28). */
+.bp2-app .bp2-agp-navega button { height: 44px; min-width: 44px; border-radius: 9999px; display: grid; place-items: center; color: var(--bp2-texto-2); }
 .bp2-app .bp2-agp-navega button:hover:not(:disabled) { background: var(--bp2-linha); color: var(--bp2-texto); }
 .bp2-app .bp2-agp-navega button:disabled { opacity: 0.4; cursor: default; }
 .bp2-app .bp2-agp-navega svg { width: 16px; height: 16px; }
@@ -1912,3 +1913,18 @@ html.dark body:has(.bp2-pagto-pagina) { background: #0e1013; }
 .bp2-app .bp2-pagto-oferta .border-\[\#24058D\]\/30 { border-color: rgba(36, 36, 36, 0.18); font-weight: 600; }
 .dark .bp2-app .bp2-pagto-oferta .border-\[\#24058D\]\/30 { border-color: rgba(255, 255, 255, 0.2); }
 .bp2-app .bp2-pagto-acoes [role="note"] { color: var(--bp2-texto-2); font-size: 13px; }
+
+/* M-13: alvos de toque com 44 px nos controles pequenos do perfil, sem
+   mudar o desenho (o ::before aumenta só a área clicável). */
+.bp2-app .bp2-pf-vertudo,
+.bp2-app .bp2-pf-camera,
+.bp2-app .bp2-pf-editar { position: relative; }
+.bp2-app .bp2-pf-vertudo::before,
+.bp2-app .bp2-pf-camera::before,
+.bp2-app .bp2-pf-editar::before {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: max(100%, 2.75rem); height: max(100%, 2.75rem);
+  transform: translate(-50%, -50%); border-radius: 9999px;
+}
+/* M-30: a tabela de exames rola no eixo X em vez de estourar a tela. */
+.bp2-app .bp2-exame-rolagem { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }

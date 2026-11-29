@@ -275,7 +275,7 @@ export function CancelarRemarcarSheet({ consulta, acao, medico, consultas, onFec
   useVoltarFecha(true, fechar);
   useFocoDialogo(true, fechar, dialogoRef);
   const painelRef = useRef<HTMLDivElement>(null);
-  useArrastarFechar(painelRef, fechar);
+  useArrastarFechar(painelRef, fechar, () => !enviando);
 
   return (
     <div ref={dialogoRef} className="bpp-sheet-raiz bp2-sheet bp2-v2 absolute inset-0 z-[80] flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="titulo-sheet-consulta">

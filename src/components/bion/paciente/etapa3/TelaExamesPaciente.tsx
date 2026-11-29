@@ -15,7 +15,10 @@ import { GraficoLinha, type PontoGrafico } from "../GraficoLinha";
 import { LaudosOriginais } from "../LaudosOriginais";
 import { chaveAnalito, dataBR, rotuloCurto, situacaoExame } from "./etapa3-dados";
 
-const idDoGrupo = (titulo: string) => `bp2-exame-${chaveAnalito(titulo).replace(/[^a-z0-9]+/g, "-")}`;
+// M-31: o id vinha do título normalizado; dois títulos que só diferem em
+// acento/caixa geravam o MESMO id e a página ficava com âncora duplicada.
+// Agora o índice do grupo entra no id, garantindo unicidade.
+const idDoGrupo = (titulo: string, i: number) => `bp2-exame-${i}-${chaveAnalito(titulo).replace(/[^a-z0-9]+/g, "-")}`;
 
 export function TelaExamesPaciente({
   exames,
@@ -38,7 +41,9 @@ export function TelaExamesPaciente({
   })();
 
   const irPara = (titulo: string) => {
-    const el = raizRef.current?.querySelector<HTMLElement>(`#${idDoGrupo(titulo)}`);
+    const i = grupos.findIndex(([t]) => t === titulo);
+    if (i < 0) return;
+    const el = raizRef.current?.querySelector<HTMLElement>(`#${idDoGrupo(titulo, i)}`);
     if (!el) return;
     const reduz = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ behavior: reduz ? "auto" : "smooth", block: "start" });
@@ -49,7 +54,7 @@ export function TelaExamesPaciente({
     <div ref={raizRef} className="bp2-e3 bp2-exames bp2-v2">
       <header className="bp2-secao-cab">
         <h2 className="bp2-secao-titulo">Exames laboratoriais</h2>
-        <p className="bp2-t-2 text-[12.5px]">Resultados lidos dos laudos que você envia. Se a leitura falhar, o arquivo original continua aqui.</p>
+        <p className="bp2-t-2 text-[12.5px]">Resultados lidos dos laudos que você envia. Quando o envio guarda o arquivo, ele também fica disponível para abrir.</p>
       </header>
       <div className="bp2-exames-grade">
         {/* Lista lilás (como "Exames e documentos" da ficha do médico) */}
@@ -115,10 +120,10 @@ export function TelaExamesPaciente({
                 : []
             ).slice(-10);
             return (
-              <section key={titulo} id={idDoGrupo(titulo)} tabIndex={-1} className={`bp2-cartao bp2-exame bp2-animar bp2-animar-d${Math.min(i + 1, 3)}`} aria-labelledby={`${idDoGrupo(titulo)}-t`}>
+              <section key={titulo} id={idDoGrupo(titulo, i)} tabIndex={-1} className={`bp2-cartao bp2-exame bp2-animar bp2-animar-d${Math.min(i + 1, 3)}`} aria-labelledby={`${idDoGrupo(titulo, i)}-t`}>
                 <div className="bp2-exame-cab">
                   <div className="min-w-0">
-                    <h3 id={`${idDoGrupo(titulo)}-t`} className="bp2-ficha-titulo">
+                    <h3 id={`${idDoGrupo(titulo, i)}-t`} className="bp2-ficha-titulo">
                       {titulo}
                     </h3>
                     <p className="mt-1 text-[12px] bp2-t-2">
@@ -143,6 +148,8 @@ export function TelaExamesPaciente({
                     refMax={destaque?.refMax}
                   />
                 ) : null}
+                {/* M-30: em 360 px as colunas `nowrap` estouravam a largura da tela. */}
+                <div className="bp2-exame-rolagem">
                 <table className="bp2-exame-tabela">
                   <caption className="sr-only">Resultados de {titulo} da coleta de {dataBR(ultimo.dataColeta)}</caption>
                   <thead>
@@ -177,6 +184,7 @@ export function TelaExamesPaciente({
                     })}
                   </tbody>
                 </table>
+                </div>
               </section>
             );
           })}

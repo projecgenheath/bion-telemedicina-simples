@@ -90,6 +90,15 @@ export function formatarAltura(v: unknown): string {
   return cm === null ? "" : `${fmtBr(cm)} cm`;
 }
 
+/**
+ * M-25: IMC com uma casa e vírgula decimal ("24,5"), como o resto do app.
+ * Antes a tela usava `toFixed(1)`, que imprime "24.5" com ponto.
+ */
+export function formatarImc(imc: number | null | undefined): string {
+  if (imc === null || imc === undefined || !Number.isFinite(imc)) return "";
+  return fmtBr(umaCasa(imc));
+}
+
 /** IMC = kg / m². null se faltar dado ou se o valor não for plausível. */
 export function calcularImc(pesoKg: number | null | undefined, alturaCm: number | null | undefined): number | null {
   const kg = lerPesoKg(pesoKg);

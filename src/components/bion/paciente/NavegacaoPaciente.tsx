@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Hand } from "lucide-react";
 
 const PAINEIS = [
@@ -19,13 +19,23 @@ const CHAVE_DICA = "bion-paciente-dica-gestos";
 
 /** Dica de gestos só na primeira visita (localStorage). */
 export function useDicaGestos() {
-  const [visivel, setVisivel] = useState(() => {
-    try {
-      return localStorage.getItem(CHAVE_DICA) !== "1";
-    } catch {
-      return false;
-    }
-  });
+  // M-10: o localStorage só existe no cliente. Lido no inicializador do
+  // useState, ele rodava também no SSR (onde dá exceção) e o HTML do
+  // servidor divergia do cliente na hidratação. Começa escondida e aparece
+  // depois de montar, se ainda não foi dispensada.
+  const [visivel, setVisivel] = useState(false);
+  useEffect(() => {
+    // No quadro seguinte: evita divergência de hidratação e o setState
+    // síncrono dentro do efeito.
+    const id = requestAnimationFrame(() => {
+      try {
+        if (localStorage.getItem(CHAVE_DICA) !== "1") setVisivel(true);
+      } catch {
+        /* sem storage: não mostra a dica */
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
   const dispensar = () => {
     if (!visivel) return;
     setVisivel(false);
@@ -103,13 +113,25 @@ export function NavegacaoPaciente({
   const [indicador, setIndicador] = useState<{ x: number; w: number } | null>(null);
   useLayoutEffect(() => {
     if (oculto || !pilula) return;
-    const nav = navRef.current;
-    const ponto = pontosRef.current[painel];
-    if (!nav || !ponto) return;
-    const rn = nav.getBoundingClientRect();
-    const rp = ponto.getBoundingClientRect();
-    if (!rp.width) return;
-    setIndicador({ x: rp.left - rn.left, w: rp.width });
+    const medir = () => {
+      const nav = navRef.current;
+      const ponto = pontosRef.current[painel];
+      if (!nav || !ponto) return;
+      const rn = nav.getBoundingClientRect();
+      const rp = ponto.getBoundingClientRect();
+      if (!rp.width) return;
+      setIndicador({ x: rp.left - rn.left, w: rp.width });
+    };
+    medir();
+    // M-11: girar o aparelho ou mudar a largura da janela movia os
+    // pontinhos sem remedir o indicador, e ele ficava fora do lugar.
+    window.addEventListener("resize", medir);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
+    if (navRef.current) ro?.observe(navRef.current);
+    return () => {
+      window.removeEventListener("resize", medir);
+      ro?.disconnect();
+    };
   }, [painel, oculto, pilula]);
 
   if (oculto) return null;
@@ -178,7 +200,7 @@ export function NavegacaoPaciente({
               onClick={() => onPainel(idx)}
               aria-label={rotuloAria}
               aria-current={painel === idx ? "page" : undefined}
-              className="relative p-1.5 before:absolute before:left-1/2 before:top-1/2 before:h-11 before:w-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']"
+              className="relative p-1.5 before:absolute before:left-1/2 before:top-1/2 before:h-11 before:w-8 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']"
             >
               <span
                 ref={(el) => {
