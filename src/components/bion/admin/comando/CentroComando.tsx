@@ -389,12 +389,12 @@ export function CentroComando() {
           <span className="ba2-numero-grande">
             {reembolsos.carregando ? "…" : reembolsos.erro ? "—" : (reembolsos.dados?.total ?? 0)}
           </span>
-          <span className="text-[11px] ba2-t-cor">reembolsos</span>
+          <span className="text-[11px] ba2-t-cor">reembolsos em análise</span>
         </div>
         <BotaoSeta
-          rotulo={reembolsos.dados?.total ? "Abrir reembolsos" : "Abrir chamados"}
+          rotulo={reembolsos.erro || reembolsos.dados?.total ? "Abrir reembolsos" : "Abrir chamados"}
           onClick={() =>
-            reembolsos.dados?.total
+            reembolsos.erro || reembolsos.dados?.total
               ? ir("admin-agendamentos", "aba=reembolsos")
               : ir("suporte", chamadosAbertos ? "status=nao_resolvidos" : undefined)
           }

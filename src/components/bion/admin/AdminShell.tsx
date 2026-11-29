@@ -128,6 +128,9 @@ export function AdminShell({
   const { densidade } = useDensidadeAdmin();
   const [lateral, setLateral] = useState<"conta" | "fila" | null>(abrirNaFila ? "fila" : null);
   const [lancador, setLancador] = useState(false);
+  // A Fila empilha uma entrada (#fila). Fechar pelo X/Esc precisa consumi-la,
+  // senão o Voltar seguinte cai numa entrada idêntica e parece travado.
+  const filaEmpilhada = useRef(false);
 
   // Trocou de módulo: fecha painel lateral e lançador (ajuste durante o render).
   const [ativoAntes, setAtivoAntes] = useState(ativo);
@@ -138,9 +141,15 @@ export function AdminShell({
   }
 
   const fecharCamadas = useCallback(() => {
-    setLateral(null);
     setLancador(false);
-  }, []);
+    // Fechar a Fila que nós empilhamos consome a entrada, para o Voltar
+    // seguinte não cair numa URL idêntica.
+    if (lateral === "fila" && window.location.hash === "#fila" && filaEmpilhada.current) {
+      filaEmpilhada.current = false;
+      window.history.back();
+    }
+    setLateral(null);
+  }, [lateral]);
 
   const abrirFila = useCallback(() => {
     setLancador(false);
@@ -148,13 +157,16 @@ export function AdminShell({
     // A Fila vira endereço (#fila): o link é compartilhável, recarregar reabre
     // e o Voltar do navegador fecha a camada.
     if (window.location.hash !== "#fila") {
+      filaEmpilhada.current = true;
       window.history.pushState(null, "", `${window.location.pathname}${window.location.search}#fila`);
     }
   }, []);
 
-  // Fechou a Fila (X, Esc, troca de módulo, navegação): tira o #fila da URL.
+  // Fechou a Fila por outro caminho (troca de módulo, navegação): tira o
+  // #fila da URL sem andar no histórico.
   useEffect(() => {
     if (lateral !== "fila" && window.location.hash === "#fila") {
+      filaEmpilhada.current = false;
       window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     }
   }, [lateral]);
@@ -288,7 +300,7 @@ export function AdminShell({
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setLateral("fila")}
+              onClick={abrirFila}
               className="inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-colors"
               style={{
                 background: filaContagem > 0 ? "var(--ba-azul-ativo)" : "var(--ba-card)",
@@ -419,7 +431,7 @@ export function AdminShell({
 
           <button
             type="button"
-            onClick={() => setLateral("fila")}
+            onClick={abrirFila}
             aria-label={`Fila de decisões${filaContagem ? ` (${filaContagem})` : ""}`}
             className="ba2-icone-topo ba2-icone-topo-borda relative grid h-11 w-11 shrink-0 place-items-center rounded-full"
           >
@@ -460,7 +472,7 @@ export function AdminShell({
         </SheetAdmin>
         <SheetAdmin
           aberto={lateral === "fila"}
-          onFechar={() => setLateral(null)}
+          onFechar={fecharCamadas}
           titulo="Fila de decisões"
           descricao="Tudo o que espera uma decisão sua."
         >

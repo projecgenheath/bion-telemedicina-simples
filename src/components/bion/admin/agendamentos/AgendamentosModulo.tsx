@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { CalendarDays, CalendarX2, Info, ListFilter, Pencil } from "lucide-react";
 import { useBion, type Consulta } from "@/lib/bion-store";
@@ -88,15 +88,27 @@ export function AgendamentosModulo() {
     });
     window.history[modo === "push" ? "pushState" : "replaceState"](null, "", destino);
   };
+  // `abrir` empilha uma entrada de histórico; fechar precisa consumi-la. Com
+  // replaceState, a entrada do detalhe ficava no lugar e o Voltar seguinte caía
+  // numa URL idêntica: a tela não mudava e o Voltar parecia travado.
+  const detalheEmpilhado = useRef(false);
+
   const abrir = (c: Consulta, modo: "detalhe" | "editar" | "cancelar" = "detalhe") => {
     // Escolha explícita na lista: a ação que veio da URL não vale mais.
     setAcaoId(null);
     setModoInicial(modo);
     // push: o Voltar do navegador fecha o detalhe em vez de sair da tela.
+    detalheEmpilhado.current = true;
     escreverUrl({ consulta: c.id, acao: null }, "push");
   };
   const fecharDetalhe = () => {
     setAcaoId(null);
+    if (detalheEmpilhado.current) {
+      // Volta de verdade, consumindo a entrada empilhada.
+      detalheEmpilhado.current = false;
+      window.history.back();
+      return;
+    }
     escreverUrl({ consulta: null, acao: null }, "replace");
   };
   const irParaAba = (nova: Aba) => {

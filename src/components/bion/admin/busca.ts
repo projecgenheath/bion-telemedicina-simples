@@ -7,6 +7,7 @@
  * Testes: admin.teste.ts não muda; ver busca.teste.ts.
  */
 import type { Consulta, Medico, PacienteRegistro, TicketSuporte } from "@/lib/bion-tipos";
+import { cpfDoAdminCombina } from "./pacientes/pacientes";
 
 export type TipoResultado = "atalho" | "medico" | "paciente" | "consulta" | "chamado";
 /** `id` é o destino no formato da navegação do admin ("view" ou "view?param=..."). */
@@ -50,7 +51,6 @@ export const ATALHOS: { id: string; rotulo: string; detalhe: string; palavras: s
   { id: "travas", rotulo: "Travas e tarefas", detalhe: "Só leitura", palavras: "cron cobranca stripe live trava segredo comprovante" },
   { id: "llm-monitor", rotulo: "Saúde da BION IA", detalhe: "Monitor LLM", palavras: "ia llm modelo latencia falhas" },
   { id: "notificacoes", rotulo: "Notificações", detalhe: "Sua conta", palavras: "avisos sino alertas" },
-  { id: "lembretes", rotulo: "Lembretes", detalhe: "Sua conta", palavras: "lembrete agenda" },
   { id: "ajuda", rotulo: "Ajuda", detalhe: "Sua conta", palavras: "duvidas faq como" },
 ];
 
@@ -79,7 +79,9 @@ export function buscarGlobal(
   );
   empurrar(
     d.pacientes
-      .filter((p) => casa(t, p.nome, p.email) || (digitos.length >= 4 && digitos === t.replace(/[\s.\-/]/g, "") && String(p.cpf ?? "").replace(/\D/g, "").includes(digitos)))
+      // Mesma regra da lista de Pacientes: o CPF chega mascarado, então o
+      // termo (6 dígitos do meio ou CPF completo colado) compara com o miolo.
+      .filter((p) => casa(t, p.nome, p.email) || (digitos === t.replace(/[\s.\-/]/g, "") && cpfDoAdminCombina(String(p.cpf ?? ""), digitos)))
       .map((p) => ({ chave: `paciente-${p.id}`, id: `admin-pacientes?paciente=${enc(p.id)}`, tipo: "paciente", rotulo: p.nome, detalhe: p.email || undefined })),
   );
   empurrar(

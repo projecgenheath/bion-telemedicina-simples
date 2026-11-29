@@ -164,7 +164,7 @@ igual("idade ignorada com data", validarFormPaciente({ ...FORM_PACIENTE_VAZIO, n
 igual(
   "corpo de cadastro",
   corpoCadastroPaciente({ ...FORM_PACIENTE_VAZIO, nome: " Nova ", email: " n@x.com ", idade: 30 }),
-  { nome: "Nova", email: "n@x.com", telefone: "", cpf: "", idade: 30, genero: "Feminino", convenio: "Particular", status: "ativo" },
+  { nome: "Nova", email: "n@x.com", telefone: "", cpf: "", idade: 30, genero: "", convenio: "Particular", status: "ativo" },
 );
 igual("cadastro com data", corpoCadastroPaciente({ ...FORM_PACIENTE_VAZIO, dataNascimento: "1990-10-05" }).dataNascimento, "1990-10-05");
 

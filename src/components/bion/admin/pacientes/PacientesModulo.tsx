@@ -33,7 +33,7 @@ export function PacientesModulo() {
   const router = useRouter();
   const params = useSearchParams();
   const { pacientes, consultas } = useBion();
-  const { agora, atualizar, atualizando } = useDadosAdmin();
+  const { agora, atualizar, atualizando, erroAtualizar } = useDadosAdmin();
   const largo = useLargo();
   const idAberto = params.get("paciente");
   const [modoInicial, setModoInicial] = useState<ModoFichaPaciente>("ficha");
@@ -62,6 +62,8 @@ export function PacientesModulo() {
       subtitulo={`${contagem.ativo} ${contagem.ativo === 1 ? "conta ativa" : "contas ativas"} · ${pacientes.length} carregados`}
       onAtualizar={() => void atualizar()}
       atualizando={atualizando}
+      erroAtualizar={erroAtualizar}
+      onTentarDeNovo={() => void atualizar()}
       acoes={
         <button type="button" onClick={() => setCadastro(true)} className="ba-botao ba-botao-primario" aria-label="Novo paciente">
           <Plus className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Novo paciente</span>

@@ -11,6 +11,9 @@ import { brl, competenciaCurta, mesmoDia, rotuloDia, hora, diasDeDiferenca } fro
 const MIN = 60_000;
 const DIA = 86_400_000;
 
+/** "14:30" no mesmo dia; "amanhã às 09:00" quando o prazo vira o dia (a hora sozinha mentiria). */
+const horaComDia = (ts: number, agora: number) => (mesmoDia(ts, agora) ? hora(ts) : `${rotuloDia(ts, agora)} às ${hora(ts)}`);
+
 /* ------------------------------------------------------------------ */
 /* Formatos vindos das rotas do admin (só o que a tela usa)            */
 /* ------------------------------------------------------------------ */
@@ -256,7 +259,7 @@ export function montarFila(
       categoria: "espera_medico",
       tom: expirada ? "critico" : "atencao",
       titulo: `Paciente esperando médico · ${e.paciente}`,
-      detalhe: [e.medico, e.especialidade, expirada ? `prazo venceu às ${hora(ts)}` : `médico tem até ${hora(ts)}`].filter(Boolean).join(" · "),
+      detalhe: [e.medico, e.especialidade, expirada ? `prazo venceu ${mesmoDia(ts, agora) ? "às" : "em"} ${horaComDia(ts, agora)}` : `médico tem até ${horaComDia(ts, agora)}`].filter(Boolean).join(" · "),
       chips: [expirada ? { rotulo: "Expirada · sem escolha", tom: "critico" as const } : { rotulo: "Aguardando médico", tom: "atencao" as const }],
       ts,
       destino: `admin-agendamentos?consulta=${encodeURIComponent(e.consultaId)}`,

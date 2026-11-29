@@ -8,7 +8,7 @@ import { SheetAdmin } from "../ui/SheetAdmin";
 import { ChipEstado } from "../ui/ChipEstado";
 import { EstadoVazio } from "../ui/Estados";
 import { estadoReembolso } from "../rotulos";
-import { brl, dataLonga, hora as horaDe, relativo } from "../tempo";
+import { brl, dataLonga, hora as horaDe, mesmoDia, relativo, rotuloDia } from "../tempo";
 import { centavosDoValor } from "../metricas";
 import { CancelarConsulta } from "./CancelarConsulta";
 import { EditarConsulta } from "./EditarConsulta";
@@ -166,7 +166,11 @@ export function DetalheConsulta({
                 <dt className="ba-texto-2">Remarcação</dt>
                 <dd className="break-words">
                   Nova data reservada: {dataLonga(Date.parse(c.remarcacaoPendente.novaData))} às {horaDe(Date.parse(c.remarcacaoPendente.novaData))}, aguardando a multa de{" "}
-                  {brl(c.remarcacaoPendente.multaCentavos)} até {horaDe(Date.parse(c.remarcacaoPendente.expiraEm))}.
+                  {brl(c.remarcacaoPendente.multaCentavos)} até{" "}
+                  {/* Prazo que vence depois da meia-noite não pode mostrar só a hora. */}
+                  {mesmoDia(Date.parse(c.remarcacaoPendente.expiraEm), agora)
+                    ? horaDe(Date.parse(c.remarcacaoPendente.expiraEm))
+                    : `${rotuloDia(Date.parse(c.remarcacaoPendente.expiraEm), agora)} às ${horaDe(Date.parse(c.remarcacaoPendente.expiraEm))}`}.
                 </dd>
               </>
             ) : null}

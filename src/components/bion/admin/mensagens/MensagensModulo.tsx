@@ -136,7 +136,7 @@ export function MensagensModulo() {
           ) : null}
 
           {mostrarConversa && ativa ? (
-            <div className="ba-card flex flex-col min-h-[24rem] md:max-h-[36rem] min-w-0 overflow-hidden !p-0">
+            <div className="ba-card flex flex-col min-h-[24rem] max-h-[60dvh] md:max-h-[36rem] min-w-0 overflow-hidden !p-0">
               <div className="flex items-center gap-2 px-3 py-3 border-b border-[color:var(--ba-borda)]">
                 {!largo ? (
                   <button type="button" className="ba-icone-botao" aria-label="Voltar às conversas" onClick={() => setAtivaId(null)}>

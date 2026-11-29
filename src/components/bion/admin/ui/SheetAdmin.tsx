@@ -152,7 +152,7 @@ export function SheetAdmin({
             </div>
           ) : null}
 
-          <div ref={corpoRef} className="flex-1 overflow-y-auto ba-coluna px-5 pb-5">{children}</div>
+          <div ref={corpoRef} className="flex-1 overflow-y-auto ba-coluna px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">{children}</div>
           {rodape ? (
             <footer className="shrink-0 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t" style={{ borderColor: "var(--ba-borda)" }}>
               {rodape}

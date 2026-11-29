@@ -176,7 +176,9 @@ export const FORM_PACIENTE_VAZIO: FormPaciente = {
   // virava dado clínico errado sem aparecer. A validação exige idade ou data.
   idade: "",
   dataNascimento: "",
-  genero: "Feminino",
+  // Gênero começa vazio: "Feminino" gravava dado demográfico que ninguém
+  // escolheu.
+  genero: "",
   convenio: "Particular",
   status: "ativo",
 };

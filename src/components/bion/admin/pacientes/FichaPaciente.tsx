@@ -56,6 +56,7 @@ function Ficha({ paciente: p, agora, onModo }: { paciente: PacienteRegistro; ago
   const { salvar } = useAcoesPaciente();
   const [aba, setAba] = useState<AbaFicha>("dados");
   const [mudando, setMudando] = useState(false);
+  const [erroConta, setErroConta] = useState<string | null>(null);
   const s = situacaoDe(p);
   const cons = consultasDoPaciente(consultas, p.id);
   const docs = documentosDoPaciente(documentos, p, pacientes);
@@ -63,8 +64,12 @@ function Ficha({ paciente: p, agora, onModo }: { paciente: PacienteRegistro; ago
   const nasc = formatarDataNascimento(p.dataNascimento);
 
   const alternarConta = async () => {
+    if (mudando) return;
     setMudando(true);
-    await salvar(p, { status: p.status === "ativo" ? "inativo" : "ativo" });
+    setErroConta(null);
+    const r = await salvar(p, { status: p.status === "ativo" ? "inativo" : "ativo" });
+    // Falha sem aviso deixava o botão sem resposta aparente.
+    if (!r.ok) setErroConta(r.erro);
     setMudando(false);
   };
 
@@ -104,6 +109,11 @@ function Ficha({ paciente: p, agora, onModo }: { paciente: PacienteRegistro; ago
           </button>
         </div>
       )}
+      {erroConta ? (
+        <div className="ba-aviso" data-tom="critico" role="alert">
+          <p>{erroConta}</p>
+        </div>
+      ) : null}
 
       <AbasFicha
         rotulo="Ficha do paciente"

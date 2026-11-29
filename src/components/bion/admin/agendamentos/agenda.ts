@@ -9,7 +9,7 @@ import type { ApptStatus, Consulta, TipoAtendimento } from "@/lib/bion-tipos";
 import { instanteFusoClinica } from "@/lib/bion-tipos";
 import { centavosDoValor } from "../metricas";
 import { estadoConsulta, estadoReembolso, type Estado } from "../rotulos";
-import { chaveDia, hora as horaDe, limitesDia } from "../tempo";
+import { chaveDia, hora as horaDe, limitesDia, mesmoDia, rotuloDia } from "../tempo";
 
 /** Status que liberam o horário (igual a STATUS_LIBERAM_HORARIO do servidor). */
 export const STATUS_LIBERAM_HORARIO: ApptStatus[] = ["cancelada", "concluida", "aguardando_reagendamento", "falta_paciente"];
@@ -273,7 +273,11 @@ export function chipsConsulta(c: Consulta, agora: number): Estado[] {
   if (c.motivoReagendamento) out.push({ rotulo: MOTIVO_REAGENDAMENTO[c.motivoReagendamento] ?? "Reagendar", tom: "atencao" });
   if (c.remarcada) out.push({ rotulo: "Remarcada", tom: "neutro" });
   const r = c.remarcacaoPendente;
-  if (r && r.status === "pendente" && Date.parse(r.expiraEm) > agora) out.push({ rotulo: `Multa pendente até ${horaDe(Date.parse(r.expiraEm))}`, tom: "dinheiro" });
+  if (r && r.status === "pendente" && Date.parse(r.expiraEm) > agora)
+    out.push({
+      rotulo: `Multa pendente até ${mesmoDia(Date.parse(r.expiraEm), agora) ? horaDe(Date.parse(r.expiraEm)) : `${rotuloDia(Date.parse(r.expiraEm), agora)} às ${horaDe(Date.parse(r.expiraEm))}`}`,
+      tom: "dinheiro",
+    });
   if (c.falta) out.push({ rotulo: "Falta do paciente", tom: "atencao" });
   if (c.reembolsoManual) {
     const e = estadoReembolso(c.reembolsoManual.status);

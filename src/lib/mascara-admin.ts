@@ -137,6 +137,10 @@ export function detalheAuditoriaAdmin(acao: string, detalhes: string | null | un
       const [, nome, tipo, kb, resto] = m;
       return `${nomeArquivoAdmin(tipo, nome)} (${rotuloTipoArquivo(tipo)}, ${kb}KB)${resto}`;
     }
+    case "LOGIN_BLOQUEADO_RATE_LIMIT":
+      // O evento grava e-mail e IP crus; no painel/CSV isso é dado pessoal
+      // fora do padrão de minimização das outras telas.
+      return "Bloqueio por excesso de tentativas de login (e-mail e IP omitidos)";
     case "LGPD_STORAGE_REMOCAO_PENDENTE": {
       try {
         const j = JSON.parse(detalhes) as { paths?: unknown };
