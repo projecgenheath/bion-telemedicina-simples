@@ -47,8 +47,6 @@ const CAMPOS_AUTOEDICAO = new Set([
   "pausasSemanais",
   "foto",
 ]);
-const VALOR_MIN = 1;
-const VALOR_MAX = 5000;
 const TAM_MAX_TEXTO = 2000;
 const TAM_MAX_FOTO = 700_000; // data URL (~500 KB de imagem)
 
@@ -145,8 +143,11 @@ function validarEdicaoAdmin(body: MedicoPatch): string | null {
 /** Regras de campo comuns à autoedição do médico e à edição do admin. */
 function validarCamposComuns(body: MedicoPatch): string | null {
   if (body.valor !== undefined) {
-    if (typeof body.valor !== "number" || !Number.isFinite(body.valor) || body.valor < VALOR_MIN || body.valor > VALOR_MAX) {
-      return `Valor da consulta deve estar entre R$ ${VALOR_MIN} e R$ ${VALOR_MAX}.`;
+    // Decisão do Alisson (29/11): não existe teto nem piso de preço. O servidor
+    // só recusa o que não é preço — zero (reservado ao retorno grátis, que o
+    // próprio servidor cria), negativo e não numérico.
+    if (typeof body.valor !== "number" || !Number.isFinite(body.valor) || body.valor <= 0) {
+      return "Informe um valor de consulta maior que zero.";
     }
   }
   for (const k of ["bio", "formacao", "experiencia"] as const) {

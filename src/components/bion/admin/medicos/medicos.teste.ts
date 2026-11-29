@@ -154,7 +154,9 @@ igual("form vazio inválido", Object.keys(validarFormMedico(FORM_VAZIO, true)).s
 const formOk = { ...FORM_VAZIO, nome: "Dra. Nova", crm: "123-SP", especialidade: "Pediatria" };
 igual("form válido", validarFormMedico(formOk, true), {});
 igual("e-mail inválido só no cadastro", [validarFormMedico({ ...formOk, email: "x@" }, true).email, validarFormMedico({ ...formOk, email: "x@" }, false).email], ["E-mail inválido.", undefined]);
-igual("valor fora", validarFormMedico({ ...formOk, valor: "5000,01" }, false).valor, "O valor deve ficar entre R$ 1 e R$ 5000.");
+igual("valor alto sem teto", validarFormMedico({ ...formOk, valor: "5000,01" }, false).valor, undefined);
+igual("valor zero recusado", validarFormMedico({ ...formOk, valor: "0" }, false).valor, "O valor deve ser maior que zero.");
+igual("valor negativo recusado", validarFormMedico({ ...formOk, valor: "-10" }, false).valor, "O valor deve ser maior que zero.");
 igual("valor com vírgula ok", validarFormMedico({ ...formOk, valor: "199,90" }, false).valor, undefined);
 igual("horário vedado no form", validarFormMedico({ ...formOk, horarios: ["09:00", "22:45"] }, false).horarios, "Sem consultas entre 23:00 e 00:00: tire 22:45.");
 igual("grade vazia", validarFormMedico({ ...formOk, horarios: [] }, false).horarios, "Deixe pelo menos um horário na grade.");
