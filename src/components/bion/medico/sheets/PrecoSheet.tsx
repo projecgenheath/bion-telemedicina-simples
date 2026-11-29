@@ -3,27 +3,12 @@
 import { useState } from "react";
 import { useBion, type Medico } from "@/lib/bion-store";
 import { faixaPrecosEspecialidade, fmtBRL } from "../metricas";
+import { lerValorReais } from "./preco-valor";
 import { Campo, SheetMedico } from "./SheetMedico";
 import type { Confirmar } from "./useConfirmarSalvamento";
 
 const VALOR_MIN = 1;
 const VALOR_MAX = 5000;
-
-/**
- * B-10: leitura de preço sem ambiguidade. Com VÍRGULA, o ponto é separador
- * de milhar ("1.234,56" → 1234.56). Sem vírgula, o ponto é decimal
- * ("1234.56" → 1234.56; "12.50" → 12.5, não 1250). Antes, todo ponto era
- * descartado como milhar, e "12.50" virava R$ 1.250.
- */
-export function lerValorReais(texto: string): number {
-  const t = texto.trim().replace(/\s/g, "");
-  if (!t) return Number.NaN;
-  const temVirgula = t.includes(",");
-  const limpo = temVirgula
-    ? t.replace(/\./g, "").replace(",", ".") // 1.234,56 → 1234.56
-    : t.replace(/,/g, ""); // 1234.56 → 1234.56
-  return Number.parseFloat(limpo);
-}
 
 export function PrecoSheet({
   aberto,

@@ -124,7 +124,7 @@ export function TelaSobreposta({
 
   return (
     <div ref={raizRef} className={`bm-sobreposicao absolute inset-0 z-40 flex flex-col ${classe ?? ""}`} role="dialog" aria-modal="true" aria-label={titulo}>
-      <header className={`bp-safe-top shrink-0 px-4 pt-3 pb-3 flex items-center gap-3 border-b border-bion-ink/10 dark:border-white/10 ${extraCabecalho ? "flex-wrap bm-sobreposicao-cab" : ""}`}>
+      <header className={`bp-safe-top shrink-0 px-4 pt-3 pb-3 flex items-center gap-3 border-b border-bion-ink/10 dark:border-white/10 ${extraCabecalho ? "flex-wrap" : ""}`}>
         <button
           ref={voltarRef}
           type="button"

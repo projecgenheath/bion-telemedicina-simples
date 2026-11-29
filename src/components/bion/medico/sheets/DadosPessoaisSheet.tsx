@@ -76,6 +76,20 @@ export function DadosPessoaisSheet({
     setErros((e) => ({ ...e, [campo]: undefined }));
   };
 
+  // Fechar (X, Escape, clique fora) não pode descartar em silêncio o que foi
+  // digitado: o sheet remonta a cada abertura, então o formulário volta ao
+  // original e o texto perdido não tem como ser recuperado.
+  const alterado = () => {
+    const a = normalizado(form);
+    const b = normalizado(formDe(dados));
+    return (Object.keys(a) as CampoForm[]).some((k) => a[k] !== b[k]);
+  };
+  const fechar = () => {
+    if (salvando) return;
+    if (alterado() && !window.confirm("Fechar sem salvar? O que você digitou será perdido.")) return;
+    onFechar();
+  };
+
   const salvar = async () => {
     if (salvando) return;
     const novo = normalizado(form);
@@ -123,7 +137,7 @@ export function DadosPessoaisSheet({
   return (
     <SheetMedico
       aberto={aberto}
-      onFechar={onFechar}
+      onFechar={fechar}
       titulo="Dados pessoais"
       subtitulo="Não aparecem no seu perfil público nem para pacientes."
     >
