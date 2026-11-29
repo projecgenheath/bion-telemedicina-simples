@@ -18,8 +18,6 @@ export const ABAS_MEDICOS: { id: AbaMedicos; rotulo: string }[] = [
   { id: "arquivados", rotulo: "Arquivados" },
 ];
 
-export const VALOR_MIN = 1;
-export const VALOR_MAX = 5000;
 export const TAM_MAX_TEXTO = 2000;
 /** Sem teleconsulta entre 23:00 e 00:00 (São Paulo); a consulta dura 30 min, então 22:31+ também encosta. */
 export const HORA_VEDADA = 23;
@@ -206,7 +204,8 @@ export function validarFormMedico(f: FormMedico, cadastro: boolean): ErrosForm {
   if (!f.especialidade.trim()) e.especialidade = "Informe a especialidade.";
   if (cadastro && f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = "E-mail inválido.";
   const v = Number(f.valor.replace(",", "."));
-  if (!Number.isFinite(v) || v < VALOR_MIN || v > VALOR_MAX) e.valor = `O valor deve ficar entre R$ ${VALOR_MIN} e R$ ${VALOR_MAX}.`;
+  // Sem teto nem piso (decisão do Alisson, 29/11); zero não é preço.
+  if (!Number.isFinite(v) || v <= 0) e.valor = "O valor deve ser maior que zero.";
   for (const k of ["bio", "formacao", "experiencia"] as const) {
     if (f[k].length > TAM_MAX_TEXTO) e[k] = `No máximo ${TAM_MAX_TEXTO} caracteres.`;
   }

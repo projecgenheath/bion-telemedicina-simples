@@ -66,13 +66,11 @@ export async function POST(req: NextRequest) {
       return Response.json({ erro: "Nome, CRM e especialidade são obrigatórios." }, { status: 400 });
     }
     // M-18 da auditoria: mesmas regras de valor, status e grade que o PATCH
-    // de edição impõe (VALOR_MIN/VALOR_MAX de lá) — antes a criação aceitava
-    // preço negativo/acima do teto, status qualquer e horário sem formato.
-    const VALOR_MIN = 1;
-    const VALOR_MAX = 5000;
+    // de edição impõe — antes a criação aceitava preço negativo, status
+    // qualquer e horário sem formato. Sem teto/piso de preço (29/11).
     if (body.valor !== undefined) {
-      if (typeof body.valor !== "number" || !Number.isFinite(body.valor) || body.valor < VALOR_MIN || body.valor > VALOR_MAX) {
-        return Response.json({ erro: `Valor da consulta deve estar entre R$ ${VALOR_MIN} e R$ ${VALOR_MAX}.` }, { status: 400 });
+      if (typeof body.valor !== "number" || !Number.isFinite(body.valor) || body.valor <= 0) {
+        return Response.json({ erro: "Informe um valor de consulta maior que zero." }, { status: 400 });
       }
     }
     const STATUS_PERMITIDOS = ["ativo", "pendente", "suspenso"];

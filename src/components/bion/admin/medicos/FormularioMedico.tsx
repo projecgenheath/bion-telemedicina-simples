@@ -161,7 +161,7 @@ export function FormularioMedico({
       {(passo === 1 || !cadastro) && (
         <div className="grid sm:grid-cols-2 gap-3">
           <Campo id="med-valor" rotulo="Valor da consulta (R$)" erro={erros.valor}>
-            <input {...propsCampo("med-valor", erros.valor)} type="number" min={1} max={5000} step={1} value={form.valor} onChange={(e) => mudar("valor", e.target.value)} className="ba-entrada" />
+            <input {...propsCampo("med-valor", erros.valor)} type="number" step="0.01" value={form.valor} onChange={(e) => mudar("valor", e.target.value)} className="ba-entrada" />
           </Campo>
           <Campo id="med-sub" rotulo="Subespecialidades" dica="Separadas por vírgula.">
             <input id="med-sub" value={form.subespecialidades} onChange={(e) => mudar("subespecialidades", e.target.value)} className="ba-entrada" />

@@ -7,8 +7,7 @@ import { lerValorReais } from "./preco-valor";
 import { Campo, SheetMedico } from "./SheetMedico";
 import type { Confirmar } from "./useConfirmarSalvamento";
 
-const VALOR_MIN = 1;
-const VALOR_MAX = 5000;
+
 
 export function PrecoSheet({
   aberto,
@@ -36,8 +35,9 @@ export function PrecoSheet({
 
   const salvar = async () => {
     const v = lerValorReais(texto);
-    if (!Number.isFinite(v) || v < VALOR_MIN || v > VALOR_MAX) {
-      setErro(`Informe um valor entre ${fmtBRL(VALOR_MIN)} e ${fmtBRL(VALOR_MAX)}.`);
+    // Sem teto nem piso de preço (decisão do Alisson, 29/11); zero não é preço.
+    if (!Number.isFinite(v) || v <= 0) {
+      setErro("Informe um valor maior que zero.");
       return;
     }
     const valor = Math.round(v * 100) / 100;
