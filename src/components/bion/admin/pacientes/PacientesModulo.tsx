@@ -33,7 +33,7 @@ export function PacientesModulo() {
   const router = useRouter();
   const params = useSearchParams();
   const { pacientes, consultas } = useBion();
-  const { agora, atualizar, atualizando } = useDadosAdmin();
+  const { agora, atualizar, atualizando, erroAtualizar } = useDadosAdmin();
   const largo = useLargo();
   const idAberto = params.get("paciente");
   const [modoInicial, setModoInicial] = useState<ModoFichaPaciente>("ficha");
@@ -62,6 +62,8 @@ export function PacientesModulo() {
       subtitulo={`${contagem.ativo} ${contagem.ativo === 1 ? "conta ativa" : "contas ativas"} · ${pacientes.length} carregados`}
       onAtualizar={() => void atualizar()}
       atualizando={atualizando}
+      erroAtualizar={erroAtualizar}
+      onTentarDeNovo={() => void atualizar()}
       acoes={
         <button type="button" onClick={() => setCadastro(true)} className="ba-botao ba-botao-primario" aria-label="Novo paciente">
           <Plus className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Novo paciente</span>
@@ -75,7 +77,7 @@ export function PacientesModulo() {
               setBusca(v);
               setLimite(PAGINA);
             }}
-            dica="Buscar nome, e-mail ou CPF"
+            dica="Buscar nome, e-mail, CPF completo ou os 6 dígitos do meio"
             rotulo="Buscar por nome, e-mail ou CPF"
           />
           <div role="group" aria-label="Situação da conta" className="flex flex-wrap gap-2">
@@ -114,7 +116,7 @@ export function PacientesModulo() {
             <EstadoVazio
               icone={HeartPulse}
               titulo={busca ? "Nenhum paciente com essa busca" : "Nenhum paciente nesta situação"}
-              texto={busca ? "Confira a grafia, o e-mail ou os números do CPF." : "Troque o filtro de situação."}
+              texto={busca ? "Confira a grafia, o e-mail ou o CPF (completo ou os 6 dígitos do meio)." : "Troque o filtro de situação."}
             />
           </div>
         ) : largo ? (

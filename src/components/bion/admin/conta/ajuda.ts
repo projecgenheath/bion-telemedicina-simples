@@ -55,20 +55,20 @@ export const FAQ_ADMIN: FaqAdmin[] = [
   {
     categoria: "Suporte",
     pergunta: "Como respondo um chamado?",
-    resposta: "Em Chamados abra a conversa, responda e mude o status. O usuário é avisado a cada resposta.",
+    resposta: "Em Chamados abra a conversa e responda: ao enviar, o chamado é marcado como resolvido e o usuário é avisado. Uma resposta vazia não é aceita.",
     destino: "suporte",
   },
   {
     categoria: "Privacidade",
     pergunta: "Como atendo um pedido de LGPD?",
     resposta:
-      "Em Privacidade & LGPD busque o paciente, exporte os dados ou anonimize a conta. O prontuário é preservado pelo prazo legal e a identificação mínima fica cifrada no cofre. Toda ação fica registrada na Auditoria.",
+      "Em Privacidade & LGPD busque o paciente e anonimize a conta (sozinho ou com arquivamento). O prontuário é preservado pelo prazo legal e a identificação mínima fica cifrada no cofre. Pedido de cópia dos dados é feito pelo próprio paciente no app; anonimização e arquivamento são as ações do painel. Toda ação fica registrada na Auditoria.",
     destino: "privacidade",
   },
   {
     categoria: "Conta",
     pergunta: "Para que servem Notificações e Lembretes?",
-    resposta: "Notificações reúne os avisos do app para a sua conta (o sino no topo). Lembretes são alarmes pessoais que você cria com horário e frequência.",
+    resposta: "Notificações reúne os avisos do app para a sua conta (o sino no topo). Lembretes são alarmes pessoais que o paciente cria no app; não há tela de lembretes no painel admin.",
     destino: "notificacoes",
   },
 ];

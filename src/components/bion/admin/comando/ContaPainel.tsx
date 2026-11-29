@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BellRing, CircleHelp, LogOut, Shield, type LucideIcon } from "lucide-react";
+import { Bell, CircleHelp, LogOut, Shield, type LucideIcon } from "lucide-react";
 import { useBion } from "@/lib/bion-store";
 import { AlternarDensidade, AlternarTema } from "../ui/AlternarTema";
 import { useCamadasAdmin } from "../AdminShell";
@@ -11,7 +11,6 @@ export function ContaPainel({ onAbrir, onSair, comTitulo = true }: { onAbrir: (v
   const { fechar } = useCamadasAdmin();
   const links: { view: string; rotulo: string; icone: LucideIcon; extra?: string }[] = [
     { view: "notificacoes", rotulo: "Notificações", icone: Bell, extra: naoLidas ? `${naoLidas} não lidas` : undefined },
-    { view: "lembretes", rotulo: "Lembretes", icone: BellRing },
     { view: "privacidade", rotulo: "Privacidade & LGPD", icone: Shield },
     { view: "ajuda", rotulo: "Ajuda", icone: CircleHelp },
   ];

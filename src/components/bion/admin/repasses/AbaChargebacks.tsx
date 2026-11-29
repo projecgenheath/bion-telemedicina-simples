@@ -111,6 +111,7 @@ function CardChargeback({ c, onMudou }: { c: ChargebackLista; onMudou: () => voi
   }
 
   async function enviar() {
+    if (enviando) return;
     setEnviando(true);
     setErro(null);
     const rota = credito ? "credito-devolvido" : "falha-bion";
@@ -120,7 +121,8 @@ function CardChargeback({ c, onMudou }: { c: ChargebackLista; onMudou: () => voi
       body: JSON.stringify(credito ? { motivo } : { falhaBion: marcar, motivo }),
     });
     setEnviando(false);
-    if (resp.erro) return setErro(resp.erro);
+    // Só fecha quando o servidor confirmou: sem `dados` não houve prova da ação.
+    if (resp.erro || !resp.dados) return setErro(resp.erro || "O servidor não confirmou a ação.");
     setAberto(false);
     setMotivo("");
     onMudou();

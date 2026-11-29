@@ -46,7 +46,7 @@ export function MedicosModulo() {
   const router = useRouter();
   const params = useSearchParams();
   const { medicos, consultas } = useBion();
-  const { agora, atualizar, atualizando } = useDadosAdmin();
+  const { agora, atualizar, atualizando, erroAtualizar } = useDadosAdmin();
   const largo = useLargo();
   const contagem = useMemo(() => contarPorAba(medicos), [medicos]);
   const aba: AbaMedicos = lerAba(params.get("aba")) ?? (contagem.validacao ? "validacao" : "ativos");
@@ -91,6 +91,8 @@ export function MedicosModulo() {
       subtitulo={`${contagem.ativos} ${contagem.ativos === 1 ? "ativo" : "ativos"} · ${contagem.validacao} em validação`}
       onAtualizar={() => void atualizar()}
       atualizando={atualizando}
+      erroAtualizar={erroAtualizar}
+      onTentarDeNovo={() => void atualizar()}
       acoes={
         <button type="button" onClick={() => setCadastro(true)} className="ba-botao ba-botao-primario" aria-label="Novo médico">
           <Plus className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Novo médico</span>

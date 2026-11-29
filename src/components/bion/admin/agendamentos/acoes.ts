@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { toast } from "sonner";
 import { useBion, type Consulta } from "@/lib/bion-store";
 import { chamarApi } from "../repasses/recurso";
-import { corpoDesfazer, explicarErro } from "./agenda";
+import { corpoDesfazer, explicarErro, reembolsoAoCancelar } from "./agenda";
 
 export type Resultado = { ok: true } | { ok: false; erro: string };
 
@@ -58,7 +58,14 @@ export function useAcoesConsulta() {
   const cancelar = useCallback(
     async (c: Consulta, motivo: string): Promise<Resultado> => {
       const r = await enviar(c.id, { acao: "cancelar", motivo: motivo.trim() || "Cancelado pela administração" });
-      if (r.ok) toast.success(c.pago ? "Consulta cancelada. O reembolso integral foi registrado." : "Consulta cancelada.");
+      if (r.ok)
+        toast.success(
+          reembolsoAoCancelar(c) > 0
+            ? "Consulta cancelada. O reembolso integral foi registrado."
+            : c.pago
+              ? "Consulta cancelada. Não havia valor a devolver."
+              : "Consulta cancelada.",
+        );
       return r;
     },
     [enviar],

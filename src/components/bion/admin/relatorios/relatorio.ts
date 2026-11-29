@@ -148,9 +148,22 @@ export function textoFiltro(f: FiltrosRelatorio): string {
   return `Período: ${rotuloPeriodo} • Especialidade: ${f.especialidade === "todas" ? "todas" : f.especialidade} • Médico: ${f.medico === "todos" ? "todos" : f.medico}`;
 }
 
+/** CSV injection: campo de texto que começa com = + - @ vira fórmula no
+ *  Excel/Sheets; o apóstrofo mantém o texto literal. Números (e o "-" de
+ *  célula vazia) não mudam. */
+const PARECE_NUMERO = /^-?\d+(?:[.,]\d+)?$/;
+const riscoFormula = (s: string) =>
+  s !== "-" && (/^[=+@\t\r]/.test(s) || (s.startsWith("-") && !PARECE_NUMERO.test(s)));
+
 /** Igual ao csvLinha da tela antiga: ponto e vírgula, tudo entre aspas. */
 export function csvLinhaRelatorio(campos: (string | number)[]): string {
-  return campos.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";");
+  return campos
+    .map((c) => {
+      let s = String(c);
+      if (typeof c === "string" && riscoFormula(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    })
+    .join(";");
 }
 
 /** CSV completo (com BOM), linha a linha igual ao da tela antiga. */

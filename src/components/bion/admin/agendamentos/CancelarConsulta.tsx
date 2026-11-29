@@ -76,7 +76,10 @@ export function CancelarConsulta({
             </p>
           ) : (
             <p>
-              <b>Sem cobrança.</b> A consulta não foi paga, então não há reembolso.
+              <b>Sem cobrança.</b>{" "}
+              {c.pago
+                ? "A consulta foi paga, mas o valor a devolver é R$ 0 (retorno grátis ou valor zerado)."
+                : "A consulta não foi paga, então não há reembolso."}
             </p>
           )}
           <p>O horário fica livre na agenda do médico. Isso não pode ser desfeito.</p>

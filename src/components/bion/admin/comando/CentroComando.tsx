@@ -389,12 +389,12 @@ export function CentroComando() {
           <span className="ba2-numero-grande">
             {reembolsos.carregando ? "…" : reembolsos.erro ? "—" : (reembolsos.dados?.total ?? 0)}
           </span>
-          <span className="text-[11px] ba2-t-cor">reembolsos</span>
+          <span className="text-[11px] ba2-t-cor">reembolsos em análise</span>
         </div>
         <BotaoSeta
-          rotulo={reembolsos.dados?.total ? "Abrir reembolsos" : "Abrir chamados"}
+          rotulo={reembolsos.erro || reembolsos.dados?.total ? "Abrir reembolsos" : "Abrir chamados"}
           onClick={() =>
-            reembolsos.dados?.total
+            reembolsos.erro || reembolsos.dados?.total
               ? ir("admin-agendamentos", "aba=reembolsos")
               : ir("suporte", chamadosAbertos ? "status=nao_resolvidos" : undefined)
           }
@@ -473,7 +473,18 @@ export function CentroComando() {
                     onClick={() => ir("admin-medicos", `medico=${encodeURIComponent(m.id)}`)}
                     className={`ba2-tr cursor-pointer ${i === 0 ? "ba2-tr-destaque" : ""}`}
                   >
-                    <td className="min-w-0 rounded-l-[0.6rem] px-3 py-2.5 font-medium">{m.nome}</td>
+                    <td className="min-w-0 rounded-l-[0.6rem] px-3 py-2.5 font-medium">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          ir("admin-medicos", `medico=${encodeURIComponent(m.id)}`);
+                        }}
+                        className="text-left hover:underline"
+                      >
+                        {m.nome}
+                      </button>
+                    </td>
                     <td className="min-w-0 px-3 ba-texto-2">{m.especialidade}</td>
                     <td className="min-w-0 px-3 tabular-nums ba-texto-2">{m.crm}</td>
                     <td className="min-w-0 px-3">

@@ -81,7 +81,7 @@ export function PagarRepasse({
   };
 
   const confirmar = async () => {
-    if (!rec || !arquivo || !pode.ok) return;
+    if (!rec || !arquivo || !pode.ok || enviando) return;
     setEnviando(true);
     setErro(null);
     const form = new FormData();
