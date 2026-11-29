@@ -75,7 +75,7 @@ export function PacientesModulo() {
               setBusca(v);
               setLimite(PAGINA);
             }}
-            dica="Buscar nome, e-mail ou CPF"
+            dica="Buscar nome, e-mail, CPF completo ou os 6 dígitos do meio"
             rotulo="Buscar por nome, e-mail ou CPF"
           />
           <div role="group" aria-label="Situação da conta" className="flex flex-wrap gap-2">
@@ -114,7 +114,7 @@ export function PacientesModulo() {
             <EstadoVazio
               icone={HeartPulse}
               titulo={busca ? "Nenhum paciente com essa busca" : "Nenhum paciente nesta situação"}
-              texto={busca ? "Confira a grafia, o e-mail ou os números do CPF." : "Troque o filtro de situação."}
+              texto={busca ? "Confira a grafia, o e-mail ou o CPF (completo ou os 6 dígitos do meio)." : "Troque o filtro de situação."}
             />
           </div>
         ) : largo ? (

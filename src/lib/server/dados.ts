@@ -540,7 +540,10 @@ export async function carregarDados(usuario: UsuarioSessao) {
         eventos: includeFaltaWire,
         pagamento: includePagamentoReembolsoWire,
       },
-      orderBy: { dataInicio: "asc" },
+      // Admin: as 500 MAIS RECENTES (desc). Com asc, assim que o banco passava
+      // de 500 consultas as de hoje e as futuras nunca chegavam ao cliente.
+      // Paciente/médico seguem em ordem cronológica.
+      orderBy: { dataInicio: souAdmin ? "desc" : "asc" },
       // P2: admin não baixa agenda infinita no bootstrap
       ...(souAdmin ? { take: 500 } : {}),
     }),

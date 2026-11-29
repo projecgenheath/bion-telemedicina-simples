@@ -46,10 +46,21 @@ export function AgendamentosModulo() {
   const largo = useLargo();
   const aba: Aba = params.get("aba") === "reembolsos" ? "reembolsos" : "agenda";
   const idAberto = params.get("consulta");
-  // ?acao=desfecho (vindo da Fila "Sem desfecho") abre direto o "Corrigir desfecho".
-  const acaoUrl = params.get("acao") === "desfecho" ? "desfecho" : null;
+  // ?acao=desfecho (vindo da Fila "Sem desfecho") abre direto o "Corrigir
+  // desfecho" — mas só para a consulta que veio junto no mesmo link. Guardar
+  // o par (id + ação) evita abrir o desfecho da consulta anterior enquanto o
+  // router.replace da próxima navegação ainda não concluiu.
+  const acaoConsulta = params.get("acao") === "desfecho" ? params.get("consulta") : null;
+  const [acaoId, setAcaoId] = useState<string | null>(acaoConsulta);
+  const [acaoUrlVista, setAcaoUrlVista] = useState<string | null>(acaoConsulta);
+  // Ação nova chegou pela URL (link da Fila com a tela já montada): adota no
+  // render, o padrão do React para "estado derivado de prop que mudou".
+  if (acaoConsulta !== acaoUrlVista) {
+    setAcaoUrlVista(acaoConsulta);
+    setAcaoId(acaoConsulta);
+  }
   const [modoEscolhido, setModoInicial] = useState<"detalhe" | "editar" | "cancelar">("detalhe");
-  const modoInicial = acaoUrl ?? modoEscolhido;
+  const modoInicial = acaoId && acaoId === idAberto ? "desfecho" : modoEscolhido;
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_PADRAO);
   const [limite, setLimite] = useState(PAGINA);
 
@@ -63,6 +74,8 @@ export function AgendamentosModulo() {
     router.replace(`/admin-agendamentos${s ? `?${s}` : ""}`, { scroll: false });
   };
   const abrir = (c: Consulta, modo: "detalhe" | "editar" | "cancelar" = "detalhe") => {
+    // Escolha explícita na lista: a ação que veio da URL não vale mais.
+    setAcaoId(null);
     setModoInicial(modo);
     irPara({ consulta: c.id });
   };
@@ -104,7 +117,7 @@ export function AgendamentosModulo() {
                 type="button"
                 role="tab"
                 aria-selected={aba === a}
-                aria-controls={`painel-${a}`}
+                aria-controls={aba === a ? `painel-${a}` : undefined}
                 tabIndex={aba === a ? 0 : -1}
                 onClick={() => irPara({ aba: a, consulta: null })}
                 className="ba-aba"
@@ -138,7 +151,7 @@ export function AgendamentosModulo() {
             {consultas.length >= LIMITE_BOOTSTRAP ? (
               <div className="ba-aviso" data-tom="atencao">
                 <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-                <p>O servidor carrega no máximo {LIMITE_BOOTSTRAP} consultas para o admin. Pode haver consultas que não aparecem aqui.</p>
+                <p>O servidor carrega no máximo {LIMITE_BOOTSTRAP} consultas — as mais recentes. Consultas muito antigas podem não aparecer aqui.</p>
               </div>
             ) : null}
             <p className="text-sm ba-texto-2" aria-live="polite">

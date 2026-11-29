@@ -845,7 +845,7 @@ button.ba-card:hover, a.ba-card:hover, .ba-card[role="button"]:hover {
 .ba-tabela tbody tr:last-child td { border-bottom: 0; }
 .ba-tabela tbody tr[data-clicavel="true"] { cursor: pointer; }
 .ba-tabela tbody tr[data-clicavel="true"]:hover td { background: var(--ba-linha-destaque); }
-.ba-tabela tbody tr[aria-selected="true"] td { background: var(--ba-azul-ativo); }
+.ba-tabela tbody tr[aria-current="true"] td { background: var(--ba-azul-ativo); }
 .ba-tabela tbody tr:focus-visible { outline: 2px solid var(--ba-sinal); outline-offset: -2px; }
 .ba-tabela .ba-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ba-col-secundaria { display: none; }

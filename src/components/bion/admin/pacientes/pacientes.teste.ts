@@ -58,10 +58,10 @@ const pac = (id: string, nome: string, extra: Partial<PacienteRegistro> = {}): P
   ...extra,
 });
 const pacientes = [
-  pac("p1", "José da Silva", { cpf: "123.456.789-09" }),
+  pac("p1", "José da Silva", { cpf: "***.456.789-**" }),
   pac("p2", "Ângela Prado", { status: "inativo" }),
   pac("p3", "Paciente anonimizado", { email: "anon-p3@ANON.bion.app", status: "inativo" }),
-  pac("p4", "José da Silva", { cpf: "98765432100" }), // homônimo
+  pac("p4", "José da Silva", { cpf: "***.654.321-**" }), // homônimo
   pac("p5", "Bruna Costa", { email: "bruna@clinica.com.br" }),
 ];
 
@@ -80,8 +80,10 @@ igual("todos", ids(filtrarPacientes(pacientes, "", "todos")), ["p2", "p5", "p1",
 igual("busca sem acento", ids(filtrarPacientes(pacientes, "angela", "todos")), ["p2"]);
 igual("busca por e-mail", ids(filtrarPacientes(pacientes, "clinica.com", "todos")), ["p5"]);
 igual("busca CPF com pontuação", ids(filtrarPacientes(pacientes, "456.789", "todos")), ["p1"]);
-igual("busca CPF só dígitos", ids(filtrarPacientes(pacientes, "98765", "ativo")), ["p4"]);
-igual("CPF com menos de 3 dígitos não casa", ids(filtrarPacientes(pacientes, "12", "todos")), []);
+igual("busca CPF completo colado (admin vê mascarado)", ids(filtrarPacientes(pacientes, "123.456.789-09", "todos")), ["p1"]);
+igual("busca CPF só dígitos", ids(filtrarPacientes(pacientes, "654321", "ativo")), ["p4"]);
+igual("CPF com 5 dígitos não casa", ids(filtrarPacientes(pacientes, "98765", "todos")), []);
+igual("CPF com menos de 6 dígitos não casa", ids(filtrarPacientes(pacientes, "12", "todos")), []);
 igual("filtro inativo + busca", ids(filtrarPacientes(pacientes, "jose", "inativo")), []);
 igual("formatarCpf", [formatarCpf("12345678909"), formatarCpf("123.456.789-09"), formatarCpf("123"), formatarCpf("")], ["123.456.789-09", "123.456.789-09", "123", "—"]);
 
@@ -150,13 +152,18 @@ const tickets = [
 igual("chamados só de paciente", chamadosDoPaciente(tickets, pacientes[4], pacientes).lista.map((x) => x.id), ["t1"]);
 
 // Formulário
-igual("cadastro exige e-mail", Object.keys(validarFormPaciente(FORM_PACIENTE_VAZIO, true)).sort(), ["email", "nome"]);
-igual("edição não exige e-mail", validarFormPaciente({ ...FORM_PACIENTE_VAZIO, nome: "A" }, false), {});
+igual("cadastro exige e-mail", Object.keys(validarFormPaciente({ ...FORM_PACIENTE_VAZIO, idade: 30 }, true)).sort(), ["email", "nome"]);
+igual("edição não exige e-mail", validarFormPaciente({ ...FORM_PACIENTE_VAZIO, nome: "A", idade: 30 }, false), {});
+igual(
+  "sem idade e sem data pede idade",
+  validarFormPaciente({ ...FORM_PACIENTE_VAZIO, nome: "A" }, false).idade,
+  "Informe a idade ou a data de nascimento.",
+);
 igual("idade fora sem data", validarFormPaciente({ ...FORM_PACIENTE_VAZIO, nome: "A", idade: 131 }, false).idade, "Idade entre 0 e 130.");
 igual("idade ignorada com data", validarFormPaciente({ ...FORM_PACIENTE_VAZIO, nome: "A", idade: 131, dataNascimento: "1990-01-01" }, false), {});
 igual(
   "corpo de cadastro",
-  corpoCadastroPaciente({ ...FORM_PACIENTE_VAZIO, nome: " Nova ", email: " n@x.com " }),
+  corpoCadastroPaciente({ ...FORM_PACIENTE_VAZIO, nome: " Nova ", email: " n@x.com ", idade: 30 }),
   { nome: "Nova", email: "n@x.com", telefone: "", cpf: "", idade: 30, genero: "Feminino", convenio: "Particular", status: "ativo" },
 );
 igual("cadastro com data", corpoCadastroPaciente({ ...FORM_PACIENTE_VAZIO, dataNascimento: "1990-10-05" }).dataNascimento, "1990-10-05");

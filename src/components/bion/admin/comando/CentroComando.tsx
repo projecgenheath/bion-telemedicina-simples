@@ -473,7 +473,18 @@ export function CentroComando() {
                     onClick={() => ir("admin-medicos", `medico=${encodeURIComponent(m.id)}`)}
                     className={`ba2-tr cursor-pointer ${i === 0 ? "ba2-tr-destaque" : ""}`}
                   >
-                    <td className="min-w-0 rounded-l-[0.6rem] px-3 py-2.5 font-medium">{m.nome}</td>
+                    <td className="min-w-0 rounded-l-[0.6rem] px-3 py-2.5 font-medium">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          ir("admin-medicos", `medico=${encodeURIComponent(m.id)}`);
+                        }}
+                        className="text-left hover:underline"
+                      >
+                        {m.nome}
+                      </button>
+                    </td>
                     <td className="min-w-0 px-3 ba-texto-2">{m.especialidade}</td>
                     <td className="min-w-0 px-3 tabular-nums ba-texto-2">{m.crm}</td>
                     <td className="min-w-0 px-3">

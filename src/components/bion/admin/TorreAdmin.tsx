@@ -4,7 +4,6 @@ import { useCallback, useSyncExternalStore, type ComponentType, type ReactNode }
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
-  BellRing,
   CalendarClock,
   CircleHelp,
   FileChartColumn,
@@ -46,7 +45,6 @@ const MODULOS: Partial<Record<View, { rotulo: string; icone: Icone }>> = {
   suporte: { rotulo: "Chamados", icone: LifeBuoy },
   privacidade: { rotulo: "Privacidade & LGPD", icone: Shield },
   notificacoes: { rotulo: "Notificações", icone: Bell },
-  lembretes: { rotulo: "Lembretes", icone: BellRing },
   ajuda: { rotulo: "Ajuda", icone: CircleHelp },
   mensagens: { rotulo: "Mensagens", icone: MessageSquare },
   travas: { rotulo: "Travas", icone: Lock },
@@ -136,7 +134,6 @@ function TorreInterna({ children }: { children: ReactNode }) {
         { id: "travas", rotulo: "Travas", icone: Lock, palavras: "cron cobranca stripe live trava segredo comprovante" },
         { id: "mensagens", rotulo: "Mensagens", icone: MessageSquare, selo: naoLidasMensagens || undefined, palavras: "conversas chat" },
         { id: "notificacoes", rotulo: "Notificações", icone: Bell, selo: naoLidas || undefined, palavras: "avisos alertas" },
-        { id: "lembretes", rotulo: "Lembretes", icone: BellRing, palavras: "horarios" },
         { id: "ajuda", rotulo: "Ajuda", icone: CircleHelp, palavras: "faq duvidas" },
       ],
     },

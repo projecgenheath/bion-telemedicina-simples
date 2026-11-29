@@ -154,6 +154,9 @@ export function AdminShell({
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        // Não empilha a busca sobre um sheet aberto: o foco e o ESC ficariam
+        // disputando duas camadas.
+        if (document.querySelector('[role="dialog"][data-state="open"]')) return;
         e.preventDefault();
         abrirBusca();
       }
@@ -407,7 +410,7 @@ export function AdminShell({
           </button>
           </div>
           {modulo ? (
-            <h1 className="text-xl font-medium leading-snug">{modulo.titulo}</h1>
+            <p className="text-xl font-medium leading-snug">{modulo.titulo}</p>
           ) : (
             <button
               type="button"

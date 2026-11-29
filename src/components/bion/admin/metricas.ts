@@ -118,6 +118,13 @@ export function resumoHoje(consultas: Consulta[], agora: number): ResumoHoje {
   const abertas = hoje.filter((c) => EM_ABERTO.includes(c.status));
   // Valor 0 (retorno grátis, #84) nasce "paga" sem cobrança: não conta como paga nem como receita.
   const pagas = hoje.filter((c) => c.pago && c.status !== "cancelada" && centavosDoValor(c.valor) > 0);
+  const emEspera = (c: Consulta) => c.status === "em_espera";
+  // Quem está na sala não pode "sumir" só porque passou dos 30 min: em_espera
+  // conta como em andamento a qualquer hora do dia; a janela de 30 min vale
+  // para as demais (confirmada/pendente_anamnese).
+  const aoVivo = abertas
+    .filter((c) => emEspera(c) || (c.ts >= agora - 30 * MIN && c.ts <= agora + 30 * MIN))
+    .sort((a, b) => a.ts - b.ts);
   return {
     total: hoje.length,
     agendadas: abertas.length,
@@ -125,8 +132,8 @@ export function resumoHoje(consultas: Consulta[], agora: number): ResumoHoje {
     canceladas: hoje.filter((c) => c.status === "cancelada").length,
     reagendar: hoje.filter((c) => c.status === "aguardando_reagendamento").length,
     faltas: hoje.filter((c) => c.status === "falta_paciente").length,
-    aoVivo: abertas.filter((c) => c.ts >= agora - 30 * MIN && c.ts <= agora + 30 * MIN).sort((a, b) => a.ts - b.ts),
-    proximas: abertas.filter((c) => c.ts > agora - 30 * MIN).sort((a, b) => a.ts - b.ts),
+    aoVivo,
+    proximas: abertas.filter((c) => c.ts > agora - 30 * MIN || emEspera(c)).sort((a, b) => a.ts - b.ts),
     pagas: pagas.length,
     brutoPagoCentavos: pagas.reduce((s, c) => s + centavosDoValor(c.valor), 0),
   };

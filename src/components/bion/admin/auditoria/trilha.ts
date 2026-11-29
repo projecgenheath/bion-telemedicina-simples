@@ -282,11 +282,20 @@ export function formatarDataAuditoria(ts: number): string {
   });
 }
 
+/** CSV injection: nome, motivo e detalhes vêm do usuário e o Excel/Sheets
+ *  executam a célula se ela começar com = + - @ (ou tab/CR). Prefixar com
+ *  apóstrofo neutraliza a fórmula sem mudar o texto lido.
+ *  "-" sozinho (célula vazia) e "-12" (número) ficam como estão. */
+const PARECE_NUMERO = /^-?\d+(?:[.,]\d+)?$/;
+const riscoFormula = (s: string) =>
+  s !== "-" && (/^[=+@\t\r]/.test(s) || (s.startsWith("-") && !PARECE_NUMERO.test(s)));
+
 /** Igual ao csvLinha do AuditTrail: vírgula, aspas só quando precisa. */
 export function csvLinha(valores: (string | number | undefined)[]): string {
   return valores
     .map((v) => {
-      const s = String(v ?? "");
+      let s = String(v ?? "");
+      if (typeof v === "string" && riscoFormula(s)) s = `'${s}`;
       return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s;
     })
     .join(",");

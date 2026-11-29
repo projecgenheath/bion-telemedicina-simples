@@ -69,6 +69,8 @@ export function RepassesModulo() {
       subtitulo="Prévia de hoje, a pagar e pagos"
       onAtualizar={recarregarTudo}
       atualizando={fechados.carregando}
+      erroAtualizar={fechados.dados ? fechados.erro : null}
+      onTentarDeNovo={recarregarTudo}
       ferramentas={
         <div className="ba-animar space-y-3">
           <div className="ba-card flex flex-wrap items-center gap-3" data-tom="dinheiro" data-denso="true">

@@ -78,6 +78,8 @@ export function LlmModulo() {
       subtitulo={ultimo ? `Último turno ${relativo(ultimo, agora)} · atualiza sozinho a cada 60 s` : "Latência, sucesso e falhas da BION IA"}
       onAtualizar={recarregar}
       atualizando={monitor.carregando}
+      erroAtualizar={monitor.dados ? monitor.erro : null}
+      onTentarDeNovo={recarregar}
     >
       {primeiraCarga ? (
         <div className="ba-animar space-y-3">
