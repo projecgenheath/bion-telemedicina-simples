@@ -144,11 +144,11 @@ export function TelaPerfilPublico({
                 Completar perfil
               </button>
             ) : (
-              <span className="text-xs font-bold text-emerald-300">Completo</span>
+              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">Completo</span>
             )}
           </div>
           <div className="mt-2 h-2 rounded-full bg-[#242424]/[0.06] dark:bg-white/10 overflow-hidden" role="progressbar" aria-valuenow={completude.percentual} aria-valuemin={0} aria-valuemax={100} aria-label={`Perfil ${completude.percentual}% completo`}>
-            <div className="h-full bg-emerald-300 rounded-full" style={{ width: `${completude.percentual}%` }} />
+            <div className="h-full bg-emerald-600 dark:bg-emerald-300 rounded-full" style={{ width: `${completude.percentual}%` }} />
           </div>
           {completude.faltantes.length ? (
             <p className="text-xs text-[#5f5f5f] dark:text-[#b6bcc6] mt-2">Falta: {completude.faltantes.join(", ")}.</p>

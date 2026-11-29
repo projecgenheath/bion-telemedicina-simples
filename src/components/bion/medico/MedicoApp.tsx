@@ -473,7 +473,7 @@ export function MedicoApp() {
           <div
             ref={colunaRef}
             onScroll={aoRolarColuna}
-            className={`${painelCls} overflow-y-auto bp-coluna bm-snap-y bm-centro`}
+            className={`${painelCls} overflow-y-auto bp-coluna bm-snap-y`}
             aria-label="Início"
             role="region"
           >

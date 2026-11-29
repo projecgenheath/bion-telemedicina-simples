@@ -169,6 +169,10 @@ export function PainelEvolucao({
   // carga em erro), o conteúdo local está vazio e aplicar uma fonte
   // mandaria seções vazias por cima do que está no servidor. Travado.
   const podeMexerModelos = !!estado && !erroCarga;
+  // Autosave manda as 5 seções: sem a carga concluída, o estado local está
+  // vazio e a primeira tecla gravaria seções vazias por cima do servidor.
+  // Edição só depois de carregar (e nunca na evolução concluída).
+  const podeEditar = !concluida && !!estado && !erroCarga;
 
   const buscar = useCallback(async (): Promise<Estado | null> => {
     const res = await fetch(base, { cache: "no-store" }).catch(() => null);
@@ -233,7 +237,13 @@ export function PainelEvolucao({
   }, [onAbrir]);
 
   const salvar = useCallback(
-    async (t: Record<Secao, string>, c: string) => {
+    async (t: Record<Secao, string>, c: string): Promise<boolean> => {
+      // Sem carga concluída não há o que comparar: gravar agora mandaria
+      // seções vazias por cima do que está no servidor.
+      if (!estado || erroCarga) {
+        setSalvo("erro");
+        return false;
+      }
       setSalvo("salvando");
       const corpo = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, { texto: v }]));
       const res = await fetch(base, {
@@ -241,12 +251,15 @@ export function PainelEvolucao({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...corpo, cid: c }),
       }).catch(() => null);
-      setSalvo(res?.ok ? "ok" : "erro");
+      const ok = res?.ok === true;
+      setSalvo(ok ? "ok" : "erro");
+      return ok;
     },
-    [base],
+    [base, estado, erroCarga],
   );
 
   const editar = (s: Secao, v: string) => {
+    if (!podeEditar) return;
     const novo = { ...textos, [s]: v };
     setTextos(novo);
     if (timer.current) clearTimeout(timer.current);
@@ -294,6 +307,7 @@ export function PainelEvolucao({
     }
   };
   const editarCid = (v: string) => {
+    if (!podeEditar) return;
     setCid(v);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void salvar(textos, v), 1200);
@@ -436,7 +450,13 @@ export function PainelEvolucao({
     setConcluindo(true);
     try {
       if (timer.current) clearTimeout(timer.current);
-      await salvar(textos, cid);
+      const salvou = await salvar(textos, cid);
+      if (!salvou) {
+        // A evolução é concluída a partir do rascunho GRAVADO no servidor:
+        // seguir com o PUT falho congelaria a versão anterior, sem volta.
+        toast.error("A evolução não foi salva", { description: "Nada foi concluído. Verifique a conexão e tente de novo." });
+        return;
+      }
       const res = await fetch(`${base}/concluir`, { method: "POST" });
       if (res.ok) {
         const j = (await res.json().catch(() => ({}))) as { consultaConcluidaAgora?: boolean; consulta?: { status?: string } | null };
@@ -486,7 +506,7 @@ export function PainelEvolucao({
           <div>
             <div className="font-bold">Evolução {estado?.paciente.nome ? `— ${estado.paciente.nome}` : ""}</div>
             <div className="text-xs opacity-70 flex items-center gap-2">
-              {concluida ? "Concluída" : salvo === "salvando" ? "Salvando…" : salvo === "erro" ? "Não salvou" : "Rascunho salvo"}
+              {concluida ? "Concluída" : erroCarga ? "Não carregou" : salvo === "salvando" ? "Salvando…" : salvo === "erro" ? "Não salvou" : "Rascunho salvo"}
               {salvo === "erro" && !concluida ? (
                 // Antes o texto dizia "tente de novo" sem nenhuma ação: o
                 // único retry era digitar de novo e esperar o autosave.
@@ -722,7 +742,7 @@ export function PainelEvolucao({
           ) : null}
           {aba !== "historico" && aba !== "documentos" ? (
             <>
-              {!concluida ? (
+              {podeEditar ? (
                 <div className="flex justify-end">
                   <BotaoDitado onTexto={anexarDitado} rotuloParado="Ditar" />
                 </div>
@@ -730,7 +750,7 @@ export function PainelEvolucao({
               <textarea
                 value={textos[aba]}
                 onChange={(e) => editar(aba, e.target.value)}
-                readOnly={concluida}
+                readOnly={!podeEditar}
                 rows={8}
                 maxLength={8000}
                 placeholder={`Anotações de ${ABAS.find((a) => a.id === aba)?.rotulo.toLowerCase()}`}
@@ -739,7 +759,7 @@ export function PainelEvolucao({
             </>
           ) : null}
           {aba === "conduta" ? (
-            <CampoCidBusca valor={cid} onChange={editarCid} readOnly={concluida} maxLength={20}
+            <CampoCidBusca valor={cid} onChange={editarCid} readOnly={!podeEditar} maxLength={20}
               placeholder="CID-10 — digite o código ou o diagnóstico" ariaLabel="CID-10"
               className="w-full rounded-2xl border bg-background p-3" />
           ) : null}
@@ -755,7 +775,7 @@ export function PainelEvolucao({
                        de partida: copia conduta + CID. Cartão de outro
                        médico NÃO ganha o botão — aquele histórico é
                        somente leitura. */
-                    !concluida && !h.deOutroMedico && fonteDoHistorico(h) ? (
+                    podeEditar && !h.deOutroMedico && fonteDoHistorico(h) ? (
                       <button
                         type="button"
                         onClick={() => usarBaseHistorico(h)}

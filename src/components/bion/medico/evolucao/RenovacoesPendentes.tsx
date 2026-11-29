@@ -221,6 +221,11 @@ export function RenovacoesPendentes() {
               ) : null}
               <button type="button" className="text-sm underline" onClick={() => {
                 setAberto(p.id);
+                // M-3: a mensagem e o horário pertencem a UM pedido. Sem este
+                // reset, o texto/horário digitado para outro paciente ia junto
+                // na resposta deste (o paciente errado recebia a orientação).
+                setMensagem("");
+                setQuando("");
                 setConteudo(p.documento && !p.exigeChamada ? p.documento.conteudo : "");
                 setMedicamento(p.documento && !p.exigeChamada ? (p.documento.medicamento ?? "") : "");
                 setPosologia(p.documento && !p.exigeChamada ? (p.documento.posologia ?? "") : "");
