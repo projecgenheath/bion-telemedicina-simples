@@ -568,6 +568,9 @@ function TotaisPlataformaBloco({ dados }: { dados: TotaisWire }) {
       <LinhaValor rotulo="Taxa do cartão" valor={dados.taxasCentavos} sinal="−" />
       <LinhaValor rotulo="Multas (sua parte)" valor={dados.multasCentavos} sinal="+" />
       <LinhaValor rotulo="Reembolsos (sua parte)" valor={dados.reembolsosCentavos} sinal="−" />
+      {dados.descontoChargebackCentavos > 0 ? (
+        <LinhaValor rotulo="Desconto de chargeback" valor={dados.descontoChargebackCentavos} sinal="−" />
+      ) : null}
       <div className="border-t border-bion-ink/10 dark:border-white/10 pt-2 mt-2">
         <LinhaValor rotulo="Líquido (sua parte)" valor={dados.liquidoCentavos} destaque />
       </div>
@@ -677,6 +680,12 @@ function ReembolsosBloco({ itens }: { itens: ReembolsoWire[] }) {
               {!r.processadoEm ? " · aprovado, aguardando processamento" : ""}
               {r.taxaNaoDevolvidaCentavos > 0
                 ? ` · taxa do cartão não devolvida (${fmtCentavos(r.taxaNaoDevolvidaCentavos)})`
+                : ""}
+              {!r.processadoEm && r.previsaoDescontoCentavos > 0
+                ? ` · desconto previsto (${fmtCentavos(r.previsaoDescontoCentavos)}), não confirmado`
+                : ""}
+              {r.processadoEm && r.transferidaAoMedico && r.descontadoDoMedicoCentavos === 0
+                ? " · reversão não efetivada"
                 : ""}
             </span>
             <span>{fmtCentavos(r.valorCentavos)}</span>

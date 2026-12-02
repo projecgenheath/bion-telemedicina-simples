@@ -29,6 +29,34 @@ function naoContem(nome: string, texto: string, trecho: string) {
   igual(nome, texto.includes(trecho), false);
 }
 
+/** Células de uma linha CSV (aspas e vírgula dentro de campo). */
+function celulas(linha: string): string[] {
+  const out: string[] = [];
+  let atual = "";
+  let dentro = false;
+  for (let i = 0; i < linha.length; i++) {
+    const ch = linha[i];
+    if (ch === '"') {
+      if (dentro && linha[i + 1] === '"') {
+        atual += '"';
+        i++;
+      } else dentro = !dentro;
+    } else if (ch === "," && !dentro) {
+      out.push(atual);
+      atual = "";
+    } else atual += ch;
+  }
+  out.push(atual);
+  return out;
+}
+
+/** "1.234,56" -> 1234.56; vazio -> 0. */
+function numeroCsv(s: string): number {
+  const t = s.trim();
+  if (!t) return 0;
+  return Number(t.replace(/\./g, "").replace(",", "."));
+}
+
 const dados: DadosCsvPlataforma = {
   retido: {
     aviso: "",
@@ -89,6 +117,7 @@ const dados: DadosCsvPlataforma = {
       valorCentavos: 15000,
       taxaNaoDevolvidaCentavos: 700,
       descontadoDoMedicoCentavos: 0,
+      previsaoDescontoCentavos: 0,
       transferidaAoMedico: false,
       reversaoConfirmada: true,
       motivo: "falta_paciente",
@@ -100,6 +129,7 @@ const dados: DadosCsvPlataforma = {
       valorCentavos: 15000,
       taxaNaoDevolvidaCentavos: 700,
       descontadoDoMedicoCentavos: 12800,
+      previsaoDescontoCentavos: 0,
       transferidaAoMedico: true,
       reversaoConfirmada: true,
       motivo: "falha_tecnica",
@@ -113,7 +143,8 @@ const dados: DadosCsvPlataforma = {
     taxasCentavos: 900,
     multasCentavos: 5000,
     reembolsosCentavos: 12800,
-    liquidoCentavos: 4400,
+    descontoChargebackCentavos: 300,
+    liquidoCentavos: 4500,
   },
 };
 
@@ -131,6 +162,7 @@ igual("tem BOM", csv.startsWith("\uFEFF"), true);
 igual("sem linha em branco", linhas.some((l) => l.trim() === ""), false);
 igual("1 cabeçalho + 1 retido + 2 transferências + 2 reembolsos + 5 totais", linhas.length, 11);
 igual("cabeçalho", linhas[0], CABECALHO_REPASSES_PLATAFORMA_CSV.join(","));
+igual("toda linha tem 18 células", linhas.filter((l) => celulas(l).length !== 18).length, 0);
 
 /* ---------- retido ---------- */
 contem("retido previsto", linhas[1], "Previsto");
@@ -166,16 +198,34 @@ const csvAprovado = csvRepassesPlataforma({
       ...dados.reembolsos![1],
       processadoEm: null,
       reversaoConfirmada: false,
-      descontadoDoMedicoCentavos: 12800,
+      descontadoDoMedicoCentavos: 0,
+      previsaoDescontoCentavos: 12800,
     },
   ],
 }).replace(/^\uFEFF/, "").split("\n");
 const aprovado = csvAprovado[4];
 contem("aprovado usa a data de criação", aprovado, "01/12/2026");
 contem("aprovado avisa não processado", aprovado, "reembolso aprovado, ainda não processado");
-contem("aprovado avisa reversão não confirmada", aprovado, "reversão ainda não confirmada pelo Stripe");
-contem("aprovado usa o valor projetado", aprovado, "128,00");
+contem("aprovado avisa reversão prevista", aprovado, "reversão prevista de 128,00 ainda não confirmada");
+igual("aprovado não desconta na coluna 14", celulas(aprovado)[13], "0,00");
+igual("aprovado não desconta no líquido", celulas(aprovado)[16], "0,00");
 contem("total de reembolsos avisa projeção", csvAprovado[8], "reversão projetada");
+
+/* ---------- reembolso processado sem reversão efetivada ---------- */
+const csvSemReversao = csvRepassesPlataforma({
+  ...dados,
+  reembolsos: [
+    {
+      ...dados.reembolsos![1],
+      processadoEm: "2026-12-01T20:10:00.000Z",
+      reversaoConfirmada: false,
+      descontadoDoMedicoCentavos: 0,
+      previsaoDescontoCentavos: 0,
+    },
+  ],
+}).replace(/^\uFEFF/, "").split("\n")[4];
+igual("sem reversão não desconta", celulas(csvSemReversao)[13], "0,00");
+contem("sem reversão avisa a conciliar", csvSemReversao, "reversão não efetivada; a conciliar");
 
 /* ---------- totais ---------- */
 contem("total retido", linhas[6], "Total retido (previsto — não recebido)");
@@ -188,6 +238,39 @@ contem("total reembolsos a cargo", linhas[9], "Total de reembolsos a cargo do m�
 contem("total reembolsos a cargo valor", linhas[9], "128,00");
 contem("total líquido recebido", linhas[10], "Total líquido recebido");
 contem("total líquido recebido = enviado - cargo", linhas[10], "-3,00");
+
+/* ---------- regra de ouro em laço (líquido = bruto - comissão - taxa + multas - desconto - cargo) ---------- */
+let regraOk = 0;
+let regraFalhas = 0;
+for (const l of linhas.slice(1)) {
+  const c = celulas(l);
+  if (c[1].startsWith("Total ")) continue;
+  const esperado =
+    numeroCsv(c[8]) - numeroCsv(c[9]) - numeroCsv(c[11]) + numeroCsv(c[14]) - numeroCsv(c[15]) - numeroCsv(c[13]);
+  const obtido = numeroCsv(c[16]);
+  if (Math.abs(esperado - obtido) < 0.005) regraOk++;
+  else {
+    regraFalhas++;
+    console.log(`FALHA regra de ouro em "${c[1]}": ${esperado} != ${obtido}`);
+  }
+}
+igual("regra de ouro fecha em todas as linhas", regraFalhas, 0);
+igual("regra de ouro conferiu as 5 linhas de dados", regraOk, 5);
+
+/* ---------- totais do CSV contra o wire ---------- */
+const t2 = celulas(linhas[7]);
+const t4 = celulas(linhas[9]);
+igual("total 2 bruto = totais", numeroCsv(t2[8]), dados.totais!.brutoCentavos / 100);
+igual("total 2 comissão = totais", numeroCsv(t2[9]), dados.totais!.comissaoCentavos / 100);
+igual("total 2 taxa = totais", numeroCsv(t2[11]), dados.totais!.taxasCentavos / 100);
+igual("total 2 multas = totais", numeroCsv(t2[14]), dados.totais!.multasCentavos / 100);
+igual("total 2 desconto = totais", numeroCsv(t2[15]), dados.totais!.descontoChargebackCentavos / 100);
+igual("total 4 = totais.reembolsos", numeroCsv(t4[13]), dados.totais!.reembolsosCentavos / 100);
+igual(
+  "total 2 - total 4 = totais.líquido",
+  numeroCsv(t2[16]) - numeroCsv(t4[13]),
+  dados.totais!.liquidoCentavos / 100,
+);
 
 /* ---------- guarda de fórmula ---------- */
 const comFormula = csvRepassesPlataforma({

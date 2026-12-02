@@ -132,12 +132,18 @@ export type ReembolsoWire = {
   valorCentavos: number;
   taxaNaoDevolvidaCentavos: number;
   /**
-   * Parte do médico descontada neste reembolso. Fonte: o valor exato
-   * revertido no Stripe (`Reembolso.stripeReversalValorCentavos`) quando
-   * existe; projeção com a mesma função da reversão quando aprovado e ainda
-   * não processado; 0 quando não houve reversão.
+   * Parte do médico efetivamente revertida no Stripe
+   * (`Reembolso.stripeReversalValorCentavos`). Fica 0 quando o campo está
+   * nulo, inclusive se a reversão foi recusada: dinheiro que não voltou não
+   * pode ser descontado no extrato. Ver `previsaoDescontoCentavos`.
    */
   descontadoDoMedicoCentavos: number;
+  /**
+   * Previsão da reversão para reembolso aprovado e ainda não processado.
+   * Só aparece na observação do CSV; nunca entra em coluna de valor nem em
+   * total, para o "Total líquido recebido" ser dinheiro que andou.
+   */
+  previsaoDescontoCentavos: number;
   /** `true` quando existe transferência da consulta com status `enviada`. */
   transferidaAoMedico: boolean;
   /** `true` quando `stripeReversalValorCentavos` está gravado (valor real). */
@@ -155,6 +161,8 @@ export type TotaisWire = {
   taxasCentavos: number;
   multasCentavos: number;
   reembolsosCentavos: number;
+  /** Soma de `TransferenciaMedico.descontoChargebackCentavos` (já abatida do líquido). */
+  descontoChargebackCentavos: number;
   liquidoCentavos: number;
 };
 
@@ -174,6 +182,7 @@ export const TOTAIS_ZERO: TotaisWire = {
   taxasCentavos: 0,
   multasCentavos: 0,
   reembolsosCentavos: 0,
+  descontoChargebackCentavos: 0,
   liquidoCentavos: 0,
 };
 

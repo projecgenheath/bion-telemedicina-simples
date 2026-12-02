@@ -139,23 +139,23 @@ type Celulas = {
 
 function linha(c: Celulas): string {
   return [
-    fmtDataHoraCsv(c.data),
+    fmtDataHoraCsv(c.data) === "" ? "" : celulaTexto(fmtDataHoraCsv(c.data)),
     celulaTexto(c.tipo),
     celulaTexto(c.situacao),
     celulaTexto(c.desfecho),
     celulaTexto(c.consultaId),
     celulaTexto(c.transferenciaId),
     celulaTexto(c.remarcacaoId),
-    fmtDataHoraCsv(c.enviadoEm),
-    c.bruto === null || c.bruto === undefined ? "" : fmtCentavosCsv(c.bruto),
-    c.comissao === null || c.comissao === undefined ? "" : fmtCentavosCsv(c.comissao),
+    fmtDataHoraCsv(c.enviadoEm) === "" ? "" : celulaTexto(fmtDataHoraCsv(c.enviadoEm)),
+    c.bruto === null || c.bruto === undefined ? "" : aspas(fmtCentavosCsv(c.bruto)),
+    c.comissao === null || c.comissao === undefined ? "" : aspas(fmtCentavosCsv(c.comissao)),
     celulaTexto(c.percentual),
-    c.taxa === null || c.taxa === undefined ? "" : fmtCentavosCsv(c.taxa),
-    c.reembolsadoPaciente === null || c.reembolsadoPaciente === undefined ? "" : fmtCentavosCsv(c.reembolsadoPaciente),
-    c.reembolsosCargo === null || c.reembolsosCargo === undefined ? "" : fmtCentavosCsv(c.reembolsosCargo),
-    c.multas === null || c.multas === undefined ? "" : fmtCentavosCsv(c.multas),
-    c.desconto === null || c.desconto === undefined ? "" : fmtCentavosCsv(c.desconto),
-    c.liquido === null || c.liquido === undefined ? "" : fmtCentavosCsv(c.liquido),
+    c.taxa === null || c.taxa === undefined ? "" : aspas(fmtCentavosCsv(c.taxa)),
+    c.reembolsadoPaciente === null || c.reembolsadoPaciente === undefined ? "" : aspas(fmtCentavosCsv(c.reembolsadoPaciente)),
+    c.reembolsosCargo === null || c.reembolsosCargo === undefined ? "" : aspas(fmtCentavosCsv(c.reembolsosCargo)),
+    c.multas === null || c.multas === undefined ? "" : aspas(fmtCentavosCsv(c.multas)),
+    c.desconto === null || c.desconto === undefined ? "" : aspas(fmtCentavosCsv(c.desconto)),
+    c.liquido === null || c.liquido === undefined ? "" : aspas(fmtCentavosCsv(c.liquido)),
     celulaTexto(c.observacao),
   ].join(",");
 }
@@ -166,7 +166,7 @@ function linha(c: Celulas): string {
 
 const OBS_TAXA_DESCONHECIDA = "taxa do cartão ainda não informada";
 const OBS_REEMBOLSO_APROVADO = "reembolso aprovado, ainda não processado";
-const OBS_REVERSAO_NAO_CONFIRMADA = "reversão ainda não confirmada pelo Stripe";
+const OBS_REVERSAO_NAO_EFETIVADA = "reversão não efetivada; a conciliar";
 const OBS_REEMBOLSO_SEM_TRANSFERENCIA = "consulta não transferida ao médico; sem valor a descontar";
 
 function linhasRetido(retido: RetidoWire | null | undefined): string[] {
@@ -232,8 +232,18 @@ function linhasReembolsos(reembolsos: ReembolsoWire[] | null | undefined): strin
       liquido: r.descontadoDoMedicoCentavos === 0 ? 0 : -r.descontadoDoMedicoCentavos,
       observacao: [
         !processado ? OBS_REEMBOLSO_APROVADO : null,
-        !processado && !r.reversaoConfirmada ? OBS_REVERSAO_NAO_CONFIRMADA : null,
-        r.descontadoDoMedicoCentavos === 0 && !r.transferidaAoMedico ? OBS_REEMBOLSO_SEM_TRANSFERENCIA : null,
+        !processado && r.previsaoDescontoCentavos > 0
+          ? `reversão prevista de ${fmtCentavosCsv(r.previsaoDescontoCentavos)} ainda não confirmada`
+          : null,
+        !processado && r.previsaoDescontoCentavos === 0 && !r.transferidaAoMedico
+          ? OBS_REEMBOLSO_SEM_TRANSFERENCIA
+          : null,
+        processado && r.descontadoDoMedicoCentavos === 0 && r.transferidaAoMedico
+          ? OBS_REVERSAO_NAO_EFETIVADA
+          : null,
+        processado && r.descontadoDoMedicoCentavos === 0 && !r.transferidaAoMedico
+          ? OBS_REEMBOLSO_SEM_TRANSFERENCIA
+          : null,
       ]
         .filter(Boolean)
         .join("; "),
@@ -257,7 +267,7 @@ function linhasTotais(dados: DadosCsvPlataforma): string[] {
     .filter((t) => t.status === "enviada" || t.status === "descontada")
     .reduce((s, t) => s + t.liquidoCentavos - t.descontoChargebackCentavos, 0);
   const reembolsosCargo = reembolsos.reduce((s, r) => s + r.descontadoDoMedicoCentavos, 0);
-  const temProjecao = reembolsos.some((r) => !r.processadoEm && !r.reversaoConfirmada);
+  const temProjecao = reembolsos.some((r) => !r.processadoEm && r.previsaoDescontoCentavos > 0);
 
   return [
     linha({
