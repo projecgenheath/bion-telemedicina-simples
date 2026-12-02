@@ -90,6 +90,7 @@ const dados: DadosCsvPlataforma = {
       taxaNaoDevolvidaCentavos: 700,
       descontadoDoMedicoCentavos: 0,
       transferidaAoMedico: false,
+      reversaoConfirmada: true,
       motivo: "falta_paciente",
       criadoEm: "2026-12-02T12:00:00.000Z",
       processadoEm: "2026-12-02T12:10:00.000Z",
@@ -100,6 +101,7 @@ const dados: DadosCsvPlataforma = {
       taxaNaoDevolvidaCentavos: 700,
       descontadoDoMedicoCentavos: 12800,
       transferidaAoMedico: true,
+      reversaoConfirmada: true,
       motivo: "falha_tecnica",
       criadoEm: "2026-12-01T20:00:00.000Z",
       processadoEm: "2026-12-01T20:10:00.000Z",
@@ -155,6 +157,23 @@ contem("reembolso com transferência", linhas[5], "Reembolsado");
 contem("reembolso motivo traduzido", linhas[5], "Falha técnica");
 contem("reembolso a cargo", linhas[5], "128,00");
 contem("reembolso líquido negativo", linhas[5], "-128,00");
+
+/* ---------- reembolso aprovado e ainda não processado ---------- */
+const aprovado = csvRepassesPlataforma({
+  ...dados,
+  reembolsos: [
+    {
+      ...dados.reembolsos![1],
+      processadoEm: null,
+      reversaoConfirmada: false,
+      descontadoDoMedicoCentavos: 12800,
+    },
+  ],
+}).replace(/^\uFEFF/, "").split("\n")[4];
+contem("aprovado usa a data de criação", aprovado, "01/12/2026");
+contem("aprovado avisa não processado", aprovado, "reembolso aprovado, ainda não processado");
+contem("aprovado avisa reversão não confirmada", aprovado, "reversão ainda não confirmada pelo Stripe");
+contem("aprovado usa o valor projetado", aprovado, "128,00");
 
 /* ---------- totais ---------- */
 contem("total retido", linhas[6], "Total retido (previsto — não recebido)");

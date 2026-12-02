@@ -132,13 +132,16 @@ export type ReembolsoWire = {
   valorCentavos: number;
   taxaNaoDevolvidaCentavos: number;
   /**
-   * Parte do médico descontada neste reembolso (reversão proporcional do
-   * valor já transferido). 0 quando a consulta nunca foi transferida ao
-   * médico — não há o que descontar (correção do Jurídico, 02/12).
+   * Parte do médico descontada neste reembolso. Fonte: o valor exato
+   * revertido no Stripe (`Reembolso.stripeReversalValorCentavos`) quando
+   * existe; projeção com a mesma função da reversão quando aprovado e ainda
+   * não processado; 0 quando não houve reversão.
    */
   descontadoDoMedicoCentavos: number;
   /** `true` quando existe transferência da consulta com status `enviada`. */
   transferidaAoMedico: boolean;
+  /** `true` quando `stripeReversalValorCentavos` está gravado (valor real). */
+  reversaoConfirmada: boolean;
   motivo: string;
   /** Data de criação do pedido; a linha do CSV usa quando ainda não processado. */
   criadoEm: string;

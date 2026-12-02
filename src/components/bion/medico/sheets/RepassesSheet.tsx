@@ -415,8 +415,10 @@ export function RepassesSheet({
                     <Download className="w-4 h-4" aria-hidden /> Exportar CSV (últimos 200 lançamentos)
                   </button>
                   <p className="text-xs text-bion-ink/70 dark:text-bion-paper/70 px-1">
-                    Extrato de controle para o seu contador, não é nota fiscal. As duas listas vêm limitadas aos 200
-                    lançamentos mais recentes; por isso o arquivo não é o extrato completo.
+                    Extrato de controle para o seu contador, não é nota fiscal. O resumo acima e o arquivo podem divergir:
+                    o resumo inclui transferências pendentes e que falharam, e o arquivo separa o que foi enviado. As
+                    duas listas vêm limitadas aos 200 lançamentos mais recentes; por isso o arquivo não é o extrato
+                    completo.
                   </p>
                 </div>
               ) : null}

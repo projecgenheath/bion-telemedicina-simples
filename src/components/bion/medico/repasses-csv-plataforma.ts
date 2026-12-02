@@ -166,6 +166,7 @@ function linha(c: Celulas): string {
 
 const OBS_TAXA_DESCONHECIDA = "taxa do cartão ainda não informada";
 const OBS_REEMBOLSO_APROVADO = "reembolso aprovado, ainda não processado";
+const OBS_REVERSAO_NAO_CONFIRMADA = "reversão ainda não confirmada pelo Stripe";
 const OBS_REEMBOLSO_SEM_TRANSFERENCIA = "consulta não transferida ao médico; sem valor a descontar";
 
 function linhasRetido(retido: RetidoWire | null | undefined): string[] {
@@ -229,11 +230,13 @@ function linhasReembolsos(reembolsos: ReembolsoWire[] | null | undefined): strin
       // Regra de ouro da linha: 0 − 0 − 0 − cargo + 0 − 0 = −cargo.
       // `-0` não existe como valor contábil: zero fica "0,00".
       liquido: r.descontadoDoMedicoCentavos === 0 ? 0 : -r.descontadoDoMedicoCentavos,
-      observacao: !processado
-        ? OBS_REEMBOLSO_APROVADO
-        : r.transferidaAoMedico
-          ? ""
-          : OBS_REEMBOLSO_SEM_TRANSFERENCIA,
+      observacao: [
+        !processado ? OBS_REEMBOLSO_APROVADO : null,
+        !processado && !r.reversaoConfirmada ? OBS_REVERSAO_NAO_CONFIRMADA : null,
+        r.descontadoDoMedicoCentavos === 0 && !r.transferidaAoMedico ? OBS_REEMBOLSO_SEM_TRANSFERENCIA : null,
+      ]
+        .filter(Boolean)
+        .join("; "),
     });
   });
 }

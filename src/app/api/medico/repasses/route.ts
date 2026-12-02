@@ -9,7 +9,7 @@ import {
   reaisParaCentavos,
 } from "@/lib/server/financeiro";
 import { previaDoDia, recebidosDiretoNoStripe, totalRecebidoDireto } from "@/lib/server/repasse";
-import { valorReversaoProporcional } from "@/lib/stripe-checkout-logica";
+import { parteReembolsoSobreMulta, valorReversaoProporcional } from "@/lib/stripe-checkout-logica";
 
 /**
  * GET /api/medico/repasses — SOMENTE LEITURA.
@@ -119,21 +119,25 @@ async function respostaPlataforma(medico: Medico) {
           select: {
             valor: true,
             stripeTaxaCentavos: true,
-            // Só a transferência da CONSULTA importa aqui: a de multa não
-            // significa que o médico recebeu pela consulta.
+            // Todas as transferências do pagamento: a consulta define o
+            // "retido", e uma transferência de multa também pode ter sido
+            // revertida por um reembolso (reembolso que come a multa).
             transferencias: {
-              where: { tipo: "consulta" },
-              select: { id: true, status: true, liquidoCentavos: true },
-              take: 1,
+              select: { id: true, tipo: true, status: true, liquidoCentavos: true, multasCentavos: true },
             },
             reembolsos: {
               select: {
                 id: true,
                 valorCentavos: true,
+                multaCentavos: true,
                 status: true,
                 motivo: true,
                 criadoEm: true,
                 processadoEm: true,
+                // Valor EXATO que o Stripe reverteu da transferência do
+                // médico (migração 20261127b). Fonte do "a cargo" quando
+                // existe; só o reembolso ainda não processado é projetado.
+                stripeReversalValorCentavos: true,
               },
               orderBy: { criadoEm: "desc" as const },
             },
@@ -192,6 +196,7 @@ async function respostaPlataforma(medico: Medico) {
     taxaNaoDevolvidaCentavos: number;
     descontadoDoMedicoCentavos: number;
     transferidaAoMedico: boolean;
+    reversaoConfirmada: boolean;
     motivo: string;
     criadoEm: string;
     processadoEm: string | null;
@@ -202,10 +207,11 @@ async function respostaPlataforma(medico: Medico) {
     const taxa = c.pagamento?.stripeTaxaCentavos ?? null;
     const v = liquidoDaConsulta(bruto, taxa);
     const rs = c.pagamento?.reembolsos ?? [];
+    const transfers = c.pagamento?.transferencias ?? [];
     // A transferência da consulta (qualquer status) tira a consulta do
     // "retido": o dinheiro já é do médico. Só a de status `enviada`, porém,
-    // significa que ele RECEBEU; é ela que permite descontar um reembolso.
-    const transfConsulta = (c.pagamento?.transferencias ?? [])[0] ?? null;
+    // significa que ele RECEBEU; é ela que marca `transferidaAoMedico`.
+    const transfConsulta = transfers.find((t) => t.tipo === "consulta") ?? null;
     const transfEnviada = transfConsulta?.status === "enviada" ? transfConsulta : null;
     const jaTransferido = Boolean(transfConsulta);
     const jaReembolsado = rs.some((r) => ["aprovado", "processado"].includes(r.status));
@@ -221,21 +227,52 @@ async function respostaPlataforma(medico: Medico) {
       });
     }
 
-    // Reversão proporcional ao valor já transferido, em ordem cronológica,
-    // para dois reembolsos parciais na mesma consulta nunca passarem do
-    // líquido enviado ao médico.
+    // Base da proporção igual à da reversão no Stripe: o pagamento inteiro.
     const baseCobranca = reaisParaCentavos(c.pagamento?.valor ?? c.valor);
+    // Transferência que a reversão do Stripe usa: a enviada do mesmo
+    // pagamento (consulta primeiro; senão a multa de cancelamento). O
+    // reembolso de cancelamento pode consumir a multa, caso que a regra
+    // "só transferência tipo consulta" deixaria de fora.
+    const transfReversao =
+      transfEnviada ??
+      transfers.find((t) => t.status === "enviada" && t.tipo === "multa_cancelamento") ??
+      null;
     let jaRevertido = 0;
     const aprovados = rs.filter((r) => ["aprovado", "processado"].includes(r.status));
     for (const r of [...aprovados].reverse()) {
-      const descontado = transfEnviada
-        ? valorReversaoProporcional({
-            liquidoCentavos: transfEnviada.liquidoCentavos,
+      // Fonte do "a cargo do médico", em ordem de confiança:
+      // 1) stripeReversalValorCentavos — o valor EXATO que o Stripe
+      //    reverteu (migração 20261127b);
+      // 2) aprovado e ainda não processado — projeção com a mesma função
+      //    da reversão, marcada como não confirmada no CSV;
+      // 3) processado sem reversão gravada — nada saiu do médico.
+      const confirmado = r.stripeReversalValorCentavos;
+      let descontado = 0;
+      if (confirmado !== null) {
+        descontado = Math.max(0, confirmado);
+      } else if (!r.processadoEm && transfReversao) {
+        if (transfReversao.tipo === "multa_cancelamento") {
+          const multaTotal = r.multaCentavos > 0 ? r.multaCentavos : 2 * transfReversao.multasCentavos;
+          const valorSobre = parteReembolsoSobreMulta({
+            valorReembolsoCentavos: r.valorCentavos,
+            valorBaseCentavos: baseCobranca,
+            multaCentavos: multaTotal,
+          });
+          descontado = valorReversaoProporcional({
+            liquidoCentavos: transfReversao.liquidoCentavos,
+            valorReembolsoCentavos: valorSobre,
+            valorBaseCentavos: multaTotal,
+            jaRevertidoCentavos: jaRevertido,
+          });
+        } else {
+          descontado = valorReversaoProporcional({
+            liquidoCentavos: transfReversao.liquidoCentavos,
             valorReembolsoCentavos: r.valorCentavos,
             valorBaseCentavos: baseCobranca,
             jaRevertidoCentavos: jaRevertido,
-          })
-        : 0;
+          });
+        }
+      }
       jaRevertido += descontado;
       reembolsos.push({
         consultaId: c.id,
@@ -243,6 +280,7 @@ async function respostaPlataforma(medico: Medico) {
         taxaNaoDevolvidaCentavos: c.pagamento?.stripeTaxaCentavos ?? 0,
         descontadoDoMedicoCentavos: descontado,
         transferidaAoMedico: Boolean(transfEnviada),
+        reversaoConfirmada: confirmado !== null,
         motivo: r.motivo,
         criadoEm: r.criadoEm.toISOString(),
         processadoEm: r.processadoEm?.toISOString() ?? null,
