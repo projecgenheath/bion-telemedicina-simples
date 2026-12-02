@@ -159,7 +159,7 @@ contem("reembolso a cargo", linhas[5], "128,00");
 contem("reembolso líquido negativo", linhas[5], "-128,00");
 
 /* ---------- reembolso aprovado e ainda não processado ---------- */
-const aprovado = csvRepassesPlataforma({
+const csvAprovado = csvRepassesPlataforma({
   ...dados,
   reembolsos: [
     {
@@ -169,11 +169,13 @@ const aprovado = csvRepassesPlataforma({
       descontadoDoMedicoCentavos: 12800,
     },
   ],
-}).replace(/^\uFEFF/, "").split("\n")[4];
+}).replace(/^\uFEFF/, "").split("\n");
+const aprovado = csvAprovado[4];
 contem("aprovado usa a data de criação", aprovado, "01/12/2026");
 contem("aprovado avisa não processado", aprovado, "reembolso aprovado, ainda não processado");
 contem("aprovado avisa reversão não confirmada", aprovado, "reversão ainda não confirmada pelo Stripe");
 contem("aprovado usa o valor projetado", aprovado, "128,00");
+contem("total de reembolsos avisa projeção", csvAprovado[8], "reversão projetada");
 
 /* ---------- totais ---------- */
 contem("total retido", linhas[6], "Total retido (previsto — não recebido)");

@@ -257,6 +257,7 @@ function linhasTotais(dados: DadosCsvPlataforma): string[] {
     .filter((t) => t.status === "enviada" || t.status === "descontada")
     .reduce((s, t) => s + t.liquidoCentavos - t.descontoChargebackCentavos, 0);
   const reembolsosCargo = reembolsos.reduce((s, r) => s + r.descontadoDoMedicoCentavos, 0);
+  const temProjecao = reembolsos.some((r) => !r.processadoEm && !r.reversaoConfirmada);
 
   return [
     linha({
@@ -281,6 +282,7 @@ function linhasTotais(dados: DadosCsvPlataforma): string[] {
     linha({
       tipo: "Total de reembolsos a cargo do médico",
       reembolsosCargo,
+      observacao: temProjecao ? "Inclui reembolso aprovado e ainda não processado (reversão projetada)." : "",
     }),
     linha({
       tipo: "Total líquido recebido",
