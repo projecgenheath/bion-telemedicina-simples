@@ -58,8 +58,10 @@ export function FormularioPaciente({
     }
     const corpo = corpoEdicaoPaciente(paciente, form);
     if (!corpo) {
+      // Edição sem diff: avisa e mantém a folha aberta (mesmo comportamento
+      // do formulário de médico); fechar calado deixava dúvida se salvou.
       setEnviando(false);
-      onCancelar();
+      setErro("Nenhuma alteração para salvar.");
       return;
     }
     const r = await salvar(paciente, corpo);

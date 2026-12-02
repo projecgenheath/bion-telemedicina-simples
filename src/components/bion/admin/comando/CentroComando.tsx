@@ -106,13 +106,25 @@ export function CentroComando() {
   const chamadosAbertos = tickets.filter((t) => t.status !== "resolvido").length;
   const pacientesCadastrados = painelDados ? painelDados.pacientesCadastrados : usandoLoja ? pacientes.length : null;
   const pacientesAtivos = painelDados ? painelDados.pacientesAtivos : usandoLoja ? pacientes.filter((p) => p.status === "ativo").length : null;
-  const avisosRepasse = (repasses.dados?.repasses ?? []).reduce(
-    (acc, r) => {
-      for (const a of avisosRecebimento(r.recebimento)) acc[a.rotulo] = (acc[a.rotulo] ?? 0) + 1;
-      return acc;
-    },
-    {} as Record<string, number>,
-  );
+  // O servidor manda a contagem de todos os repasses; a lista da tela para em
+// 200, então contar só por ela esconderia chave/CNPJ com problema.
+  const avisosRepasse = (() => {
+    const doServidor = repasses.dados?.avisos;
+    if (doServidor) {
+      const out: Record<string, number> = {};
+      if (doServidor.semChave) out["Sem chave PIX"] = doServidor.semChave;
+      if (doServidor.cnpjDivergente) out["CNPJ divergente"] = doServidor.cnpjDivergente;
+      if (doServidor.chaveTrocadaRecente) out["Chave trocada < 24 h"] = doServidor.chaveTrocadaRecente;
+      return out;
+    }
+    return (repasses.dados?.repasses ?? []).reduce(
+      (acc, r) => {
+        for (const a of avisosRecebimento(r.recebimento)) acc[a.rotulo] = (acc[a.rotulo] ?? 0) + 1;
+        return acc;
+      },
+      {} as Record<string, number>,
+    );
+  })();
 
   const primeiroNome = (sessao.nome || "").split(" ").filter(Boolean)[0] ?? "";
   const maxSerie = Math.max(1, ...serie.map((s) => s.total));

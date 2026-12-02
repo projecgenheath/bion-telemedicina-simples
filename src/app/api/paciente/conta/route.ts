@@ -219,7 +219,13 @@ export async function POST(req: NextRequest) {
         entidadeId: usuario.id,
         detalhes:
           `Exclusão pedida pelo próprio paciente id ${usuario.id} convertida em anonimização LGPD: ` +
-          `login Supabase ${r.loginSupabaseRemovido ? "removido" : "inexistente"}; ` +
+          `login Supabase ${
+        r.loginSupabaseEstado === "removido"
+          ? "removido"
+          : r.loginSupabaseEstado === "pendente"
+            ? "remoção pendente"
+            : "inexistente"
+      }; ` +
           `${r.arquivosPessoaisRemovidos} arquivo(s) pessoal(is) removido(s), ` +
           `${r.arquivosClinicosPreservados} clínico(s) preservado(s); ` +
           `${push.count} inscrição(ões) de push apagada(s); prontuário preservado (Lei 13.787/2018)`,

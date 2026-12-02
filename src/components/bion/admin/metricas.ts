@@ -29,7 +29,13 @@ export type RepasseWire = {
   fechadoEm: string | null;
   recebimento: RecebimentoWire;
 };
-export type RepassesResposta = { total: number; totalLiquidoCentavos: number; repasses: RepasseWire[] };
+export type RepassesResposta = {
+  total: number;
+  totalLiquidoCentavos: number;
+  repasses: RepasseWire[];
+  /** Contagem sobre TODOS os repasses do filtro (a lista para em 200). */
+  avisos?: { semChave: number; cnpjDivergente: number; chaveTrocadaRecente: number };
+};
 export type ReembolsoWire = {
   id: string;
   status: string;

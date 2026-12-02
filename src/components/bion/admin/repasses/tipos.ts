@@ -42,7 +42,14 @@ export type RepasseLista = Totais & {
   pixUsado: PixUsado | null;
   recebimento: Recebimento | null;
 };
-export type RespostaLista = { total: number; totalLiquidoCentavos: number; competenciaPadraoParaFechar: string; repasses: RepasseLista[] };
+export type RespostaLista = {
+  total: number;
+  totalLiquidoCentavos: number;
+  competenciaPadraoParaFechar: string;
+  repasses: RepasseLista[];
+  /** Contagem sobre TODOS os repasses do filtro (a lista para em 200). */
+  avisos?: { semChave: number; cnpjDivergente: number; chaveTrocadaRecente: number };
+};
 
 export type Previa = {
   medicoId: string;

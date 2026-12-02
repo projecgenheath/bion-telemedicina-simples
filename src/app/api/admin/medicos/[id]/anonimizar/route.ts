@@ -47,7 +47,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       entidade: "medico",
       entidadeId: id,
       detalhes:
-        `Médico id ${id} anonimizado (LGPD art. 12): login Supabase ${r.loginSupabaseRemovido ? "removido" : "inexistente ou pendente"}; ` +
+        `Médico id ${id} anonimizado (LGPD art. 12): login Supabase ${
+        r.loginSupabaseEstado === "removido"
+          ? "removido"
+          : r.loginSupabaseEstado === "pendente"
+            ? "remoção pendente"
+            : "inexistente"
+      }; ` +
         `prontuário e repasses preservados` +
         (r.jaEstavaAnonimizado ? "; reexecução em conta já anonimizada" : "") +
         `. Motivo: ${r.motivoLimpo}`,
