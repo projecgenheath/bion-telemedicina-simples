@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CreditCard } from "lucide-react";
+import { CreditCard, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { abrirCheckoutStripe, situacaoCheckoutStripe, type AlvoCheckout, type SituacaoCheckout } from "./pagamento-stripe-cliente";
 
@@ -34,6 +34,7 @@ export function BotaoPagarStripe({
 }) {
   const [situacao, setSituacao] = useState<SituacaoCheckout | "carregando">("carregando");
   const [abrindo, setAbrindo] = useState(false);
+  const [verificando, setVerificando] = useState(false);
   useEffect(() => {
     let vivo = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -60,10 +61,24 @@ export function BotaoPagarStripe({
       : consultaId
         ? { consultaId }
         : null;
-  if (!alvo || situacao === "carregando" || situacao === "incerto") return null;
+  if (!alvo || situacao === "carregando") return null;
   if (situacao === "desligado") return <AvisoCartaoIndisponivel className="mt-2" />;
 
   const pagar = async () => {
+    // B-04: estado "incerto" (GET da flag falhou) não esconde mais o botão.
+    // Refaz a checagem no clique: se o cartão estiver desligado, aparece o
+    // aviso; se estiver ligado, segue para o checkout; se continuar sem
+    // resposta, o paciente vê o erro e pode tentar de novo.
+    if (situacao === "incerto") {
+      setVerificando(true);
+      const s = await situacaoCheckoutStripe();
+      setVerificando(false);
+      setSituacao(s);
+      if (s !== "ligado") {
+        if (s === "incerto") toast.error("Não consegui falar com o servidor. Tente de novo em instantes.");
+        return;
+      }
+    }
     setAbrindo(true);
     const r = await abrirCheckoutStripe(alvo);
     if (r.url) {
@@ -73,6 +88,24 @@ export function BotaoPagarStripe({
     toast.error(r.erro ?? "Não foi possível abrir o pagamento.");
     setAbrindo(false);
   };
+
+  if (situacao === "incerto") {
+    return (
+      <div className={`mt-2 ${className}`}>
+        <p role="status" className="text-sm leading-relaxed text-amber-950 dark:text-amber-100">
+          Não consegui confirmar a forma de pagamento agora.
+        </p>
+        <button
+          type="button"
+          onClick={() => void pagar()}
+          disabled={verificando || abrindo}
+          className="bp-acao bion-toque mt-2 inline-flex min-h-11 items-center justify-center gap-2 px-4 text-sm disabled:opacity-60"
+        >
+          <RotateCw className="w-4 h-4" aria-hidden /> {verificando || abrindo ? "Verificando…" : "Tentar de novo"}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <button

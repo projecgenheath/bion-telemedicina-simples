@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { CalendarClock, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useBion } from "@/lib/bion-store";
+import type { ResultadoConsultaCriada } from "@/lib/bion-store";
 import { fmtValorBRL, type Consulta, type Medico } from "@/lib/bion-tipos";
 import { PRAZO_RETORNO_GRATIS_DIAS, escolherHorarioInicial, fimRetornoGratis, jaUsouRetornoGratis, motivoSugerido, retornoEhGratis, ultimoDiaRetornoGratis } from "@/lib/atendimento-tipo";
 import { agendaLivreDoMedico, type DiaAgenda } from "./agenda-medico";
@@ -13,6 +14,7 @@ import { useVoltarFecha } from "./useVoltarFecha";
 import { useFocoDialogo } from "./useFocoDialogo";
 import { useArrastarFechar } from "./useArrastarFechar";
 import { instanteDeHorarioClinica } from "./instante-clinica";
+import { abrirCheckoutStripe } from "./pagamento-stripe-cliente";
 
 /** `Consulta.valor` no cliente é o texto já formatado ("R$ 150,00"); este é o
  *  mesmo parse de LinhaConsultaPagamento para recuperar o número. */
@@ -87,7 +89,7 @@ export function MarcarRetornoPainel({
   carregandoAgenda?: boolean;
   retornoSugeridoEm?: string | null;
   onFechar: () => void;
-  onConfirmar: (medico: Medico, data: string, hora: string, motivo: string) => Promise<boolean>;
+  onConfirmar: (medico: Medico, data: string, hora: string, motivo: string) => Promise<ResultadoConsultaCriada>;
 }) {
   const raizRef = useRef<HTMLDivElement>(null);
   const [enviando, setEnviando] = useState(false);
@@ -127,12 +129,35 @@ export function MarcarRetornoPainel({
   async function confirmar() {
     if (!medico || !diaSel || !horaSel) return;
     setEnviando(true);
-    const ok = await onConfirmar(medico, diaSel.iso, horaSel, motivo.trim() || motivoSugerido("retorno", origem));
-    setEnviando(false);
-    if (ok) {
-      toast.success(`Retorno marcado${gratis ? " (grátis)" : ""}: ${diaSel.rotulo} às ${horaSel}.`);
-      onFechar();
+    const r = await onConfirmar(medico, diaSel.iso, horaSel, motivo.trim() || motivoSugerido("retorno", origem));
+    if (!r.ok) {
+      setEnviando(false);
+      return;
     }
+    // B-05: retorno pago nasce AGUARDANDO PAGAMENTO no servidor
+    // (`pagarComCartao`). Antes a folha fechava com "Retorno marcado" e o
+    // checkout nunca abria — a consulta ficava em espera sem o paciente saber.
+    if (r.pagarComCartao) {
+      if (!r.consultaId) {
+        setEnviando(false);
+        toast.error("O retorno foi reservado, mas não consegui identificar a consulta para o pagamento. Pague em Minhas consultas.");
+        onFechar();
+        return;
+      }
+      const c = await abrirCheckoutStripe({ consultaId: r.consultaId });
+      if (c.url) {
+        // Sai da página para o Stripe; a folha fica montada até a navegação.
+        window.location.assign(c.url);
+        return;
+      }
+      setEnviando(false);
+      toast.error(`O retorno foi reservado, mas o pagamento não abriu: ${c.erro ?? "tente de novo"}. Pague em Minhas consultas.`);
+      onFechar();
+      return;
+    }
+    setEnviando(false);
+    toast.success(`Retorno marcado${gratis ? " (grátis)" : ""}: ${diaSel.rotulo} às ${horaSel}.`);
+    onFechar();
   }
 
   return (

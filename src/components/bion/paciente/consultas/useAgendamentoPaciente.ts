@@ -5,7 +5,7 @@ import { CODIGO_ACEITE_TERMOS_PENDENTE, ERRO_ACEITE_TERMOS_PENDENTE } from "@/li
 import { useBion } from "@/lib/bion-store";
 import { diasDoAgendamento } from "@/components/bion/agendamento/horarios";
 import { agendaLivreDoMedico } from "../agenda-medico";
-import { abrirCheckoutStripe, checkoutStripeAtivo } from "../pagamento-stripe-cliente";
+import { abrirCheckoutStripe, situacaoCheckoutStripe, type SituacaoCheckout } from "../pagamento-stripe-cliente";
 import { useDiasBloqueados } from "../useDiasBloqueados";
 import type { Etapa } from "../chat-bion-types";
 
@@ -29,7 +29,7 @@ export type EscolhaAgendamento = {
 /** O que aconteceu ao tocar em pagar — a tela transforma em mensagem/aviso. */
 export type ResultadoAgendamento =
   | { tipo: "checkout" }
-  | { tipo: "sucesso"; consultaId: string; medico: string; especialidade: string; quando: string; texto: string }
+  | { tipo: "sucesso"; consultaId: string; medico: string; especialidade: string; quando: string; texto: string; demonstracao?: boolean }
   | { tipo: "erro"; texto: string; voltarAoDia?: boolean; limpar?: boolean };
 
 /** F5: horizonte de 14 dias, o MESMO do fluxo principal (AgendamentoFluxo e remarcação). */
@@ -42,8 +42,9 @@ export function useAgendamentoPaciente() {
   const [etapa, setEtapa] = useState<Etapa>(null);
   const [escolha, setEscolha] = useState<EscolhaAgendamento>({});
   const [pagando, setPagando] = useState(false);
-  // F10: o checkout Stripe está ligado NESTE ambiente? null = ainda consultando a flag.
-  const [stripeAtivo, setStripeAtivo] = useState<boolean | null>(null);
+  // F10/G-14: o checkout Stripe está ligado NESTE ambiente? null = ainda
+  // consultando; "incerto" = a consulta da flag falhou (não é "desligado").
+  const [stripeAtivo, setStripeAtivo] = useState<SituacaoCheckout | null>(null);
 
   const medicosAtivos = medicos.filter((m) => m.status === "ativo");
   // Agenda LIVRE do profissional escolhido — a MESMA do AgendamentoFluxo. O servidor continua validando (409).
@@ -61,7 +62,7 @@ export function useAgendamentoPaciente() {
   useEffect(() => {
     if (etapa !== "confirmar" || stripeAtivo !== null) return;
     let vivo = true;
-    void checkoutStripeAtivo().then((v) => {
+    void situacaoCheckoutStripe().then((v) => {
       if (vivo) setStripeAtivo(v);
     });
     return () => {
@@ -92,7 +93,7 @@ export function useAgendamentoPaciente() {
     const dia = diaAtual.rotulo;
     setPagando(true);
     // Recusa do servidor (ex.: 409 "O médico não atende neste dia.") — distinta de falha de rede.
-    let recusa: { status: number; erro: string; termos?: boolean } | null = null;
+    let recusa: { status: number; erro: string; termos?: boolean; contrato?: boolean } | null = null;
     try {
       const res = await fetch("/api/consultas", {
         method: "POST",
@@ -105,14 +106,25 @@ export function useAgendamentoPaciente() {
           valor: medicoRegistro?.valor ?? 0,
         }),
       });
-      const json = ((await res.json().catch(() => null)) ?? {}) as { consultaCriada?: string; erro?: string } & Record<string, unknown>;
-      if (!res.ok || !json.consultaCriada) {
+      const json = ((await res.json().catch(() => null)) ?? {}) as {
+        consultaCriada?: string;
+        erro?: string;
+        pagamento?: { via?: string; status?: string } | null;
+      } & Record<string, unknown>;
+      if (!res.ok) {
         recusa = {
           status: res.status,
           erro: typeof json.erro === "string" ? json.erro : "",
           termos: json.codigo === CODIGO_ACEITE_TERMOS_PENDENTE,
         };
         throw new Error(recusa.erro || "Falha");
+      }
+      if (!json.consultaCriada) {
+        // M-44: 200 sem `consultaCriada` é quebra de contrato — a consulta
+        // PODE ter sido criada. Antes caía no texto de "verifique sua conexão",
+        // que mandava tentar de novo (e arriscava duplicar).
+        recusa = { status: res.status, erro: "", termos: false, contrato: true };
+        throw new Error("Resposta sem consultaCriada");
       }
       // Contrato delta: resposta contém APENAS a consulta criada (+ anamnese).
       aplicarDelta(json);
@@ -133,19 +145,30 @@ export function useAgendamentoPaciente() {
       }
       const quando = rotuloQuando(dia, hora);
       reiniciar();
+      // G-14: só afirma "demonstração / nada cobrado" com a prova do SERVIDOR
+      // (pagamento.via "simulado"). Antes a flag do checkout falhava e a tela
+      // dizia "nenhum cartão é cobrado" mesmo indo ao Stripe.
+      const pagoSimulado = json.pagamento?.via === "simulado";
       return {
         tipo: "sucesso",
         consultaId: json.consultaCriada,
         medico,
         especialidade,
         quando,
-        // F10: sem Stripe (modo simulado), nada foi cobrado — a mensagem não pode dizer "Pagamento confirmado".
-        texto:
-          stripeAtivo === false
-            ? `Consulta marcada em modo de demonstração — nenhum valor foi cobrado. Sua consulta de **${especialidade}** com ${medico} está marcada para ${quando}. A triagem é opcional e abre em cards — fora deste chat.`
-            : `Pagamento confirmado. Sua consulta de **${especialidade}** com ${medico} está marcada para ${quando}. A triagem é opcional e abre em cards — fora deste chat.`,
+        demonstracao: pagoSimulado,
+        texto: pagoSimulado
+          ? `Consulta marcada em modo de demonstração — nenhum valor foi cobrado. Sua consulta de **${especialidade}** com ${medico} está marcada para ${quando}. A triagem é opcional e abre em cards — fora deste chat.`
+          : `Pagamento confirmado. Sua consulta de **${especialidade}** com ${medico} está marcada para ${quando}. A triagem é opcional e abre em cards — fora deste chat.`,
       };
     } catch {
+      if (recusa?.contrato) {
+        // M-44: não sabemos se a consulta foi criada — não manda repetir.
+        return {
+          tipo: "erro",
+          texto:
+            "O servidor respondeu sem confirmar a consulta. Não sei se ela foi criada — confira em Minhas consultas antes de tentar de novo.",
+        };
+      }
       if (recusa?.termos) {
         // Falta o aceite dos termos vigentes: texto fixo, sem "pagamento"/erro genérico.
         return { tipo: "erro", texto: ERRO_ACEITE_TERMOS_PENDENTE };

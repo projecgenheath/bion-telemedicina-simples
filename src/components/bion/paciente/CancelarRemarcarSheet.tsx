@@ -107,7 +107,7 @@ export function CancelarRemarcarSheet({ consulta, acao, medico, consultas, onFec
   }, []);
   const cartaoDesligado = cartao === "desligado";
   const recarregarEstado = useRecarregarEstado();
-  const { remarcacao, cobranca, adotar, limpar } = useRemarcacaoComMulta(
+  const { remarcacao, cobranca, reservaLiberada, adotar, limpar } = useRemarcacaoComMulta(
     consulta.id,
     acao === "remarcar" && !!consulta.remarcacaoPendente,
   );
@@ -309,6 +309,19 @@ export function CancelarRemarcarSheet({ consulta, acao, medico, consultas, onFec
           </>
         )}
 
+        {reservaLiberada ? (
+          <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm" role="alert" data-teste="reserva-liberada">
+            <p className="font-bold text-amber-900 dark:text-amber-100 inline-flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              A reserva anterior não existe mais
+            </p>
+            <p className="bpp-sheet-suave mt-1">
+              O horário que estava reservado foi liberado — o prazo para pagar a multa pode ter terminado. Sua consulta
+              continua na data original; escolha um novo horário para remarcar.
+            </p>
+          </div>
+        ) : null}
+
         {acao === "remarcar" && remarcacao ? (
           <PainelPagamentoMulta
             consulta={consulta}
@@ -403,8 +416,15 @@ export function CancelarRemarcarSheet({ consulta, acao, medico, consultas, onFec
           </div>
         ) : null}
 
-        {acao === "cancelar" && previa && previa.cancelar.multaCentavos > 0 && cartaoDesligado ? (
-          <AvisoCartaoIndisponivel className="mt-4" />
+        {acao === "cancelar" && previa && previa.cancelar.multaCentavos > 0 ? (
+          // M-43: a multa do cancelamento sai do valor JÁ PAGO (reembolso =
+          // valor - multa); não existe cobrança nova no cartão. Antes esta
+          // tela mostrava "Nenhum valor é cobrado" ao lado de "Cancelar com
+          // multa", o que escondia o desconto no reembolso.
+          <p className="mt-4 text-sm bpp-sheet-suave" role="note" data-teste="multa-sai-do-reembolso">
+            A multa de {fmtCentavos(previa.cancelar.multaCentavos)} é descontada do valor já pago. Não há cobrança
+            nova no cartão.
+          </p>
         ) : null}
 
         {pagamentoIndisponivel ? (
