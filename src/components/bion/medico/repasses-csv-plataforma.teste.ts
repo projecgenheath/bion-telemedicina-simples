@@ -209,7 +209,8 @@ contem("aprovado avisa não processado", aprovado, "reembolso aprovado, ainda n�
 contem("aprovado avisa reversão prevista", aprovado, "reversão prevista de 128,00 ainda não confirmada");
 igual("aprovado não desconta na coluna 14", celulas(aprovado)[13], "0,00");
 igual("aprovado não desconta no líquido", celulas(aprovado)[16], "0,00");
-contem("total de reembolsos avisa projeção", csvAprovado[8], "reversão projetada");
+contem("total de reembolsos não inclui previsão", csvAprovado[8], "não entra neste total");
+igual("aprovado não entra no total 4", celulas(csvAprovado[8])[13], "0,00");
 
 /* ---------- reembolso processado sem reversão efetivada ---------- */
 const csvSemReversao = csvRepassesPlataforma({

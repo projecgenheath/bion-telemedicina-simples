@@ -292,7 +292,9 @@ function linhasTotais(dados: DadosCsvPlataforma): string[] {
     linha({
       tipo: "Total de reembolsos a cargo do médico",
       reembolsosCargo,
-      observacao: temProjecao ? "Inclui reembolso aprovado e ainda não processado (reversão projetada)." : "",
+      observacao: temProjecao
+        ? "Reembolso aprovado e ainda não processado não entra neste total; a previsão está na observação da linha."
+        : "",
     }),
     linha({
       tipo: "Total líquido recebido",
