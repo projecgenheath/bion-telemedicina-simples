@@ -233,7 +233,7 @@ function linhasReembolsos(reembolsos: ReembolsoWire[] | null | undefined): strin
       observacao: [
         !processado ? OBS_REEMBOLSO_APROVADO : null,
         !processado && r.previsaoDescontoCentavos > 0
-          ? `reversão prevista de ${fmtCentavosCsv(r.previsaoDescontoCentavos)} ainda não confirmada`
+          ? `reversão prevista de R$ ${fmtCentavosCsv(r.previsaoDescontoCentavos)} ainda não confirmada`
           : null,
         !processado && r.previsaoDescontoCentavos === 0 && !r.transferidaAoMedico
           ? OBS_REEMBOLSO_SEM_TRANSFERENCIA

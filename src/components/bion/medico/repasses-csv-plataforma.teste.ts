@@ -206,7 +206,7 @@ const csvAprovado = csvRepassesPlataforma({
 const aprovado = csvAprovado[4];
 contem("aprovado usa a data de criação", aprovado, "01/12/2026");
 contem("aprovado avisa não processado", aprovado, "reembolso aprovado, ainda não processado");
-contem("aprovado avisa reversão prevista", aprovado, "reversão prevista de 128,00 ainda não confirmada");
+contem("aprovado avisa reversão prevista", aprovado, "reversão prevista de R$ 128,00 ainda não confirmada");
 igual("aprovado não desconta na coluna 14", celulas(aprovado)[13], "0,00");
 igual("aprovado não desconta no líquido", celulas(aprovado)[16], "0,00");
 contem("total de reembolsos não inclui previsão", csvAprovado[8], "não entra neste total");
