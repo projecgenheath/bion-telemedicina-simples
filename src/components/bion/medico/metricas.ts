@@ -8,6 +8,7 @@
  */
 import { instanteFusoClinica, partesFusoClinica } from "@/lib/bion-tipos";
 import type { Avaliacao, Consulta, Medico, PacienteRegistro } from "@/lib/bion-tipos";
+import { distribuicaoDeContagens } from "@/lib/avaliacoes-resumo";
 import { isoDia } from "@/components/bion/paciente/agenda-medico";
 import { salaAbertaEm } from "@/lib/janela-sala";
 
@@ -882,15 +883,17 @@ const subnotas = (avaliacoes: Avaliacao[], campo: "pontualidade" | "atencao" | "
 
 /** Resumo das avaliações RECEBIDAS pelo médico (lista que o cliente já carrega). */
 export function resumoAvaliacoes(avaliacoes: Avaliacao[]): ResumoAvaliacoes {
-  const distribuicao: ResumoAvaliacoes["distribuicao"] = [0, 0, 0, 0, 0];
+  const contagem = new Map<number, number>();
   for (const a of avaliacoes) {
     const n = Math.round(a.nota);
-    if (n >= 1 && n <= 5) distribuicao[n - 1]++;
+    contagem.set(n, (contagem.get(n) ?? 0) + 1);
   }
   return {
     total: avaliacoes.length,
     media: mediaDe(avaliacoes.map((a) => a.nota).filter((v) => v >= 1 && v <= 5)),
-    distribuicao,
+    // M-09: contagem por estrela com UMA definição só — a mesma que o
+    // servidor usa no resumo exato (lib/avaliacoes-resumo.ts).
+    distribuicao: distribuicaoDeContagens([...contagem].map(([nota, total]) => ({ nota, total }))),
     pontualidade: mediaDe(subnotas(avaliacoes, "pontualidade")),
     atencao: mediaDe(subnotas(avaliacoes, "atencao")),
     clareza: mediaDe(subnotas(avaliacoes, "clareza")),

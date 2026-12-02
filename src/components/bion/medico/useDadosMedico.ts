@@ -18,6 +18,7 @@ import {
 import type { DadosPessoaisMedico } from "./dados-pessoais";
 import type { CampoRecebimento, PixTipo, RecebimentoWire, TitularTipo } from "@/lib/server/recebimento";
 import type { RetidoWire, ReembolsoWire, TransferenciaWire, TotaisWire, ModeloPagamentoWire } from "@/lib/recebimento-modelo";
+import type { ResumoAvaliacoesExato } from "@/lib/avaliacoes-resumo";
 
 /** Evento de janela: algo mudou na agenda do médico (ex.: "Cancelar agenda do dia"). */
 export const EVENTO_DADOS_MEDICO = "bion-medico:dados-alterados";
@@ -269,6 +270,32 @@ export function useDadosMedico() {
 }
 
 export type DadosMedico = ReturnType<typeof useDadosMedico>;
+
+/**
+ * Resumo EXATO das avaliações recebidas (GET /api/medico/avaliacoes/resumo).
+ * M-09 da auditoria: o bootstrap entrega no máximo 200 avaliações, então a
+ * tela "Suas avaliações" precisa desta conta feita no banco para não mostrar
+ * total/média/distribuição de um recorte. `null` = ainda carregando ou erro
+ * (a tela cai no resumo da lista, como antes).
+ */
+export function useResumoAvaliacoes(): {
+  resumo: ResumoAvaliacoesExato | null;
+  carregando: boolean;
+  erro: string | null;
+  recarregar: () => void;
+} {
+  const { sessao, avaliacoes } = useBion();
+  // Nova avaliação muda a quantidade ou a maior data: refaz a conta.
+  const versao = useMemo(
+    () => `${avaliacoes.length}:${avaliacoes.reduce((maior, a) => Math.max(maior, a.ts), 0)}`,
+    [avaliacoes],
+  );
+  const r = useRecurso<{ resumo: ResumoAvaliacoesExato }>(
+    sessao.role === "medico" ? "/api/medico/avaliacoes/resumo" : null,
+    versao,
+  );
+  return { resumo: r.dados?.resumo ?? null, carregando: r.carregando, erro: r.erro, recarregar: r.recarregar };
+}
 
 /** Dia inteiro bloqueado pelo próprio médico (folga/férias). */
 export type BloqueioAgendaMedico = { dia: string; motivo: string; criadoEm: string };
