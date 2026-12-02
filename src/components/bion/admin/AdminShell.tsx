@@ -182,7 +182,13 @@ export function AdminShell({
   }, []);
 
   const camadas = useMemo(() => ({ fechar: fecharCamadas, abrirFila }), [fecharCamadas, abrirFila]);
-  const abrirBusca = useCallback(() => (onBuscar ? onBuscar() : setLancador(true)), [onBuscar]);
+  // A busca é modal: abrir sobre a Fila/Conta deixaria dois diálogos abertos
+  // (dois overlays, dois focus traps). Fecha a gaveta antes de abrir.
+  const abrirBusca = useCallback(() => {
+    fecharCamadas();
+    if (onBuscar) onBuscar();
+    else setLancador(true);
+  }, [fecharCamadas, onBuscar]);
 
   // ⌘K / Ctrl K abre a busca em qualquer tamanho de tela.
   useEffect(() => {

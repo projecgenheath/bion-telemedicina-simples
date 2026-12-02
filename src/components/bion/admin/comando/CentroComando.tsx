@@ -83,7 +83,7 @@ function BotaoSeta({ rotulo, onClick, disabled = false }: { rotulo: string; onCl
 export function CentroComando() {
   const router = useRouter();
   const { sessao, consultas, medicos, pacientes, tickets } = useBion();
-  const { agora, fila, repasses, reembolsos, painel, atualizar, atualizando } = useDadosAdmin();
+  const { agora, fila, repasses, reembolsos, painel, atualizar, atualizando, erroAtualizar } = useDadosAdmin();
   const { fechar, abrirFila } = useCamadasAdmin();
   const [buscaMed, setBuscaMed] = useState("");
   const [soValidacao, setSoValidacao] = useState(false);
@@ -527,6 +527,19 @@ export function CentroComando() {
 
   return (
     <div className="ba2-conteudo space-y-5">
+      {erroAtualizar ? (
+        <div className="ba-aviso flex flex-wrap items-center justify-between gap-2" data-tom="critico" role="alert">
+          <p>{erroAtualizar}</p>
+          <button
+            type="button"
+            onClick={() => void atualizar()}
+            disabled={atualizando}
+            className="ba-botao ba-botao-secundario shrink-0"
+          >
+            {atualizando ? "Atualizando…" : "Tentar novamente"}
+          </button>
+        </div>
+      ) : null}
       {/* Cabeçalho: saudação + 3 números + atalhos */}
       <div className="ba2-cabecalho flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between ba-animar">
         <h1 className="ba2-saudacao">

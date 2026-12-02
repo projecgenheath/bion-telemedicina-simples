@@ -44,7 +44,7 @@ export function PrivacidadeModulo() {
   const router = useRouter();
   const params = useSearchParams();
   const { consultas, documentos, medicos, auditLogs } = useBion();
-  const { agora, atualizar, atualizando } = useDadosAdmin();
+  const { agora, atualizar, atualizando, erroAtualizar } = useDadosAdmin();
   const [busca, setBusca] = useState(() => params.get("busca") ?? "");
   const [termo, setTermo] = useState(busca);
   const [acao, setAcao] = useState<AcaoAberta | null>(null);
@@ -94,6 +94,11 @@ export function PrivacidadeModulo() {
         lista.recarregar();
       }}
       atualizando={atualizando || lista.carregando}
+      erroAtualizar={erroAtualizar}
+      onTentarDeNovo={() => {
+        void atualizar();
+        lista.recarregar();
+      }}
       ferramentas={
         <nav aria-label="Seções desta tela" className="flex flex-wrap gap-2">
           {SECOES.map((s) => (

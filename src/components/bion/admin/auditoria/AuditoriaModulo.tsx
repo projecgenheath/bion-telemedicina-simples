@@ -78,7 +78,7 @@ export function AuditoriaModulo() {
   const router = useRouter();
   const params = useSearchParams();
   const { auditLogs, registrarAudit } = useBion();
-  const { agora, atualizar, atualizando } = useDadosAdmin();
+  const { agora, atualizar, atualizando, erroAtualizar } = useDadosAdmin();
   const idAberto = params.get("evento");
   const [filtros, setFiltros] = useState<FiltrosAuditoria>(FILTROS_VAZIOS);
   const [limite, setLimite] = useState(PAGINA);
@@ -126,6 +126,8 @@ export function AuditoriaModulo() {
       subtitulo={`${auditLogs.length} ${auditLogs.length === 1 ? "evento carregado" : "eventos carregados"} · ${r24.criticos} ${r24.criticos === 1 ? "crítico" : "críticos"} nas últimas 24 h`}
       onAtualizar={() => void atualizar()}
       atualizando={atualizando}
+      erroAtualizar={erroAtualizar}
+      onTentarDeNovo={() => void atualizar()}
       acoes={<BotoesExportar n={lista.length} onCsv={exportarCsv} onPdf={exportarPdf} className="hidden sm:flex" />}
       ferramentas={
         <div className="ba-animar space-y-2 w-full">

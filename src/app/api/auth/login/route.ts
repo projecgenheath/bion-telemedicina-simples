@@ -43,7 +43,10 @@ export async function POST(req: NextRequest) {
         acao: "LOGIN_BLOQUEADO_RATE_LIMIT",
         categoria: "autenticacao",
         severidade: "critical",
-        detalhes: `${MAX_FALHAS_LOGIN}+ falhas para ${emailNormado} no IP ${ip}`,
+        // E-mail e IP ficam fora da trilha: a Auditoria já os omitia na
+        // leitura, mas o texto cru continuava gravado (e sobrevivia à
+        // anonimização LGPD, que não alcança evento sem usuário/entidade).
+        detalhes: `${MAX_FALHAS_LOGIN}+ falhas de login bloqueadas (conta e IP omitidos)`,
       });
       return resposta429(
         JANELA_FALHAS_MS / 1000,
