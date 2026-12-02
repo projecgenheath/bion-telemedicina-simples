@@ -117,16 +117,33 @@ export type TransferenciaWire = {
   enviadaEm: string | null;
   /** Calendário da Stripe; `null` se ainda não enviada. */
   previsaoBanco: string | null;
+  /**
+   * Desfecho da consulta de origem (2026-12-02). `null` na multa de
+   * remarcação, que não tem consulta. Vem calculado do servidor com
+   * `desfechoDaConsulta`; a tela/CSV só exibe.
+   */
+  desfecho: DesfechoWire | null;
+  /** Início da consulta de origem (ISO); `null` na multa de remarcação. */
+  consultaDataInicio: string | null;
 };
 
 export type ReembolsoWire = {
   consultaId: string;
   valorCentavos: number;
   taxaNaoDevolvidaCentavos: number;
-  /** > 0 quando a taxa foi descontada de recebimento futuro. */
+  /**
+   * Parte do médico descontada neste reembolso (reversão proporcional do
+   * valor já transferido). 0 quando a consulta nunca foi transferida ao
+   * médico — não há o que descontar (correção do Jurídico, 02/12).
+   */
   descontadoDoMedicoCentavos: number;
+  /** `true` quando existe transferência da consulta com status `enviada`. */
+  transferidaAoMedico: boolean;
   motivo: string;
-  processadoEm: string;
+  /** Data de criação do pedido; a linha do CSV usa quando ainda não processado. */
+  criadoEm: string;
+  /** `null` enquanto aprovado e não processado. */
+  processadoEm: string | null;
 };
 
 export type TotaisWire = {
