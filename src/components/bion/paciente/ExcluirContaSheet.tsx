@@ -26,6 +26,8 @@ export function ExcluirContaSheet({ onFechar, onExcluida }: { onFechar: () => vo
   // Pedido registrado no servidor sem exclusão imediata: "pendente" (há
   // pendências; a sessão continua) ou "falha" (sessão já encerrada).
   const [registrado, setRegistrado] = useState<{ tipo: "pendente" | "falha"; texto: string } | null>(null);
+  // M-07: recarregar as pendências pelo próprio erro, sem "feche e tente de novo".
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -36,7 +38,7 @@ export function ExcluirContaSheet({ onFechar, onExcluida }: { onFechar: () => vo
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [tentativa]);
 
   const bloqueada = (motivos?.length ?? 0) > 0;
   const pode = motivos !== null && !registrado && confirmacaoExclusaoValida(confirmacao) && senha.length > 0 && !enviando;
@@ -78,11 +80,11 @@ export function ExcluirContaSheet({ onFechar, onExcluida }: { onFechar: () => vo
   useFocoDialogo(true, fechar, ref);
 
   return (
-    <div ref={ref} className="bpp-sheet-raiz absolute inset-0 z-[80] flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="titulo-excluir-conta">
+    <div ref={ref} className="bpp-sheet-raiz bp2-sheet bp2-sheet-e5 bp2-v2 absolute inset-0 z-[80] flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="titulo-excluir-conta">
       <button type="button" className="absolute inset-0 bpp-sheet-veu" aria-label="Fechar" onClick={fechar} />
       <div className="bpp-animar bpp-sheet-painel relative w-full max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl bpp-sheet border-t bpp-sheet-borda px-5 pt-3 pb-8 shadow-[0_-12px_40px_rgba(2,8,26,0.35)]">
         <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bpp-sheet-alca" aria-hidden />
-        <h2 id="titulo-excluir-conta" className="text-lg font-bold text-red-700 dark:text-red-300">Excluir minha conta</h2>
+        <h2 id="titulo-excluir-conta" className="text-lg font-bold bp2-perigo-t">Excluir minha conta</h2>
 
         <div className="mt-4 rounded-2xl border bpp-sheet-borda bpp-sheet-cartao p-4 text-sm bpp-sheet-suave space-y-2">
           <p>
@@ -107,7 +109,17 @@ export function ExcluirContaSheet({ onFechar, onExcluida }: { onFechar: () => vo
         ) : null}
         {erroCarga ? (
           <div className="mt-4 rounded-2xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-900 dark:text-red-100" role="alert">
-            Não consegui verificar suas pendências agora. Feche e tente de novo.
+            <p>Não consegui verificar suas pendências agora.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setErroCarga(false);
+                setTentativa((t) => t + 1);
+              }}
+              className="mt-2 rounded-xl border border-red-400/40 px-3 py-2 text-xs font-bold"
+            >
+              Tentar de novo
+            </button>
           </div>
         ) : null}
         {bloqueada ? (
@@ -136,7 +148,7 @@ export function ExcluirContaSheet({ onFechar, onExcluida }: { onFechar: () => vo
         {motivos !== null && !registrado ? (
           <>
             <label htmlFor="confirmar-exclusao" className="block text-xs font-bold mt-4 mb-2 bpp-sheet-suave">
-              Digite {PALAVRA_CONFIRMACAO_EXCLUSAO} para confirmar
+              Digite {PALAVRA_CONFIRMACAO_EXCLUSAO} (em maiúsculas) para confirmar
             </label>
             <input
               id="confirmar-exclusao"
@@ -145,8 +157,19 @@ export function ExcluirContaSheet({ onFechar, onExcluida }: { onFechar: () => vo
               autoComplete="off"
               autoCapitalize="characters"
               disabled={enviando}
-              className="w-full rounded-xl border bpp-sheet-borda p-3 text-sm bpp-sheet-campo"
+              aria-invalid={confirmacao.trim().length > 0 && !confirmacaoExclusaoValida(confirmacao)}
+              aria-describedby={
+                confirmacao.trim().length > 0 && !confirmacaoExclusaoValida(confirmacao) ? "exclusao-dica" : undefined
+              }
+              className="w-full rounded-xl border bpp-sheet-borda p-3 text-base bpp-sheet-campo"
             />
+            {/* M-06: antes a palavra em minúsculas só deixava o botão apagado,
+                sem dizer o motivo. */}
+            {confirmacao.trim().length > 0 && !confirmacaoExclusaoValida(confirmacao) ? (
+              <p id="exclusao-dica" className="mt-1 text-xs text-red-700 dark:text-red-300">
+                A palavra precisa ser exatamente {PALAVRA_CONFIRMACAO_EXCLUSAO}, com letras maiúsculas.
+              </p>
+            ) : null}
             <label htmlFor="senha-exclusao" className="block text-xs font-bold mt-3 mb-2 bpp-sheet-suave">
               Sua senha
             </label>
@@ -157,7 +180,7 @@ export function ExcluirContaSheet({ onFechar, onExcluida }: { onFechar: () => vo
               onChange={(e) => setSenha(e.target.value)}
               autoComplete="current-password"
               disabled={enviando}
-              className="w-full rounded-xl border bpp-sheet-borda p-3 text-sm bpp-sheet-campo"
+              className="w-full rounded-xl border bpp-sheet-borda p-3 text-base bpp-sheet-campo"
             />
           </>
         ) : null}
@@ -181,7 +204,7 @@ export function ExcluirContaSheet({ onFechar, onExcluida }: { onFechar: () => vo
             type="button"
             onClick={() => void excluir()}
             disabled={!pode}
-            className="bion-toque flex-1 py-3 rounded-xl bg-red-700 text-white text-sm font-bold disabled:opacity-40 inline-flex items-center justify-center gap-2"
+            className="bion-toque flex-1 py-3 rounded-xl bp2-botao-perigo text-sm font-bold disabled:opacity-40 inline-flex items-center justify-center gap-2"
           >
             {enviando ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : null}
             {bloqueada ? "Registrar pedido de exclusão" : "Excluir conta"}

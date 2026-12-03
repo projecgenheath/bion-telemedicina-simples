@@ -92,7 +92,7 @@ export async function GET(req: NextRequest) {
       ...(Object.keys(competencia).length ? { competencia } : {}),
     };
 
-    const [total, soma, rows] = await Promise.all([
+    const [total, soma, rows, avisos] = await Promise.all([
       db.repasse.count({ where }),
       db.repasse.aggregate({ where, _sum: { liquidoCentavos: true } }),
       db.repasse.findMany({
@@ -107,12 +107,42 @@ export async function GET(req: NextRequest) {
           },
         },
       }),
+      // A lista devolve no máximo 200; os avisos que decidem o pagamento
+      // (sem chave, CNPJ divergente, chave recém-trocada) precisam contar
+      // TODOS os repasses do filtro, senão o topo soma tudo e o alerta não.
+      status === "pago"
+        ? Promise.resolve(null)
+        : db.repasse
+            .findMany({
+              where,
+              select: {
+                medico: {
+                  select: { perfilMedico: { select: { cnpj: true } }, dadosRecebimento: true },
+                },
+              },
+            })
+            .then((todos) => {
+              let semChave = 0;
+              let cnpjDivergenteTotal = 0;
+              let chaveTrocadaTotal = 0;
+              for (const r of todos) {
+                const pix = r.medico.dadosRecebimento;
+                if (!pix) {
+                  semChave++;
+                  continue;
+                }
+                if (chaveTrocadaRecente(pix, agora)) chaveTrocadaTotal++;
+                if (cnpjDivergente(pix, r.medico.perfilMedico?.cnpj)) cnpjDivergenteTotal++;
+              }
+              return { semChave, cnpjDivergente: cnpjDivergenteTotal, chaveTrocadaRecente: chaveTrocadaTotal };
+            }),
     ]);
 
     return ok({
       total,
       totalLiquidoCentavos: soma._sum.liquidoCentavos ?? 0,
       competenciaPadraoParaFechar: competenciaPadraoParaFechar(agora),
+      avisos: avisos ?? undefined,
       repasses: rows.map((r) => ({
         id: r.id,
         medicoId: r.medicoId,

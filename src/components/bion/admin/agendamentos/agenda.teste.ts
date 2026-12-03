@@ -12,6 +12,7 @@ import {
   corpoEdicao,
   explicarErro,
   filtrarConsultas,
+  filtrosDaUrl,
   horariosDoDia,
   normalizar,
   chipTipoAtendimento,
@@ -21,6 +22,7 @@ import {
   podeCancelar,
   reembolsoAoCancelar,
   resumoAgenda,
+  urlAgenda,
   validarHoraManual,
   validarRespostaNegar,
 } from "./agenda";
@@ -185,7 +187,7 @@ const plano = (efeito: PlanoWire["dinheiro"]["efeito"], extra: Partial<PlanoWire
   dinheiro: { efeito, pagoConfirmado: true, valorCentavos: 20000, liquidoMedicoCentavos: 18000, medicoRecebiaAntes: false, medicoRecebeDepois: true, repasse: null },
   ...extra,
 });
-igual("prévia: entra no repasse", destaqueDinheiro(plano("entra_no_proximo_repasse").dinheiro), { valor: "+ R$ 180,00", legenda: "para o médico no próximo fechamento (23:30)", tom: "dinheiro" });
+igual("prévia: entra no repasse", destaqueDinheiro(plano("entra_no_proximo_repasse").dinheiro), { valor: "+ R$ 180,00", legenda: "para o médico na transferência após a consulta (90% menos a taxa do cartão)", tom: "dinheiro" });
 igual("prévia: sai do repasse", destaqueDinheiro(plano("sai_do_repasse").dinheiro).valor, "− R$ 180,00");
 igual("prévia: repasse fechado (desconto só com reembolso)", destaqueDinheiro(plano("desconto_se_reembolso").dinheiro), { valor: "até − R$ 180,00", legenda: "desconto no próximo repasse, só se o paciente escolher o reembolso", tom: "atencao" });
 igual("prévia: sem pagamento", destaqueDinheiro(plano("sem_pagamento").dinheiro).valor, "—");
@@ -231,6 +233,38 @@ igual("motivo ok", validarMotivoCorrecao("O suporte confirmou."), null);
   igual("continuações em ordem", continuacoesDe(todas, origem.id).map((x) => x.id), [ret.id, ren.id]);
   igual("sem continuações", continuacoesDe(todas, seg.id), []);
   igual("link origem", linkConsultaAdmin("ab c"), "/admin-agendamentos?consulta=ab%20c");
+}
+
+// m2 — filtros/aba/detalhe na URL (recarregar e Voltar mantêm o estado).
+{
+  const q = (s: string) => new URLSearchParams(s);
+  igual("url padrão", urlAgenda(FILTROS_PADRAO), "/admin-agendamentos");
+  igual("url só reembolsos", urlAgenda(FILTROS_PADRAO, { aba: "reembolsos" }), "/admin-agendamentos?aba=reembolsos");
+  igual("url do detalhe", urlAgenda(FILTROS_PADRAO, { consulta: "ab c" }), "/admin-agendamentos?consulta=ab+c");
+  igual(
+    "url do desfecho",
+    urlAgenda(FILTROS_PADRAO, { consulta: "c1", acao: "desfecho" }),
+    "/admin-agendamentos?consulta=c1&acao=desfecho",
+  );
+  igual("desfecho sem consulta não vai na URL", urlAgenda(FILTROS_PADRAO, { acao: "desfecho" }), "/admin-agendamentos");
+  const cheios = { busca: "José da Silva", status: "confirmada" as const, medicoId: "m1", periodo: "passadas" as const, pago: "nao_pago" as const, tipo: "retorno" as const };
+  const url = urlAgenda(cheios, { consulta: "c9" });
+  igual(
+    "url completa",
+    url,
+    "/admin-agendamentos?consulta=c9&busca=Jos%C3%A9+da+Silva&status=confirmada&pago=nao_pago&tipo=retorno&medico=m1&periodo=passadas",
+  );
+  igual("ida e volta dos filtros", filtrosDaUrl(q(url.split("?")[1])), cheios);
+  igual("ida e volta do padrão", filtrosDaUrl(q("")), FILTROS_PADRAO);
+  igual(
+    "valor inválido volta ao padrão",
+    filtrosDaUrl(q("status=qualquer&pago=meio&tipo=xyz&periodo=ontem")),
+    FILTROS_PADRAO,
+  );
+  igual("status válido é lido", filtrosDaUrl(q("status=em_espera")).status, "em_espera");
+  igual("médico vazio não vai na URL", urlAgenda({ ...FILTROS_PADRAO, medicoId: "" }), "/admin-agendamentos");
+  igual("aba reembolsos volta da URL", urlAgenda(FILTROS_PADRAO).includes("aba="), false);
+  igual("todos os status saem na URL", urlAgenda({ ...FILTROS_PADRAO, status: "falta_paciente" }), "/admin-agendamentos?status=falta_paciente");
 }
 
 console.log(`${ok} ok, ${falhas} falha(s)`);

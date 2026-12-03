@@ -46,10 +46,15 @@ igual("passo não coleta número de cartão", /cc-number|cc-csc/.test(passo), fa
 igual("tipos sem pix", /pix/i.test(tipos), false);
 igual("fluxo sem chave Pix", /pix/i.test(fluxo), false);
 igual("fluxo abre o cartão na tela da consulta", fluxo.includes("tentarAbrirCheckout(criada.id)") && fluxo.includes("pagamentoConsultaId={pagamentoNoApp}"), true);
-igual("fluxo não manda para outra página", /location\.assign\(/.test(fluxo), false);
 igual("chat sem botão Pix", /id: "pix"|metodo === "pix"/.test(chat), false);
-igual("chat abre o cartão na tela quando pagarComCartao", /json\.pagarComCartao === true && json\.consultaCriada[\s\S]*?setPagamentoConsultaId\(json\.consultaCriada\)/.test(chat), true);
-igual("chat não manda para outra página", /location\.assign\(/.test(chat), false);
+// Etapa 2 (rodada 2): o agendamento do chat e da tela de agenda mora num hook único.
+const agendamento = ler("../paciente/consultas/useAgendamentoPaciente.ts");
+igual("chat usa o agendamento compartilhado", chat.includes("useAgendamentoPaciente()"), true);
+igual("agenda do paciente usa o agendamento compartilhado", ler("../paciente/consultas/TelaAgendaPaciente.tsx").includes("useAgendamentoPaciente()"), true);
+igual("chat abre o cartão na tela quando pagarComCartao", /json\.pagarComCartao === true\)[\s\S]*?setPagamentoConsultaId\(json\.consultaCriada\)/.test(agendamento), true);
+igual("chat e agenda não mandam para outra página", /location\.assign\(/.test(agendamento + chat + ler("../paciente/consultas/TelaAgendaPaciente.tsx")), false);
+igual("chat mostra o cartão embutido", chat.includes("<PagamentoReservado"), true);
+igual("agenda do paciente sem Pix", /pix/i.test(ler("../paciente/consultas/TelaAgendaPaciente.tsx")), false);
 
 console.log(`${ok} ok, ${falhas} falha(s)`);
 if (falhas) process.exit(1);

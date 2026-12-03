@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { CalendarClock, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useBion } from "@/lib/bion-store";
+import type { ResultadoConsultaCriada } from "@/lib/bion-store";
 import { fmtValorBRL, type Consulta, type Medico } from "@/lib/bion-tipos";
 import { PRAZO_RETORNO_GRATIS_DIAS, escolherHorarioInicial, fimRetornoGratis, jaUsouRetornoGratis, motivoSugerido, retornoEhGratis, ultimoDiaRetornoGratis } from "@/lib/atendimento-tipo";
 import { agendaLivreDoMedico, type DiaAgenda } from "./agenda-medico";
@@ -12,6 +13,8 @@ import { EstadoCarregando } from "./EstadosPaciente";
 import { useVoltarFecha } from "./useVoltarFecha";
 import { useFocoDialogo } from "./useFocoDialogo";
 import { useArrastarFechar } from "./useArrastarFechar";
+import { instanteDeHorarioClinica } from "./instante-clinica";
+import { PagamentoNoApp } from "./PagamentoNoApp";
 
 /** `Consulta.valor` no cliente é o texto já formatado ("R$ 150,00"); este é o
  *  mesmo parse de LinhaConsultaPagamento para recuperar o número. */
@@ -86,10 +89,12 @@ export function MarcarRetornoPainel({
   carregandoAgenda?: boolean;
   retornoSugeridoEm?: string | null;
   onFechar: () => void;
-  onConfirmar: (medico: Medico, data: string, hora: string, motivo: string) => Promise<boolean>;
+  onConfirmar: (medico: Medico, data: string, hora: string, motivo: string) => Promise<ResultadoConsultaCriada>;
 }) {
   const raizRef = useRef<HTMLDivElement>(null);
   const [enviando, setEnviando] = useState(false);
+  // Retorno pago reservado: o cartão abre dentro desta folha (checkout embutido).
+  const [pagarConsultaId, setPagarConsultaId] = useState<string | null>(null);
   // Durante o envio a folha não fecha (padrão de CancelarRemarcarSheet):
   // fechar "às cegas" criaria o retorno sem o paciente saber.
   const fechar = () => {
@@ -111,7 +116,7 @@ export function MarcarRetornoPainel({
   // Retorno grátis até 30 dias da consulta de origem (regra do servidor).
   const origemISO = origem.dataISO ?? null;
   const gratisAte = origemISO && !jaUsouGratis && Date.now() < fimRetornoGratis(origemISO).getTime() ? ultimoDiaRetornoGratis(origemISO) : null;
-  const instanteSel = diaSel && horaSel ? new Date(`${diaSel.iso}T${horaSel}:00-03:00`) : null;
+  const instanteSel = diaSel && horaSel ? instanteDeHorarioClinica(diaSel.iso, horaSel) : null;
   const gratis = !!(origemISO && instanteSel && retornoEhGratis(origemISO, instanteSel, jaUsouGratis));
   // Por que este retorno é cobrado (só quando a origem tem data conhecida).
   const avisoCobrado = !origemISO
@@ -126,16 +131,32 @@ export function MarcarRetornoPainel({
   async function confirmar() {
     if (!medico || !diaSel || !horaSel) return;
     setEnviando(true);
-    const ok = await onConfirmar(medico, diaSel.iso, horaSel, motivo.trim() || motivoSugerido("retorno", origem));
-    setEnviando(false);
-    if (ok) {
-      toast.success(`Retorno marcado${gratis ? " (grátis)" : ""}: ${diaSel.rotulo} às ${horaSel}.`);
-      onFechar();
+    const r = await onConfirmar(medico, diaSel.iso, horaSel, motivo.trim() || motivoSugerido("retorno", origem));
+    if (!r.ok) {
+      setEnviando(false);
+      return;
     }
+    // B-05: retorno pago nasce AGUARDANDO PAGAMENTO no servidor
+    // (`pagarComCartao`). Antes a folha fechava com "Retorno marcado" e o
+    // checkout nunca abria — a consulta ficava em espera sem o paciente saber.
+    if (r.pagarComCartao) {
+      if (!r.consultaId) {
+        setEnviando(false);
+        toast.error("O retorno foi reservado, mas não consegui identificar a consulta para o pagamento. Pague em Minhas consultas.");
+        onFechar();
+        return;
+      }
+      setEnviando(false);
+      setPagarConsultaId(r.consultaId);
+      return;
+    }
+    setEnviando(false);
+    toast.success(`Retorno marcado${gratis ? " (grátis)" : ""}: ${diaSel.rotulo} às ${horaSel}.`);
+    onFechar();
   }
 
   return (
-    <div ref={raizRef} className="bpp-sheet-raiz absolute inset-0 z-[80] flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="titulo-retorno">
+    <div ref={raizRef} className="bpp-sheet-raiz bp2-sheet bp2-sheet-e5 bp2-v2 absolute inset-0 z-[80] flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="titulo-retorno">
       <button type="button" className="absolute inset-0 bpp-sheet-veu" aria-label="Fechar" onClick={fechar} />
       <div
         ref={painelRef} className="bpp-sheet-painel relative w-full max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl bpp-sheet border-t bpp-sheet-borda px-5 pt-3 pb-8 shadow-[0_-12px_40px_rgba(2,8,26,0.35)]">
@@ -145,7 +166,13 @@ export function MarcarRetornoPainel({
           {origem.especialidade} com {origem.medico} · consulta de {origem.data}
         </p>
 
-        {!medico ? (
+        {pagarConsultaId ? (
+          <div className="mt-4 space-y-3">
+            <p className="text-sm">Retorno reservado. Conclua o pagamento com cartão aqui, nesta tela.</p>
+            <PagamentoNoApp alvo={{ consultaId: pagarConsultaId }} consultaIdVolta={pagarConsultaId} />
+            <button type="button" onClick={onFechar} className="text-sm font-bold underline">Agora não (pague em Minhas consultas)</button>
+          </div>
+        ) : !medico ? (
           <p className="mt-4 text-sm">Este médico não está mais disponível. Agende uma consulta nova pela BION IA.</p>
         ) : carregandoAgenda ? (
           // Sem os dias bloqueados, a agenda ofereceria dias que o servidor

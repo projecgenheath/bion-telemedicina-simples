@@ -60,6 +60,10 @@ export function TriagemSlides({
   const [indice, setIndice] = useState(0);
   const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState(false);
+  // M-46: o POST inicial da triagem também acendia `enviando`, e o botão
+  // nascia escrito "Enviando…" antes de o paciente responder qualquer coisa.
+  // `abrindo` cobre só a abertura.
+  const [abrindo, setAbrindo] = useState(true);
   // Triagem sem a IA (falta consentimento): aviso + folha de consentimento.
   const [semIa, setSemIa] = useState(false);
   const [pedirConsentimento, setPedirConsentimento] = useState(false);
@@ -115,7 +119,7 @@ export function TriagemSlides({
   useEffect(() => {
     let vivo = true;
     (async () => {
-      setEnviando(true);
+      setAbrindo(true);
       try {
         const res = await fetch("/api/anamnese", {
           method: "POST",
@@ -135,7 +139,7 @@ export function TriagemSlides({
       } catch {
         if (vivo) setErroAbertura(true);
       } finally {
-        if (vivo) setEnviando(false);
+        if (vivo) setAbrindo(false);
       }
     })();
     return () => {
@@ -171,6 +175,8 @@ export function TriagemSlides({
   };
 
   const concluir = async () => {
+    // Trava de reentrada: dois toques mandavam dois PATCH /api/anamnese.
+    if (enviando) return;
     setEnviando(true);
     const ok = await concluirAnamnese(consultaId);
     setEnviando(false);
@@ -224,7 +230,7 @@ export function TriagemSlides({
   useFocoDialogo(true, onFechar, dialogoRef);
 
   return (
-    <div ref={dialogoRef} className="absolute inset-0 z-[70] flex flex-col bpp-sheet" role="dialog" aria-modal="true" aria-label="Triagem">
+    <div ref={dialogoRef} className="absolute inset-0 z-[70] flex flex-col bpp-sheet bp2-sheet bp2-v2 bp2-triagem" role="dialog" aria-modal="true" aria-label="Triagem">
       {pedirConsentimento ? (
         <ConsentimentoIA
           onAceito={() => {
@@ -246,7 +252,7 @@ export function TriagemSlides({
             {medico} · {quando}
           </div>
         </div>
-        <button type="button" onClick={() => void pularTudo()} disabled={enviando} className="bion-toque min-h-11 rounded-full px-3 text-xs font-semibold bpp-sheet-suave disabled:opacity-40"
+        <button type="button" onClick={() => void pularTudo()} disabled={enviando || abrindo} className="bion-toque min-h-11 rounded-full px-3 text-xs font-semibold bpp-sheet-suave disabled:opacity-40"
           aria-label={confirmandoPulo ? "Confirmar: pular a triagem inteira" : "Pular a triagem"}
         >
           {confirmandoPulo ? "Pular tudo?" : "Pular"}
@@ -254,8 +260,8 @@ export function TriagemSlides({
       </header>
 
       <div className="px-4 pb-2">
-        <div className="h-1.5 rounded-full bpp-sheet-chip overflow-hidden">
-          <div className="h-full bg-bion-sea dark:bg-[#C4B5FD] transition-all" style={{ width: `${progresso}%` }} />
+        <div className="h-1.5 rounded-full bpp-sheet-chip bp2-triagem-trilho overflow-hidden">
+          <div className="h-full bp2-triagem-barra transition-all motion-reduce:transition-none" style={{ width: `${progresso}%` }} />
         </div>
         <div className="mt-1 text-xs bpp-sheet-suave">
           {indice + 1} / {ETAPAS_ANAMNESE.length} · {etapa.rotulo}
@@ -273,7 +279,7 @@ export function TriagemSlides({
             disabled={enviando}
             className="shrink-0 rounded-full bg-red-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40"
           >
-            {enviando ? "Tentando…" : "Tentar de novo"}
+            {abrindo ? "Abrindo…" : enviando ? "Tentando…" : "Tentar de novo"}
           </button>
         </div>
       )}
@@ -314,7 +320,7 @@ export function TriagemSlides({
           <article
             key={item.id}
             className={`snap-center shrink-0 w-[86vw] max-w-md h-full overflow-y-auto overscroll-contain rounded-3xl border p-5 flex flex-col ${
-              i === indice ? "bpp-sheet-sel bpp-sheet-cartao" : "bpp-sheet-borda bpp-sheet-cartao"
+              i === indice ? "bp2-triagem-atual" : "bp2-triagem-outro"
             }`}
           >
             <div className="flex items-center justify-between mb-3">
@@ -365,15 +371,20 @@ export function TriagemSlides({
                 <ArrowLeft className="w-4 h-4" />
               </button>
               {acaoRodape === "enviar-medico" ? (
-                <button type="button" onClick={() => void concluir()} className="flex-1 rounded-2xl py-3 text-sm font-bold bg-emerald-400 text-zinc-950">
-                  Enviar ao médico
+                <button type="button" onClick={() => void concluir()} disabled={enviando || abrindo} className="flex-1 rounded-2xl py-3 text-sm font-bold bp2-triagem-enviar disabled:opacity-50">
+                  {enviando ? "Enviando…" : "Enviar ao médico"}
                 </button>
               ) : acaoRodape === "continuar" ? (
                 <>
-                  <button type="button" onClick={() => void enviar("Pode pular esta etapa.")} className="text-xs font-semibold bpp-sheet-suave px-2">
+                  {/* G-12: "Pular" mandava "Pode pular esta etapa." como
+                      resposta do paciente e isso ia para o prontuário. A frase
+                      fala do sistema, não responde nada. "Não sei informar" é
+                      o que a pessoa quer dizer ao pular e é a mesma frase do
+                      motor da anamnese para registrar "não informado". */}
+                  <button type="button" onClick={() => void enviar("Não sei informar")} className="text-xs font-semibold bpp-sheet-suave px-2">
                     Pular
                   </button>
-                  <button type="button" disabled={enviando || !(rascunhos[item.id] ?? "").trim()} onClick={() => void enviar(rascunhos[item.id] ?? "")} className="flex-1 rounded-2xl py-3 text-sm font-bold bpp-sheet-primario disabled:opacity-40">
+                  <button type="button" disabled={enviando || abrindo || !(rascunhos[item.id] ?? "").trim()} onClick={() => void enviar(rascunhos[item.id] ?? "")} className="flex-1 rounded-2xl py-3 text-sm font-bold bpp-sheet-primario disabled:opacity-40">
                     {enviando ? "Enviando…" : "Continuar"}
                   </button>
                 </>

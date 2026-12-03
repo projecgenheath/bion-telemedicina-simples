@@ -6,7 +6,6 @@ import {
   nvidiaConfig,
   nvidiaConfigurado,
   nvidiaLiberado,
-  nvidiaVisaoHabilitada,
   streamNvidia,
   visaoNvidia,
   type RegistroNvidia,
@@ -37,9 +36,10 @@ import {
  *  saúde não vão para provedor público sem contrato de operador.)
  *  Nenhum canal respondendo → motores locais determinísticos por rota.
  *
- * A LEITURA DE LAUDOS (visão, fotos/PDFs) segue nos modelos Gemini flash
- * (MODELOS_VISAO): extração estruturada de documentos não é o chat do
- * paciente e não pode herdar o despejo de raciocínio do Gemma.
+ * A LEITURA DE LAUDOS (visão, fotos/PDFs) NÃO usa este módulo nem o Gemini:
+ * a rota /api/bion-ia/exame chama `visaoLaudoNvidia` (llm-nvidia) direto —
+ * decisão de 29/11/2026 (o aceite, os Termos 10.4 e a Política 7.3 citam a
+ * NVIDIA). Falhou a leitura, o original fica salvo para o médico.
  *
  * `chatCompleto()` devolve string | null e `chatComFonte()` também informa
  * a fonte ("gemini" | "env" | "sdk") e o modelo exato que
@@ -73,7 +73,6 @@ export type FonteLlm = "nvidia" | "gemini" | "env" | "sdk";
 
 type ClienteEnv = { tipo: "env"; baseUrl: string; apiKey: string; model?: string };
 type ClienteSdk = { tipo: "sdk"; zai: Awaited<ReturnType<typeof ZAI.create>> };
-type Cliente = ClienteEnv | ClienteSdk | { tipo: "gemini" };
 
 type Resultado = {
   texto: string | null;
@@ -113,13 +112,6 @@ const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 // Gemma hospedado é tratado pelo sanitizador (extrairRespostaFinal) em vez
 // de descartar a resposta inteira; o modelo flash saiu da cadeia do chat.
 const GEMINI_MODEL_PADRAO = "gemma-4-26b-a4b-it";
-
-/**
- * Cadeia da VISÃO (leitura de laudos em foto/PDF) — mantém os Gemini flash:
- * extração estruturada de documentos exige resposta limpa e rápida; o Gemma
- * despeja raciocínio no texto e destruiria a extração.
- */
-const MODELOS_VISAO = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-flash-lite-latest"];
 
 let _sdk: { cliente: ClienteSdk | null; verificado: boolean } = { cliente: null, verificado: false };
 let _geminiFalhaEm = 0;
@@ -556,60 +548,6 @@ function comporFala(continuacao: string, comPrefill: boolean): string {
     if (texto2 && !textoComEcoRaciocinio(texto2)) return { texto: texto2, modelo };
   }
   return { texto: null, modelo: null };
-}
-
-/**
- * VISÃO (foto ou PDF de laudo) no Gemini — devolve o texto extraído ou null.
- * Usa MODELOS_VISAO (família flash) e NÃO a cadeia do chat: extração de
- * documentos exige resposta limpa e estruturada, e o Gemma despeja
- * raciocínio no texto.
- */
-export async function visaoGemini(
-  mime: string,
-  base64: string,
-  prompt: string,
-  timeoutMs: number,
-): Promise<string | null> {
-  if (iaPausada()) return null; // pausa (opt-in): nada sai para nenhuma IA
-  const prazo = Date.now() + Math.max(timeoutMs, 5_000);
-  // NVIDIA primeiro para IMAGENS (PDF segue no Gemini). Atrás da flag
-  // BION_LLM_NVIDIA_VISAO=1 até o consentimento citar a NVIDIA.
-  if (mime.startsWith("image/") && nvidiaVisaoHabilitada()) {
-    const t = await visaoNvidia(mime, base64, prompt, { timeoutMs: Math.round(restante(prazo) * 0.75) }); // visão medida ~32 s
-    if (t) return t;
-  }
-  // Reserva desligada: laudo NÃO vai ao Gemini (só NVIDIA, se liberado acima).
-  if (!reservaGeminiAtiva() || !geminiHabilitado()) return null;
-  const { apiKey } = geminiConfig();
-  for (const modelo of MODELOS_VISAO) {
-    if (restante(prazo) <= 0) break;
-    // Gemma rejeita thinkingConfig (400 medido em produção) — vai direto sem
-    // o flag; os Gemini mantêm thinkingBudget 0 (resposta limpa de uma vez).
-    const ehGemma = /gemma/i.test(modelo);
-    if (ehGemma && Date.now() < _gemmaPuladoAte) continue; // disjuntor de eco
-    const texto = await geminiPost(
-      modelo,
-      apiKey,
-      {
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 8192,
-          ...(ehGemma ? {} : { thinkingConfig: { thinkingBudget: 0 } }),
-        },
-      },
-      prazo,
-      modelo,
-      [],
-    );
-    if (texto) return texto;
-  }
-  return null;
 }
 
 /* ------------------------------- canal env ------------------------------- */
@@ -1090,20 +1028,6 @@ export async function chatCompleto(mensagens: Msg[], timeoutMs: number, anon?: A
   return (await chatComFonte(mensagens, timeoutMs, anon)).texto;
 }
 
-/**
- * Cliente para chamadas de VISÃO (createVision) — Gemini (texto via
- * `visaoGemini`), env genérico ou SDK do sandbox.
- */
-export async function obterLLM(): Promise<Cliente | null> {
-  if (iaPausada()) return null;
-  if (nvidiaVisaoHabilitada()) return { tipo: "gemini" }; // visaoGemini tenta o NVIDIA antes (só imagens)
-  if (!reservaGeminiAtiva()) return null; // sem outro provedor além do NVIDIA
-  if (geminiHabilitado() && geminiConfig().apiKey && !geminiEmCooldown()) return { tipo: "gemini" };
-  const env = clienteEnv();
-  if (env) return env;
-  return tentarSdk();
-}
-
 /* ---------------------------- diagnóstico (admin) ---------------------------- */
 
 export type EstadoCanais = {
@@ -1117,7 +1041,7 @@ export function estadoCanais(): EstadoCanais {
   const gem = geminiConfig();
   const env = clienteEnv();
   return {
-    nvidia: { configurado: nvidiaConfigurado(), liberado: nvidiaLiberado(), modelo: nvidiaConfig().model, visao: nvidiaVisaoHabilitada() },
+    nvidia: { configurado: nvidiaConfigurado(), liberado: nvidiaLiberado(), modelo: nvidiaConfig().model, visao: nvidiaConfigurado() },
     gemini: { configurado: geminiHabilitado() && !!gem.apiKey, modelo: gem.model, reserva: modelosReserva() },
     env: { configurado: !!env, modelo: process.env.BION_LLM_MODEL?.trim() || null },
   };

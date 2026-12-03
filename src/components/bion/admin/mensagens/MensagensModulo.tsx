@@ -5,6 +5,7 @@ import { ArrowLeft, MessageSquare, Send, ShieldCheck } from "lucide-react";
 import { useBion } from "@/lib/bion-store";
 import { contatosMensagensAdmin } from "../contatos-mensagens";
 import { EstadoVazio } from "../ui/Estados";
+import { CampoBusca } from "../ui/CampoBusca";
 import { TelaModulo } from "../ui/TelaModulo";
 import { useLargo } from "../ui/preferencias";
 
@@ -80,6 +81,13 @@ export function MensagensModulo() {
   const mostrarLista = largo || !ativa;
   const mostrarConversa = largo || !!ativa;
 
+  /** Trocar de contato limpa o rascunho: antes o texto escrito para A podia
+   *  ser enviado para B sem aviso. */
+  const trocarContato = (id: string) => {
+    if (id !== ativaId) setTexto("");
+    setAtivaId(id);
+  };
+
   return (
     <TelaModulo titulo="Mensagens" icone={MessageSquare} subtitulo="Fale com médicos e pacientes pelo suporte BION.">
       {contatos.length === 0 ? (
@@ -88,14 +96,7 @@ export function MensagensModulo() {
         <div className={largo ? "grid grid-cols-[280px_1fr] gap-4 min-h-[28rem]" : "min-h-[24rem]"}>
           {mostrarLista ? (
             <div className="space-y-2 min-w-0">
-              <input
-                type="search"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                placeholder="Buscar nome"
-                className="ba-entrada w-full"
-                aria-label="Buscar conversa"
-              />
+              <CampoBusca valor={busca} onChange={setBusca} dica="Buscar nome" rotulo="Buscar conversa" />
               {conversas.length === 0 ? (
                 <p className="text-sm ba-texto-2 px-1">Ninguém com esse nome.</p>
               ) : (
@@ -104,19 +105,19 @@ export function MensagensModulo() {
                     <li key={contato.id}>
                       <button
                         type="button"
-                        onClick={() => setAtivaId(contato.id)}
+                        onClick={() => trocarContato(contato.id)}
                         aria-current={ativa?.id === contato.id ? "true" : undefined}
                         className={`ba-card w-full text-left ${ativa?.id === contato.id ? "" : ""}`}
                         data-denso="true"
                         data-tom={ativa?.id === contato.id ? "sinal" : undefined}
                       >
                         <span className="flex items-center gap-3">
-                          <span className="grid w-10 h-10 shrink-0 place-items-center rounded-xl font-bold text-xs" style={{ background: "var(--ba-sinal)", color: "white" }}>
+                          <span className="ba2-avatar grid w-10 h-10 shrink-0 place-items-center rounded-full font-medium text-xs">
                             {iniciais(contato.nome)}
                           </span>
                           <span className="flex-1 min-w-0">
-                            <span className="block text-sm font-bold truncate">{contato.nome}</span>
-                            <span className="block text-xs ba-texto-2 truncate">
+                            <span className="block text-sm font-bold leading-snug">{contato.nome}</span>
+                            <span className="block text-xs ba-texto-2 leading-snug">
                               {ultima ? ultima.texto : "Comece a conversa"}
                             </span>
                           </span>
@@ -135,7 +136,7 @@ export function MensagensModulo() {
           ) : null}
 
           {mostrarConversa && ativa ? (
-            <div className="ba-card flex flex-col min-h-[24rem] md:max-h-[36rem] min-w-0 overflow-hidden !p-0">
+            <div className="ba-card flex flex-col min-h-[24rem] max-h-[60dvh] md:max-h-[36rem] min-w-0 overflow-hidden !p-0">
               <div className="flex items-center gap-2 px-3 py-3 border-b border-[color:var(--ba-borda)]">
                 {!largo ? (
                   <button type="button" className="ba-icone-botao" aria-label="Voltar às conversas" onClick={() => setAtivaId(null)}>
@@ -146,8 +147,8 @@ export function MensagensModulo() {
                   {iniciais(ativa.nome)}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold truncate">{ativa.nome}</span>
-                  <span className="block text-xs ba-texto-2 truncate">{ativa.detalhe}</span>
+                  <span className="block text-sm font-bold leading-snug">{ativa.nome}</span>
+                  <span className="block text-xs ba-texto-2 leading-snug">{ativa.detalhe}</span>
                 </span>
               </div>
               <div ref={listaRef} className="flex-1 p-4 space-y-3 overflow-y-auto" aria-live="polite">
@@ -174,23 +175,30 @@ export function MensagensModulo() {
                 )}
               </div>
               <form
-                className="p-3 border-t border-[color:var(--ba-borda)] flex items-center gap-2"
+                className="p-3 border-t border-[color:var(--ba-borda)] flex flex-col gap-1"
                 onSubmit={(e) => {
                   e.preventDefault();
                   void enviar();
                 }}
               >
-                <input
-                  aria-label="Mensagem"
-                  value={texto}
-                  onChange={(e) => setTexto(e.target.value)}
-                  maxLength={4000}
-                  placeholder={`Mensagem para ${ativa.nome}`}
-                  className="ba-entrada flex-1"
-                />
-                <button type="submit" disabled={!texto.trim()} className="ba-botao ba-botao-primario !px-4" aria-label="Enviar mensagem">
-                  <Send className="w-4 h-4" aria-hidden />
-                </button>
+                <p className="text-[11px] ba-texto-2">
+                  Para <b>{ativa.nome}</b>
+                  {ativa.detalhe ? ` · ${ativa.detalhe}` : ""}
+                </p>
+                <div className="flex items-end gap-2">
+                  <CampoBusca
+                    icone={false}
+                    className="flex-1"
+                    valor={texto}
+                    onChange={setTexto}
+                    dica={`Mensagem para ${ativa.nome}`}
+                    rotulo="Mensagem"
+                    maxLength={4000}
+                  />
+                  <button type="submit" disabled={!texto.trim()} className="ba-botao ba-botao-primario !px-4" aria-label={`Enviar mensagem para ${ativa.nome}`}>
+                    <Send className="w-4 h-4" aria-hidden />
+                  </button>
+                </div>
               </form>
             </div>
           ) : null}

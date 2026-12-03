@@ -18,6 +18,7 @@ import { exportarCsvRelatorio, exportarPdfRelatorio, type EntradaExportacao } fr
 import {
   FILTROS_RELATORIO_PADRAO,
   PERIODOS,
+  chavePaciente,
   notaMedia,
   pacientesDoRecorte,
   rotuloMedico,
@@ -124,7 +125,7 @@ export function RelatoriosModulo() {
         <div className="ba-animar space-y-2 w-full">
           <BotoesExportar onCsv={exportarCsv} onPdf={exportarPdf} className="grid grid-cols-2 sm:hidden" disabled={!entrada} />
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Período" className="ba-abas overflow-x-auto max-w-full">
+            <div role="group" aria-label="Período" className="ba-abas max-w-full">
               {PERIODOS.map((p) => (
                 <button key={p.k} type="button" aria-pressed={filtros.periodo === p.k} onClick={() => mudar({ periodo: p.k })} className="ba-aba">
                   {p.label}
@@ -232,7 +233,7 @@ export function RelatoriosModulo() {
                       aria-label={`${esp}: ${n} consultas. Filtrar e ver`}
                     >
                       <div className="flex justify-between gap-2 text-sm">
-                        <span className="font-bold truncate">{esp}</span>
+                        <span className="font-bold min-w-0 leading-snug">{esp}</span>
                         <span className="ba-texto-2 tabular-nums shrink-0">
                           {n} · {Math.round((n / Math.max(1, dados.total)) * 100)}%
                         </span>
@@ -266,7 +267,7 @@ export function RelatoriosModulo() {
                       aria-label={`${rotulo}: ${v.total} consultas, nota ${virgula(notaMedia(v))}. Filtrar e ver`}
                     >
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold truncate">{rotulo}</p>
+                        <p className="text-sm font-bold leading-snug">{rotulo}</p>
                         <p className="text-xs ba-texto-2">{v.total} consulta(s)</p>
                       </div>
                       <span className="inline-flex items-center gap-1 text-sm font-bold tabular-nums shrink-0">
@@ -417,7 +418,8 @@ function DetalheDrill({
   const [limite, setLimite] = useState(PAGINA);
   const [drillAntes, setDrillAntes] = useState(drill);
   // Paciente escolhido dentro do drill "pacientes": mostra as consultas dele.
-  const [pacienteFiltro, setPacienteFiltro] = useState<string | null>(null);
+  // Guarda a chave (id), não o nome: homônimos são pessoas diferentes.
+  const [pacienteFiltro, setPacienteFiltro] = useState<{ chave: string; nome: string } | null>(null);
   if (drill !== drillAntes) {
     setDrillAntes(drill);
     setLimite(PAGINA);
@@ -434,7 +436,7 @@ function DetalheDrill({
   const ordenada = [...lista].sort((a, b) => b.ts - a.ts);
   const pacientes = drill === "pacientes" ? pacientesDoRecorte(consultas) : [];
   const consultasPaciente = pacienteFiltro
-    ? [...consultas].filter((c) => c.paciente === pacienteFiltro).sort((a, b) => b.ts - a.ts)
+    ? [...consultas].filter((c) => chavePaciente(c) === pacienteFiltro.chave).sort((a, b) => b.ts - a.ts)
     : [];
   const total = pacienteFiltro
     ? consultasPaciente.length
@@ -445,7 +447,7 @@ function DetalheDrill({
         : ordenada.length;
 
   return (
-    <SheetAdmin aberto={drill !== null} onFechar={onFechar} titulo={pacienteFiltro ?? (drill ? TITULO_DRILL[drill] : "Detalhe")} descricao={`${total} ${total === 1 ? "registro" : "registros"} · ${filtroTexto}`}>
+    <SheetAdmin aberto={drill !== null} onFechar={onFechar} titulo={pacienteFiltro?.nome ?? (drill ? TITULO_DRILL[drill] : "Detalhe")} descricao={`${total} ${total === 1 ? "registro" : "registros"} · ${filtroTexto}`}>
       {total === 0 ? (
         <EstadoVazio titulo="Nenhum registro para os filtros atuais" texto="Mude o período, a especialidade ou o médico." />
       ) : pacienteFiltro ? (
@@ -501,11 +503,11 @@ function DetalheDrill({
       ) : drill === "pacientes" ? (
         <ul className="space-y-2">
           {pacientes.slice(0, limite).map((p) => (
-            <li key={p.nome}>
+            <li key={p.chave}>
               {/* O subtítulo promete "toque para ver": a linha abre as consultas do paciente. */}
               <button
                 type="button"
-                onClick={() => setPacienteFiltro(p.nome)}
+                onClick={() => setPacienteFiltro({ chave: p.chave, nome: p.nome })}
                 className="ba-card w-full flex items-center justify-between gap-3 text-left"
                 data-denso="true"
                 aria-label={`${p.nome}: ver consultas`}

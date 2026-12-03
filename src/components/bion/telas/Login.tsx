@@ -10,6 +10,7 @@ import { AceiteTermos } from "@/components/bion/AceiteTermos";
 import { aceiteTermosPayload, ERRO_ACEITE_TERMOS } from "@/lib/aceite-termos";
 import { destinoDepoisDeEntrar } from "@/lib/agendar-publico";
 import { useAppNativo } from "@/lib/useAppNativo";
+import { validarSenhaForte } from "@/lib/senha-forte";
 
 // Só os e-mails das contas demo: a senha NUNCA vai para o bundle do cliente
 // (repo público). Ela é definida no seed via SEED_DEMO_PASSWORD/SEED_ADMIN_PASSWORD.
@@ -60,7 +61,6 @@ export function Login({
       const bruto = sessionStorage.getItem(CHAVE_RASCUNHO_CADASTRO);
       if (!bruto) return;
       const r = JSON.parse(bruto) as { nome?: unknown; email?: unknown };
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restauração única do rascunho no cliente
       setModoCadastro(true);
       if (typeof r.nome === "string") setNome(r.nome);
       if (typeof r.email === "string") setIdentificador(r.email);
@@ -98,13 +98,20 @@ export function Login({
     }
     setFormErro(null);
     setEnviando(true);
-    const r = await entrar(identificador.trim(), senha);
-    setEnviando(false);
-    if (r.ok) {
-      toast.success("Bem-vindo(a) de volta!");
-      router.replace(destinoDepoisDeEntrar(r.role, voltar));
-    } else {
-      setFormErro("Não foi possível entrar. Verifique e-mail e senha.");
+    try {
+      const r = await entrar(identificador.trim(), senha);
+      if (r.ok) {
+        toast.success("Bem-vindo(a) de volta!");
+        router.replace(destinoDepoisDeEntrar(r.role, voltar));
+      } else {
+        setFormErro("Não foi possível entrar. Verifique e-mail e senha.");
+      }
+    } catch {
+      // M-01: se `entrar` lançar (ex.: conta sem papel), o botão não pode
+      // ficar preso em "Aguarde..." sem mensagem.
+      setFormErro("Não foi possível entrar agora. Tente de novo em instantes.");
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -116,16 +123,18 @@ export function Login({
       toast.error(msg);
       return;
     }
-    if (!identificador.trim().includes("@")) {
+    // M-03: mesma checagem do servidor (regex completa), não só `includes("@")`.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(identificador.trim())) {
       const msg = "Informe um e-mail válido.";
       setFormErro(msg);
       toast.error(msg);
       return;
     }
-    if (senha.length < 10) {
-      const msg = "A senha deve ter pelo menos 10 caracteres.";
-      setFormErro(msg);
-      toast.error(msg);
+    // M-02: a MESMA regra do servidor (10–64, letras e números).
+    const erroSenha = validarSenhaForte(senha);
+    if (erroSenha) {
+      setFormErro(erroSenha);
+      toast.error(erroSenha);
       return;
     }
     if (senha !== confirmaSenha) {
@@ -141,18 +150,29 @@ export function Login({
     }
     setFormErro(null);
     setEnviando(true);
-    const r = await registrar(nome.trim(), identificador.trim(), senha, aceiteTermosPayload("PACIENTE", aceitouMarketing));
-    setEnviando(false);
-    if (r.ok) {
-      try {
-        sessionStorage.removeItem(CHAVE_RASCUNHO_CADASTRO);
-      } catch {
-        /* ignora */
+    try {
+      const r = await registrar(nome.trim(), identificador.trim(), senha, aceiteTermosPayload("PACIENTE", aceitouMarketing));
+      if (r.ok) {
+        try {
+          sessionStorage.removeItem(CHAVE_RASCUNHO_CADASTRO);
+        } catch {
+          /* ignora */
+        }
+        toast.success("Conta criada com sucesso! Bem-vindo(a) ao BION.");
+        router.replace(destinoDepoisDeEntrar(r.role, voltar));
+      } else if (r.precisaConfirmarEmail) {
+        const msg = r.mensagem ?? "Conta criada. Confirme seu e-mail e faça login para entrar.";
+        setFormErro(msg);
+        toast.success("Conta criada. Confirme seu e-mail para entrar.");
+        setModoCadastro(false);
+        setSenha("");
+        setConfirmaSenha("");
+      } else {
+        setFormErro("Não foi possível criar a conta. Tente novamente.");
       }
-      toast.success("Conta criada com sucesso! Bem-vindo(a) ao BION.");
-      router.replace(destinoDepoisDeEntrar(r.role, voltar));
-    } else {
-      setFormErro("Não foi possível criar a conta. Tente novamente.");
+    } finally {
+      // Qualquer falha inesperada nao pode prender o botao em "Aguarde...".
+      setEnviando(false);
     }
   };
 
@@ -196,9 +216,11 @@ export function Login({
                     name="name"
                     autoComplete="name"
                     value={nome}
+                    aria-invalid={Boolean(formErro)}
+                    aria-describedby={formErro ? "login-erro" : undefined}
                     onChange={(e) => setNome(e.target.value)}
                     placeholder="Seu nome completo"
-                    className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
                 <div>
@@ -214,9 +236,11 @@ export function Login({
                     type="email"
                     autoComplete="email"
                     value={identificador}
+                    aria-invalid={Boolean(formErro)}
+                    aria-describedby={formErro ? "login-erro" : undefined}
                     onChange={(e) => setIdentificador(e.target.value)}
                     placeholder="seu@email.com"
-                    className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
                 {/* Senhas lado a lado só a partir de sm: em 360px cada campo ficava
@@ -235,9 +259,11 @@ export function Login({
                       type="password"
                       autoComplete="new-password"
                       value={senha}
+                      aria-invalid={Boolean(formErro)}
+                      aria-describedby={formErro ? "login-erro" : undefined}
                       onChange={(e) => setSenha(e.target.value)}
                       placeholder="Mínimo 10 caracteres"
-                      className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                      className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                   <div>
@@ -253,9 +279,11 @@ export function Login({
                       type="password"
                       autoComplete="new-password"
                       value={confirmaSenha}
+                      aria-invalid={Boolean(formErro)}
+                      aria-describedby={formErro ? "login-erro" : undefined}
                       onChange={(e) => setConfirmaSenha(e.target.value)}
                       placeholder="Repita a senha"
-                      className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                      className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -314,9 +342,11 @@ export function Login({
                       type="email"
                       autoComplete="username"
                       value={identificador}
+                      aria-invalid={Boolean(formErro)}
+                      aria-describedby={formErro ? "login-erro" : undefined}
                       onChange={(e) => setIdentificador(e.target.value)}
                       placeholder="Seu e-mail"
-                      className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                      className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                   <div>
@@ -332,9 +362,11 @@ export function Login({
                       type="password"
                       autoComplete="current-password"
                       value={senha}
+                      aria-invalid={Boolean(formErro)}
+                      aria-describedby={formErro ? "login-erro" : undefined}
                       onChange={(e) => setSenha(e.target.value)}
                       placeholder="Digite sua senha"
-                      className="w-full px-4 py-3 rounded-2xl border text-sm bg-background outline-none focus:ring-2 focus:ring-primary/20"
+                      className="w-full px-4 py-3 rounded-2xl border text-base bg-background outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                 </div>
@@ -343,6 +375,7 @@ export function Login({
 
             {formErro && (
               <div
+                id="login-erro"
                 role="alert"
                 aria-live="assertive"
                 className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive"
@@ -378,7 +411,7 @@ export function Login({
               </button>
             ) : (
               <a
-                href="mailto:suporte@bion.app?subject=Redefini%C3%A7%C3%A3o%20de%20senha%20%E2%80%94%20BION"
+                href="mailto:oxygenbiomedical@gmail.com?subject=Redefini%C3%A7%C3%A3o%20de%20senha%20%E2%80%94%20BION"
                 className="inline-flex min-h-11 items-center hover:text-primary transition font-medium"
               >
                 Esqueci minha senha
@@ -403,7 +436,7 @@ export function Login({
             <p className="text-xs text-muted-foreground leading-relaxed">
               Esqueceu a senha? Ainda não há redefinição automática: toque em{" "}
               <strong>“Esqueci minha senha”</strong> para escrever ao suporte (
-              <span className="font-medium">suporte@bion.app</span>) — a equipe confirma sua
+              <span className="font-medium">oxygenbiomedical@gmail.com</span>) — a equipe confirma sua
               identidade e orienta a redefinição. Se você já está logado em outro aparelho,
               troque direto em <strong>Privacidade → Segurança da conta</strong>.
             </p>

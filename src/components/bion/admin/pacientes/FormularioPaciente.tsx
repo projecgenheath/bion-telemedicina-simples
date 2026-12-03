@@ -58,8 +58,10 @@ export function FormularioPaciente({
     }
     const corpo = corpoEdicaoPaciente(paciente, form);
     if (!corpo) {
+      // Edição sem diff: avisa e mantém a folha aberta (mesmo comportamento
+      // do formulário de médico); fechar calado deixava dúvida se salvou.
       setEnviando(false);
-      onCancelar();
+      setErro("Nenhuma alteração para salvar.");
       return;
     }
     const r = await salvar(paciente, corpo);
@@ -111,7 +113,7 @@ export function FormularioPaciente({
           {form.dataNascimento ? (
             <input id="pac-idade" type="number" readOnly value={idadeDeNascimento(form.dataNascimento) ?? ""} className="ba-entrada opacity-70" />
           ) : (
-            <input {...propsCampo("pac-idade", erros.idade)} type="number" min={0} max={130} value={form.idade} onChange={(e) => mudar("idade", Number(e.target.value) || 0)} className="ba-entrada" />
+            <input {...propsCampo("pac-idade", erros.idade)} type="number" min={0} max={130} value={form.idade} placeholder="Ex.: 34" onChange={(e) => mudar("idade", e.target.value === "" ? "" : Number(e.target.value))} className="ba-entrada" />
           )}
         </Campo>
         <Campo id="pac-status" rotulo="Situação da conta" dica={form.status === "inativo" ? "Conta inativa não consegue entrar no app." : undefined}>

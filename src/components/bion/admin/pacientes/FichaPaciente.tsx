@@ -56,6 +56,11 @@ function Ficha({ paciente: p, agora, onModo }: { paciente: PacienteRegistro; ago
   const { salvar } = useAcoesPaciente();
   const [aba, setAba] = useState<AbaFicha>("dados");
   const [mudando, setMudando] = useState(false);
+  const [erroConta, setErroConta] = useState<string | null>(null);
+  // Desativar tira o acesso da pessoa na hora: pede confirmação em dois
+  // passos (reativar, que devolve o acesso, segue em um clique).
+  const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
+  const confirmando = confirmandoId === p.id;
   const s = situacaoDe(p);
   const cons = consultasDoPaciente(consultas, p.id);
   const docs = documentosDoPaciente(documentos, p, pacientes);
@@ -63,8 +68,13 @@ function Ficha({ paciente: p, agora, onModo }: { paciente: PacienteRegistro; ago
   const nasc = formatarDataNascimento(p.dataNascimento);
 
   const alternarConta = async () => {
+    if (mudando) return;
     setMudando(true);
-    await salvar(p, { status: p.status === "ativo" ? "inativo" : "ativo" });
+    setErroConta(null);
+    const r = await salvar(p, { status: p.status === "ativo" ? "inativo" : "ativo" });
+    // Falha sem aviso deixava o botão sem resposta aparente.
+    if (!r.ok) setErroConta(r.erro);
+    setConfirmandoId(null);
     setMudando(false);
   };
 
@@ -98,12 +108,40 @@ function Ficha({ paciente: p, agora, onModo }: { paciente: PacienteRegistro; ago
           <button type="button" onClick={() => onModo("editar")} className="ba-botao ba-botao-secundario">
             <Pencil className="w-4 h-4" aria-hidden /> Editar
           </button>
-          <button type="button" disabled={mudando} onClick={() => void alternarConta()} className="ba-botao ba-botao-secundario">
+          <button
+            type="button"
+            disabled={mudando}
+            onClick={() => (p.status === "ativo" ? setConfirmandoId(p.id) : void alternarConta())}
+            className="ba-botao ba-botao-secundario"
+          >
             {p.status === "ativo" ? <UserX className="w-4 h-4" aria-hidden /> : <UserCheck className="w-4 h-4" aria-hidden />}
             {mudando ? "Salvando…" : p.status === "ativo" ? "Desativar conta" : "Reativar conta"}
           </button>
         </div>
       )}
+      {confirmando && p.status === "ativo" ? (
+        <div className="ba-aviso" data-tom="critico" role="alert">
+          <p>Desativar a conta de {p.nome}? A pessoa perde o acesso ao app e é desconectada na hora.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={mudando}
+              onClick={() => void alternarConta()}
+              className="ba-botao ba-botao-perigo"
+            >
+              {mudando ? "Salvando…" : "Sim, desativar"}
+            </button>
+            <button type="button" disabled={mudando} onClick={() => setConfirmandoId(null)} className="ba-botao ba-botao-secundario">
+              Cancelar
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {erroConta ? (
+        <div className="ba-aviso" data-tom="critico" role="alert">
+          <p>{erroConta}</p>
+        </div>
+      ) : null}
 
       <AbasFicha
         rotulo="Ficha do paciente"

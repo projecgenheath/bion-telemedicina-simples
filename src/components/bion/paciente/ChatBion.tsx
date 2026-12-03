@@ -1,33 +1,26 @@
 "use client";
 
-import { CODIGO_ACEITE_TERMOS_PENDENTE, ERRO_ACEITE_TERMOS_PENDENTE } from "@/lib/aceite-termos";
 import { textoNota } from "@/lib/medico-exibicao";
-import { ErroBionIa, consultarConsentimentoIa, perguntarBionIa } from "@/lib/bion-ia-cliente";
+import { ErroBionIa, consultarEstadoIa, perguntarBionIa } from "@/lib/bion-ia-cliente";
 import { AVISO_DADOS_PESSOAIS_IA, ehConsentimentoIaPendente } from "@/lib/consentimento-ia";
 import React, { useEffect, useRef, useState } from "react";
 import { useVoltarFecha } from "./useVoltarFecha";
 import { useFocoDialogo } from "./useFocoDialogo";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
   ArrowUp,
   BadgeCheck,
-  CreditCard,
   FileUp,
-  Lock,
   Send,
   ShieldAlert,
   Sparkles,
-  Star,
   Stethoscope,
   X,
 } from "lucide-react";
 import { useBion, type AnamneseResumo } from "@/lib/bion-store";
-import { diasDoAgendamento } from "@/components/bion/agendamento/horarios";
-import { agendaLivreDoMedico } from "./agenda-medico";
-import { checkoutStripeAtivo } from "./pagamento-stripe-cliente";
-import { PagamentoNoApp } from "./PagamentoNoApp";
-import { useDiasBloqueados } from "./useDiasBloqueados";
+import { AssistenteAgendamento, ResumoAgendamento } from "./consultas/AssistenteAgendamento";
+import { PagamentoReservado } from "./consultas/PagamentoReservado";
+import { useAgendamentoPaciente } from "./consultas/useAgendamentoPaciente";
 import {
   type Msg,
   type Etapa,
@@ -54,6 +47,22 @@ import {
 const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
+ * Prazo das requisições do chat (triagem e laudo). Antes o `fetch` não tinha
+ * limite: rota pendurada deixava "Digitando…" para sempre, com o campo travado.
+ */
+const LIMITE_REQUISICAO_MS = 45_000;
+
+function sinalComPrazo() {
+  const ctl = new AbortController();
+  let expirou = false;
+  const t = setTimeout(() => {
+    expirou = true;
+    ctl.abort();
+  }, LIMITE_REQUISICAO_MS);
+  return { signal: ctl.signal, expirou: () => expirou, terminar: () => clearTimeout(t) };
+}
+
+/**
  * BION IA do app do paciente — conversa livre (LLM real) + ações estruturadas:
  *  - Agendar consulta: wizard com PAGAMENTO; o pagamento CONFIRMA a consulta
  *    no agenda e a BION IA conduz a TRIAGEM (anamnese) em storytelling —
@@ -64,9 +73,15 @@ const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", cur
  */
 
 
-/** Mantém o compositor acima do teclado no mobile (visualViewport). */
-function useAcimaDoTeclado(ref: React.RefObject<HTMLElement | null>) {
+/**
+ * Mantém o compositor acima do teclado no mobile (visualViewport).
+ * Depende de `aberto`: o componente devolve `null` enquanto fechado, então o
+ * ref só aponta para o elemento depois que o chat abre. Sem isso o efeito
+ * rodava uma vez com o ref nulo e o campo ficava atrás do teclado.
+ */
+function useAcimaDoTeclado(ref: React.RefObject<HTMLElement | null>, aberto: boolean) {
   useEffect(() => {
+    if (!aberto) return;
     const el = ref.current;
     if (!el || !window.visualViewport) return;
     const vv = window.visualViewport;
@@ -83,7 +98,7 @@ function useAcimaDoTeclado(ref: React.RefObject<HTMLElement | null>) {
       vv.removeEventListener("scroll", ajustar);
       el.style.paddingBottom = "";
     };
-  }, [ref]);
+  }, [ref, aberto]);
 }
 
 export function ChatBion({
@@ -92,6 +107,7 @@ export function ChatBion({
   aoEnviarExame,
   aoAbrirTriagem,
   intencao,
+  onAbrirAgenda,
 }: {
   aberto: boolean;
   onFechar: () => void;
@@ -99,11 +115,12 @@ export function ChatBion({
   aoAbrirTriagem?: (info: { consultaId: string; medico: string; especialidade: string; quando: string }) => void;
   /** "laudo" = aberto por "Enviar novo laudo": entra direto no envio, sem a saudação genérica. */
   intencao?: IntencaoChat;
+  /** Atalho do assistente para a agenda própria do paciente (mesma lógica de agendamento). */
+  onAbrirAgenda?: (inicio: { especialidade?: string | null; medico?: string | null }) => void;
 }) {
   const modoLaudo = intencao === "laudo";
   const {
     sessao,
-    medicos,
     consultas,
     anamneses,
     aplicarEstadoFresco,
@@ -118,22 +135,20 @@ export function ChatBion({
   const [ultimaFalha, setUltimaFalha] = useState<string | null>(null);
   const [entrada, setEntrada] = useState("");
   const [pensando, setPensando] = useState(false);
-  const [etapa, setEtapa] = useState<Etapa>(null);
-  // dia = rótulo exibido ("Hoje", "Amanhã", "D Mês"); diaIso = chave do dia no
-  // fuso da clínica (o rótulo muda de sentido na virada do dia, o ISO não).
-  const [escolha, setEscolha] = useState<{
-    especialidade?: string;
-    medico?: string;
-    dia?: string;
-    diaIso?: string;
-    hora?: string;
-  }>({});
-  const [pagando, setPagando] = useState(false);
-  const [pagamentoConsultaId, setPagamentoConsultaId] = useState<string | null>(null);
-  // F10: o checkout Stripe está ligado NESTE ambiente? O cartão de
-  // confirmação prometia "página segura do Stripe" mesmo no modo simulado,
-  // em que nenhum cartão é pedido. null = ainda consultando a flag.
-  const [stripeAtivo, setStripeAtivo] = useState<boolean | null>(null);
+  // Agendamento: fonte única compartilhada com a tela de agenda (useAgendamentoPaciente).
+  const {
+    etapa,
+    setEtapa,
+    escolha,
+    setEscolha,
+    pagando,
+    pagamentoConsultaId,
+    setPagamentoConsultaId,
+    stripeAtivo,
+    medicosAtivos,
+    agenda: agendaChat,
+    pagarEAgendar: pagarEAgendarCompartilhado,
+  } = useAgendamentoPaciente();
   const [anamneseAtiva, setAnamneseAtiva] = useState<AnamneseAtiva | null>(null);
   const [enviandoLaudo, setEnviandoLaudo] = useState(false);
   // Laudo escolhido aguardando o aceite do aviso de envio à NVIDIA (LGPD).
@@ -146,6 +161,12 @@ export function ChatBion({
   // A IA é opcional: a paciente escolheu "Usar o app sem a IA" (só nesta
   // conversa; o consentimento continua não dado e pode ser ativado depois).
   const [iaRecusada, setIaRecusada] = useState(false);
+  // G-06: falha de rede ao checar o aceite não é "não aceitou" — sem isto,
+  // quem já tinha aceito via o card de aceite e o campo travado sem saída.
+  const [aceiteIndisponivel, setAceiteIndisponivel] = useState(false);
+  // G-05: trava de duplo toque no "Concordo e enviar" do laudo (state atrasa
+  // um render; a ref fecha a corrida do toque duplo).
+  const enviandoLaudoRef = useRef(false);
   // Triagem no chat sem a IA (servidor mandou semIa): aviso + card sob demanda.
   const [triagemSemIa, setTriagemSemIa] = useState(false);
   const [cardTriagemIa, setCardTriagemIa] = useState(false);
@@ -157,22 +178,6 @@ export function ChatBion({
   const inputArquivoRef = useRef<HTMLInputElement>(null);
   const fimRef = useRef<HTMLDivElement>(null);
   const histAnamneseRef = useRef<{ remetente: "usuario" | "ia"; texto: string }[]>([]);
-
-  const medicosAtivos = medicos.filter((m) => m.status === "ativo");
-
-  // Agenda LIVRE do profissional escolhido — a MESMA do fluxo de agendamento
-  // (AgendamentoFluxo): fuso de São Paulo (não o relógio do navegador), sem
-  // horários passados, sem horários já ocupados por consultas conhecidas, sem
-  // horários em que o próprio paciente já tem consulta e sem os dias inteiros
-  // bloqueados pelo médico. O servidor continua validando (409).
-  const medicoEscolhido = escolha.medico ? medicosAtivos.find((m) => m.nome === escolha.medico) : undefined;
-  const { bloqueados, recarregar: recarregarBloqueios } = useDiasBloqueados(medicoEscolhido?.id);
-  // F5: horizonte de 14 dias, o MESMO do fluxo principal (AgendamentoFluxo e
-  // remarcação) — com 7, o chat empurrava para outro médico quem tinha vaga
-  // na semana seguinte com o mesmo profissional.
-  const agendaChat = medicoEscolhido
-    ? diasDoAgendamento(agendaLivreDoMedico(medicoEscolhido, consultas, undefined, 14, bloqueados), consultas)
-    : [];
 
   // Triagens em andamento de consultas confirmadas dentro da janela (retomada)
   const anamnesesPendentes = anamneses
@@ -196,8 +201,16 @@ export function ChatBion({
   useEffect(() => {
     if (!aberto || iaLiberada !== null) return;
     let vivo = true;
-    void consultarConsentimentoIa().then((v) => {
-      if (vivo) setIaLiberada(v);
+    void consultarEstadoIa().then((e) => {
+      if (!vivo) return;
+      if (e.erro) {
+        // G-06: rede/500 não é recusa — mostra "verificar de novo".
+        setAceiteIndisponivel(true);
+        setIaLiberada(false);
+        return;
+      }
+      setAceiteIndisponivel(false);
+      setIaLiberada(e.ia && e.termos);
     });
     return () => {
       vivo = false;
@@ -205,7 +218,9 @@ export function ChatBion({
   }, [aberto, iaLiberada]);
 
   useEffect(() => {
-    fimRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    // M-19: "smooth" a cada delta e a cada segundo atropelava as animações.
+    // O salto instantâneo acompanha o stream sem brigar com ele.
+    fimRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
   }, [mensagens, etapa, pensando, anamneseAtiva, segundosEspera]);
 
 
@@ -215,19 +230,6 @@ export function ChatBion({
       iniciarAgendamento();
     }
   }, [aberto, intencao, etapa, mensagens.length]);
-
-  // F10: ao chegar na confirmação, resolve a flag do checkout (com cache no
-  // módulo) para o cartão dizer a verdade sobre a forma de pagamento.
-  useEffect(() => {
-    if (etapa !== "confirmar" || stripeAtivo !== null) return;
-    let vivo = true;
-    void checkoutStripeAtivo().then((v) => {
-      if (vivo) setStripeAtivo(v);
-    });
-    return () => {
-      vivo = false;
-    };
-  }, [etapa, stripeAtivo]);
 
   useEffect(() => {
     if (!pensando) {
@@ -250,11 +252,13 @@ export function ChatBion({
       setMensagens((m) => [...m, { remetente: "ia", texto: info.avisoPrevio!, tipo: "anamnese" }]);
       histAnamneseRef.current.push({ remetente: "ia", texto: info.avisoPrevio });
     }
+    const prazo = sinalComPrazo();
     try {
       const res = await fetch("/api/anamnese", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ consultaId, historico: [] }),
+        signal: prazo.signal,
       });
       const json = (await res.json()) as RespostaAnamnese;
       if (!res.ok || !json.texto) throw new Error(json.erro ?? "Falha");
@@ -270,10 +274,17 @@ export function ChatBion({
     } catch {
       setMensagens((m) => [
         ...m,
-        { remetente: "ia", texto: "Não consegui iniciar a triagem agora — a conexão com a nuvem falhou. Toque em “Continuar triagem” em instantes.", tipo: "erro" },
+        {
+          remetente: "ia",
+          texto: prazo.expirou()
+            ? "A nuvem demorou demais para responder e eu parei de esperar. Toque em “Continuar triagem” para tentar de novo."
+            : "Não consegui iniciar a triagem agora — a conexão com a nuvem falhou. Toque em “Continuar triagem” em instantes.",
+          tipo: "erro",
+        },
       ]);
       setAnamneseAtiva(null);
     } finally {
+      prazo.terminar();
       setPensando(false);
     }
   };
@@ -311,11 +322,13 @@ export function ChatBion({
     histAnamneseRef.current.push({ remetente: "usuario", texto: t });
     setEntrada("");
     setPensando(true);
+    const prazo = sinalComPrazo();
     try {
       const res = await fetch("/api/anamnese", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ consultaId, mensagem: t, historico: histAnamneseRef.current.slice(-14) }),
+        signal: prazo.signal,
       });
       const json = (await res.json()) as RespostaAnamnese;
       if (!res.ok || !json.texto) throw new Error(json.erro ?? "Falha");
@@ -331,9 +344,16 @@ export function ChatBion({
     } catch {
       setMensagens((m) => [
         ...m,
-        { remetente: "ia", texto: "Não consegui responder agora — a conexão com a nuvem falhou. Tente enviar novamente.", tipo: "erro" },
+        {
+          remetente: "ia",
+          texto: prazo.expirou()
+            ? "A nuvem demorou demais para responder e eu parei de esperar. Envie a resposta de novo."
+            : "Não consegui responder agora — a conexão com a nuvem falhou. Tente enviar novamente.",
+          tipo: "erro",
+        },
       ]);
     } finally {
+      prazo.terminar();
       setPensando(false);
     }
   };
@@ -414,14 +434,19 @@ export function ChatBion({
   };
 
   const aoEscolherArquivo = async (arquivo: File) => {
+    // G-05: toque duplo no "Concordo e enviar" mandava dois POSTs (e duas
+    // bolhas) — a ref fecha a corrida antes do setState.
+    if (enviandoLaudoRef.current) return;
+    enviandoLaudoRef.current = true;
     const emAnamnese = Boolean(anamneseAtiva);
     setEnviandoLaudo(true);
     setMensagens((m) => [...m, { remetente: "usuario", texto: `[Documento anexado] ${arquivo.name}` }]);
+    const prazo = sinalComPrazo();
     try {
       const form = new FormData();
       form.append("arquivo", arquivo);
       form.append(CAMPO_CONSENTIMENTO_IA_EXAME, VERSAO_CONSENTIMENTO_IA_EXAME);
-      const res = await fetch("/api/bion-ia/exame", { method: "POST", body: form });
+      const res = await fetch("/api/bion-ia/exame", { method: "POST", body: form, signal: prazo.signal });
       const json = (await res.json()) as {
         codigo?: string;
         ok?: boolean;
@@ -441,6 +466,9 @@ export function ChatBion({
 
       if (ehConsentimentoIaPendente(res.status, json)) {
         // Nada foi enviado à IA: mostra o card de aceite e reenvia o laudo depois.
+        // G-05: a bolha "[Documento anexado]" sai agora e volta só no reenvio —
+        // antes ela ficava e o aceite criava uma segunda bolha do mesmo arquivo.
+        setMensagens((m) => m.slice(0, -1));
         setAceiteIaPendente({ arquivo });
         setIaLiberada(false);
         return;
@@ -496,8 +524,19 @@ export function ChatBion({
         ]);
       }
     } catch {
-      setMensagens((m) => [...m, { remetente: "ia", texto: "Falha de conexão ao enviar o documento. Tente novamente.", tipo: "erro" }]);
+      setMensagens((m) => [
+        ...m,
+        {
+          remetente: "ia",
+          texto: prazo.expirou()
+            ? "A leitura do laudo demorou demais e eu parei de esperar. Envie o arquivo de novo."
+            : "Falha de conexão ao enviar o documento. Tente novamente.",
+          tipo: "erro",
+        },
+      ]);
     } finally {
+      prazo.terminar();
+      enviandoLaudoRef.current = false;
       setEnviandoLaudo(false);
       if (inputArquivoRef.current) inputArquivoRef.current.value = "";
     }
@@ -505,11 +544,19 @@ export function ChatBion({
 
   /* ------------------------------ agendamento ---------------------------- */
 
-  const enviar = async (texto: string) => {
+  const enviar = async (texto: string, repetir = false) => {
     const t = texto.trim();
     if (!t || pensando) return;
-    const historico = [...mensagens, { remetente: "usuario" as const, texto: t }];
-    setMensagens(historico);
+    // M-20: ao repetir, a bolha de erro anterior sai e o texto do paciente não
+    // é anexado de novo (antes "Tentar de novo" duplicava a pergunta dele).
+    const repetindo = repetir && mensagens[mensagens.length - 1]?.tipo === "erro";
+    const base = repetir
+      ? repetindo
+        ? mensagens.slice(0, -1)
+        : [...mensagens]
+      : [...mensagens, { remetente: "usuario" as const, texto: t }];
+    const historico = [...base];
+    setMensagens(base);
     setEntrada("");
     setPensando(true);
     setUltimaFalha(null);
@@ -607,8 +654,11 @@ export function ChatBion({
     // com o caminho real (deveAbrirWizardAgendamento dá precedência à
     // gestão; ver chat-bion-intencao.ts).
     if (deveAbrirWizardAgendamento(texto) && etapa === null && !anamneseAtiva) {
+      // A pergunta do paciente entra no histórico junto com a fala da IA.
+      // Antes só a fala da IA era adicionada e o que a pessoa digitou sumia.
       setMensagens((m) => [
         ...m,
+        { remetente: "usuario", texto },
         { remetente: "ia", texto: "Claro! Vou te guiar no agendamento. Escolha a especialidade desejada:" },
       ]);
       setEscolha({});
@@ -684,120 +734,21 @@ export function ChatBion({
     setEtapa("especialidade");
   };
 
-  /** Pagamento (simulado) + criação da consulta — o pagamento confirma no agenda. */
+  /** Pagamento + criação da consulta (lógica em useAgendamentoPaciente) — o resultado vira mensagem. */
   const pagarEAgendar = async () => {
-    const { medico, especialidade, diaIso, hora } = escolha;
-    if (!medico || !especialidade || !diaIso || !hora || pagando) return;
-    const medicoRegistro = medicosAtivos.find((m) => m.nome === medico);
-    const medicoId = medicoRegistro?.id;
-    if (!medicoId) {
-      toast.error("Médico não encontrado para o agendamento.");
+    const r = await pagarEAgendarCompartilhado("Agendamento pela BION IA — Cartão");
+    if (!r) return;
+    if (r.tipo === "checkout") {
+      setMensagens((m) => [...m, { remetente: "ia", texto: "Reservei o horário. O cartão abre aqui embaixo, nesta tela. Nada é cobrado até você concluir." }]);
       return;
     }
-    // O horário ainda precisa estar livre (virada do dia, vaga ocupada, dia bloqueado).
-    const diaAtual = agendaChat.find((d) => d.iso === diaIso);
-    if (!diaAtual || !diaAtual.horarios.includes(hora)) {
-      setMensagens((m) => [
-        ...m,
-        { remetente: "ia", texto: "Esse horário não está mais disponível. Escolha outro dia ou horário, por favor.", tipo: "erro" },
-      ]);
-      setEscolha({ especialidade, medico });
-      setEtapa("dia");
+    if (r.tipo === "erro") {
+      if (r.texto === "Médico não encontrado para o agendamento.") toast.error(r.texto);
+      else setMensagens((m) => [...m, { remetente: "ia", texto: r.texto, tipo: "erro" }]);
       return;
     }
-    // Rótulo atual do dia ("Hoje" | "Amanhã" | "D Mês"), formato lido pelo servidor.
-    const dia = diaAtual.rotulo;
-    setPagando(true);
-    // Recusa do servidor (ex.: 409 "O médico não atende neste dia.") — distinta de falha de rede.
-    let recusa: { status: number; erro: string; termos?: boolean } | null = null;
-    try {
-      const res = await fetch("/api/consultas", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          medicoId,
-          data: dia,
-          hora,
-          motivoConsulta: "Agendamento pela BION IA — Cartão",
-          valor: medicoRegistro?.valor ?? 0,
-        }),
-      });
-      const json = ((await res.json().catch(() => null)) ?? {}) as { consultaCriada?: string; erro?: string } & Record<string, unknown>;
-      if (!res.ok || !json.consultaCriada) {
-        recusa = {
-          status: res.status,
-          erro: typeof json.erro === "string" ? json.erro : "",
-          termos: json.codigo === CODIGO_ACEITE_TERMOS_PENDENTE,
-        };
-        throw new Error(recusa.erro || "Falha");
-      }
-      // Contrato delta: resposta contém APENAS a consulta criada (+ anamnese).
-      aplicarDelta(json);
-      // Só cartão: com o checkout ligado, a consulta nasce aguardando
-      // pagamento e o cartão abre nesta tela (o webhook confirma).
-      if (json.pagarComCartao === true && json.consultaCriada) {
-        setPagamentoConsultaId(json.consultaCriada);
-        setMensagens((m) => [
-          ...m,
-          { remetente: "ia", texto: "Reservei o horário. O cartão abre aqui embaixo, nesta tela. Nada é cobrado até você concluir." },
-        ]);
-        setEtapa(null);
-        setEscolha({});
-        return;
-      }
-
-      const quando = rotuloQuando(dia, hora);
-      setMensagens((m) => [
-        ...m,
-        {
-          remetente: "ia",
-          // F10: sem Stripe (modo simulado), nada foi cobrado — a mensagem
-          // não pode dizer "Pagamento confirmado".
-          texto:
-            stripeAtivo === false
-              ? `Consulta marcada em modo de demonstração — nenhum valor foi cobrado. Sua consulta de **${especialidade}** com ${medico} está marcada para ${quando}. A triagem é opcional e abre em cards — fora deste chat.`
-              : `Pagamento confirmado. Sua consulta de **${especialidade}** com ${medico} está marcada para ${quando}. A triagem é opcional e abre em cards — fora deste chat.`,
-          tipo: "sucesso-agendamento",
-        },
-      ]);
-      setEtapa(null);
-      setEscolha({});
-      aoAbrirTriagem?.({
-        consultaId: json.consultaCriada!,
-        medico,
-        especialidade,
-        quando,
-      });
-    } catch {
-      if (recusa?.termos) {
-        // Falta o aceite dos termos vigentes: texto fixo, sem "pagamento"/erro genérico.
-        setMensagens((m) => [...m, { remetente: "ia", texto: ERRO_ACEITE_TERMOS_PENDENTE, tipo: "erro" }]);
-      } else if (recusa?.status === 409) {
-        // Horário/dia recusado (ocupado, dia bloqueado pelo médico…): mostra o
-        // motivo do servidor e volta para a escolha do dia com a agenda atualizada.
-        const motivo = recusa.erro || "Esse horário não está mais disponível.";
-        recarregarBloqueios();
-        setMensagens((m) => [
-          ...m,
-          { remetente: "ia", texto: `${motivo} Escolha outro dia ou horário, por favor — seu pagamento não foi debitado.`, tipo: "erro" },
-        ]);
-        setEscolha({ especialidade, medico });
-        setEtapa("dia");
-      } else if (recusa?.erro) {
-        const motivo = recusa.erro;
-        setMensagens((m) => [
-          ...m,
-          { remetente: "ia", texto: `Não consegui concluir o agendamento: ${motivo} Seu pagamento não foi debitado.`, tipo: "erro" },
-        ]);
-      } else {
-        setMensagens((m) => [
-          ...m,
-          { remetente: "ia", texto: "Não consegui concluir o agendamento agora. Verifique sua conexão e tente novamente — seu pagamento não foi debitado.", tipo: "erro" },
-        ]);
-      }
-    } finally {
-      setPagando(false);
-    }
+    setMensagens((m) => [...m, { remetente: "ia", texto: r.texto, tipo: "sucesso-agendamento" }]);
+    aoAbrirTriagem?.({ consultaId: r.consultaId, medico: r.medico, especialidade: r.especialidade, quando: r.quando });
   };
 
   /* --------------------------- opções do wizard --------------------------- */
@@ -920,14 +871,14 @@ export function ChatBion({
 
   const dialogoRef = useRef<HTMLDivElement>(null);
   const compositorRef = useRef<HTMLDivElement>(null);
-  useAcimaDoTeclado(compositorRef);
+  useAcimaDoTeclado(compositorRef, aberto);
   useVoltarFecha(aberto, onFechar);
   useFocoDialogo(aberto, onFechar, dialogoRef);
 
   if (!aberto) return null;
 
   return (
-    <div ref={dialogoRef} className="bpp-sobreposicao absolute inset-0 z-50 flex flex-col bp-painel" role="dialog" aria-modal="true" aria-label={modoLaudo ? "Enviar laudo para a BION IA" : "Conversa com a BION IA"}>
+    <div ref={dialogoRef} className="bpp-sobreposicao absolute inset-0 z-50 flex flex-col bp-painel bp2-v2 bp2-chat" role="dialog" aria-modal="true" aria-label={modoLaudo ? "Enviar laudo para a BION IA" : "Conversa com a BION IA"}>
       <input
         ref={inputArquivoRef}
         type="file"
@@ -966,9 +917,17 @@ export function ChatBion({
           <div className="flex-1 min-w-0">
             <div className="font-bold text-bion-ink dark:text-bion-paper">BION IA</div>
             <div className={`text-xs font-medium ${iaPausada ? "text-amber-800 dark:text-amber-200" : "text-emerald-800 dark:text-emerald-200"}`}>
-              {/* F11: "responde na hora" prometia instantaneidade que o
-                  backend não promete (respostas típicas de 4–25 s). */}
-              {pensando || enviandoLaudo || pagando ? "Digitando…" : iaPausada ? "IA pausada no momento" : "Online agora"}
+              {/* M-17: o selo só diz "Online agora" quando a IA está liberada de
+                  fato; sem aceite (ou verificando) ele não promete atendimento. */}
+              {pensando || enviandoLaudo || pagando
+                ? "Digitando…"
+                : iaPausada
+                  ? "IA pausada no momento"
+                  : iaLiberada === true
+                    ? "Online agora"
+                    : iaLiberada === null
+                      ? "Verificando…"
+                      : "IA desativada"}
             </div>
           </div>
           <button type="button" onClick={onFechar} aria-label="Fechar conversa" className="rounded-full p-2.5 bp-glass text-bion-ink dark:text-bion-paper">
@@ -979,7 +938,7 @@ export function ChatBion({
       </header>
 
       {/* Mensagens */}
-      <div className="flex-1 overflow-y-auto bp-coluna px-5 py-4 space-y-3">
+      <div className="flex-1 overflow-y-auto bp-coluna px-5 py-4 space-y-3" tabIndex={0} role="log" aria-label="Conversa com a Bion">
         {/* Modo laudo com histórico de outra abertura: cartão fixo de envio no
             topo (a conversa não começou pela mensagem contextual de laudo). */}
         {mostrarCartaoLaudo(intencao, mensagens) ? (
@@ -1019,7 +978,27 @@ export function ChatBion({
         {iaLiberada === false && iaRecusada && !anamneseAtiva ? (
           <AvisoSemIA onAtivar={() => setIaRecusada(false)} />
         ) : null}
-        {iaLiberada === false && !iaRecusada && !anamneseAtiva ? (
+        {iaLiberada === false && aceiteIndisponivel && !iaRecusada && !anamneseAtiva ? (
+          <div className="bp-glass p-4 space-y-2">
+            <p className="text-sm font-semibold text-bion-ink dark:text-bion-paper">
+              Não consegui verificar seu aceite da BION IA
+            </p>
+            <p className="text-xs opacity-80">
+              A conexão falhou ao consultar seu consentimento. Se você já aceitou, o aceite continua salvo — é só verificar de novo.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setAceiteIndisponivel(false);
+                setIaLiberada(null);
+              }}
+              className="bp-acao px-4 py-2.5 rounded-xl text-sm font-bold"
+            >
+              Verificar de novo
+            </button>
+          </div>
+        ) : null}
+        {iaLiberada === false && !aceiteIndisponivel && !iaRecusada && !anamneseAtiva ? (
           <CardAceiteIA
             onRecusar={() => {
               setAceiteIaPendente(null);
@@ -1039,77 +1018,36 @@ export function ChatBion({
         {ultimaFalha && !pensando ? (
           <button
             type="button"
-            onClick={() => void enviar(ultimaFalha)}
+            onClick={() => void enviar(ultimaFalha, true)}
             className="rounded-full px-4 py-2 text-sm font-semibold bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-600/40 dark:border-amber-400/30 w-fit"
           >
             Tentar de novo
           </button>
         ) : null}
 
-        {pagamentoConsultaId ? (
-          <section aria-label="Pagamento da consulta" className="bp-glass p-4">
-            <PagamentoNoApp
-              alvo={{ consultaId: pagamentoConsultaId }}
-              consultaIdVolta={pagamentoConsultaId}
-              onConcluido={() => {
-                setMensagens((m) => [
-                  ...m,
-                  {
-                    remetente: "ia",
-                    texto: "O cartão foi enviado nesta tela. A consulta só fica confirmada quando o pagamento for aceito. Acompanhe em Minhas consultas.",
-                  },
-                ]);
-                setPagamentoConsultaId(null);
-              }}
-            />
-          </section>
-        ) : null}
-
         {/* Confirmação + pagamento do agendamento */}
         {etapa === "confirmar" && (() => {
           const medicoRegistro = medicosAtivos.find((m) => m.nome === escolha.medico);
           return (
-            <div className="bp-glass p-5 text-bion-ink dark:text-bion-paper">
-              <div className="font-bold mb-2">Resumo do agendamento</div>
-              <ul className="text-sm space-y-1 mb-4">
-                <li><strong>Especialidade:</strong> {escolha.especialidade}</li>
-                <li><strong>Profissional:</strong> {escolha.medico}</li>
-                <li><strong>Data:</strong> {escolha.dia} às {escolha.hora}</li>
-                <li><strong>Valor:</strong> {fmtBRL(medicoRegistro?.valor ?? 0)}</li>
-              </ul>
-              <div className="text-xs font-bold uppercase tracking-wide opacity-80 mb-2 inline-flex items-center gap-1.5">
-                <CreditCard className="w-3.5 h-3.5" /> Forma de pagamento
-              </div>
-              {/* F10: o texto acompanha o modo real — Stripe ligado, página
-                  segura; desligado (demonstração), confirmação simulada. */}
-              <p className="text-sm mb-3">
-                {stripeAtivo === false
-                  ? "Demonstração: a confirmação é simulada e nenhum cartão é cobrado."
-                  : "Cartão de crédito, nesta tela. A BION não vê o número. Não aceitamos Pix."}
-              </p>
-              <div className="flex gap-2">
-                <button type="button"
-                  onClick={() => void pagarEAgendar()}
-                  disabled={pagando}
-                  className="bp-acao flex-1 py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-40"
-                >
-                  <Lock className="w-4 h-4" /> {stripeAtivo === false ? `Confirmar ${fmtBRL(medicoRegistro?.valor ?? 0)} (demonstração)` : `Pagar ${fmtBRL(medicoRegistro?.valor ?? 0)} e agendar`}
-                </button>
-                <button type="button"
-                  onClick={() => {
-                    setEtapa(null);
-                    setEscolha({});
-                    setMensagens((m) => [...m, { remetente: "ia", texto: "Sem problemas — o agendamento foi cancelado, nada foi cobrado. Posso ajudar em outra coisa?" }]);
-                  }}
-                  className="rounded-full border border-bion-ink/20 dark:border-white/20 px-5 py-3 text-sm font-semibold text-bion-ink dark:text-bion-paper"
-                >
-                  Cancelar
-                </button>
-              </div>
-              <p className="text-xs opacity-80 mt-2">O pagamento confirma sua consulta. A triagem é opcional e fica disponível até 5 minutos antes do horário.</p>
-            </div>
+            <ResumoAgendamento
+              escolha={escolha}
+              medico={medicoRegistro}
+              valor={medicoRegistro?.valor ?? 0}
+              stripeAtivo={stripeAtivo}
+              pagando={pagando}
+              onPagar={() => void pagarEAgendar()}
+              onCancelar={() => {
+                setEtapa(null);
+                setEscolha({});
+                setMensagens((m) => [...m, { remetente: "ia", texto: "Sem problemas — o agendamento foi cancelado, nada foi cobrado. Posso ajudar em outra coisa?" }]);
+              }}
+            />
           );
         })()}
+
+        {pagamentoConsultaId ? (
+          <PagamentoReservado consultaId={pagamentoConsultaId} onFechar={() => setPagamentoConsultaId(null)} />
+        ) : null}
 
         {/* Etapa documentos da anamnese: caixa de upload */}
         {anamneseAtiva?.etapa === "documentos" && (
@@ -1221,42 +1159,38 @@ export function ChatBion({
         <div ref={fimRef} />
       </div>
 
-        {/* Opções da etapa atual do wizard */}
-        {opcoes && (
-          <div className="bp-glass p-4">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold uppercase tracking-wide text-bion-ink/75 dark:text-bion-paper/75">{opcoes.titulo}</span>
-              {etapa !== "especialidade" && (
-                <button type="button"
-                  onClick={() => {
-                    const anterior: Record<string, Etapa> = { medico: "especialidade", dia: "medico", hora: "dia", confirmar: "hora" };
-                    const volta = (etapa && anterior[etapa]) || null;
-                    if (volta) {
-                      setEtapa(volta);
-                      setEscolha((c) => (volta === "especialidade" ? {} : volta === "medico" ? { especialidade: c.especialidade } : volta === "dia" ? { especialidade: c.especialidade, medico: c.medico } : { ...c, hora: undefined }));
+        {/* Opções da etapa atual do wizard (desenho da agenda do médico) */}
+        {opcoes && etapa && etapa !== "confirmar" && (
+          <div className="bp2-assist-raiz px-5 pb-2">
+            <AssistenteAgendamento
+              etapa={etapa}
+              opcoes={opcoes}
+              medicos={medicosAtivos}
+              escolha={escolha}
+              agenda={agendaChat}
+              onAbrirAgenda={
+                onAbrirAgenda
+                  ? () => {
+                      const inicio = { especialidade: escolha.especialidade, medico: escolha.medico };
+                      setEtapa(null);
+                      setEscolha({});
+                      onAbrirAgenda(inicio);
                     }
-                  }}
-                  className="text-xs font-semibold text-bion-sea dark:text-[#C4B5FD] inline-flex items-center gap-1"
-                >
-                  <ArrowLeft className="w-3 h-3" /> voltar
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {opcoes.opcoes.map((o) => (
-                <button type="button"
-                  key={o.valor}
-                  onClick={() => opcoes.escolher(o.valor)}
-                  className="text-left rounded-2xl bg-white/60 dark:bg-white/8 border border-bion-ink/10 dark:border-white/10 px-4 py-3 text-sm font-semibold text-bion-ink dark:text-bion-paper hover:border-bion-sea/40 transition"
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="truncate">{o.rotulo}</span>
-                    {opcoes.titulo === "Profissional" && <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />}
-                  </div>
-                  {o.sub && <div className="text-xs font-normal opacity-80 mt-0.5">{o.sub}</div>}
-                </button>
-              ))}
-            </div>
+                  : undefined
+              }
+              onVoltar={
+                etapa !== "especialidade"
+                  ? () => {
+                      const anterior: Record<string, Etapa> = { medico: "especialidade", dia: "medico", hora: "dia", confirmar: "hora" };
+                      const volta = (etapa && anterior[etapa]) || null;
+                      if (volta) {
+                        setEtapa(volta);
+                        setEscolha((c) => (volta === "especialidade" ? {} : volta === "medico" ? { especialidade: c.especialidade } : volta === "dia" ? { especialidade: c.especialidade, medico: c.medico } : { ...c, hora: undefined }));
+                      }
+                    }
+                  : undefined
+              }
+            />
           </div>
         )}
 
@@ -1299,7 +1233,15 @@ export function ChatBion({
                 enviarComIntencao(entrada);
               }
             }}
-            placeholder={anamneseAtiva ? "Conte com suas palavras…" : iaLiberada === true ? "Pergunte à BION IA…" : "BION IA desativada"}
+            placeholder={
+              anamneseAtiva
+                ? "Conte com suas palavras…"
+                : iaLiberada === true
+                  ? "Pergunte à BION IA…"
+                  : iaLiberada === null
+                    ? "Verificando seu aceite…"
+                    : "BION IA desativada"
+            }
             aria-label={anamneseAtiva ? "Resposta para a anamnese" : "Mensagem para a BION IA"}
             disabled={pensando || enviandoLaudo || (etapa !== null && !anamneseAtiva) || (!anamneseAtiva && iaLiberada !== true)}
             className="flex-1 bg-transparent outline-none text-sm text-bion-ink dark:text-bion-paper placeholder:text-bion-ink/60 dark:placeholder:text-white/60 disabled:opacity-50"

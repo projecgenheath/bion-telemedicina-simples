@@ -30,6 +30,7 @@ export function ItemResolvivel({ item, agora, onAbrir }: { item: ItemFila; agora
   const { aprovarComDesfazer, desfazerAprovacao } = useAcoesMedico();
   const pendentes = useEnviosPendentes();
   const [folha, setFolha] = useState<null | "aprovar" | "negar" | "chamado" | "desfecho">(null);
+  const [sujo, setSujo] = useState(false);
 
   const medico = ref?.tipo === "medico" ? medicos.find((m) => m.id === ref.id) : undefined;
   const pendenteMedico = medico ? pendentes.has(`medico:${medico.id}`) : false;
@@ -53,7 +54,17 @@ export function ItemResolvivel({ item, agora, onAbrir }: { item: ItemFila; agora
         ))}
         {item.ts ? <span className="text-xs ba-texto-3">{relativo(item.ts, agora)}</span> : null}
         {pendenteMedico ? (
-          <button type="button" className="ba-botao ba-botao-secundario !min-h-8 !px-2 !text-xs" onClick={() => medico && desfazerAprovacao(medico)}>
+          <button
+            type="button"
+            className="ba-botao ba-botao-secundario !min-h-8 !px-2 !text-xs"
+            onClick={(e) => {
+              // O card inteiro também abre o item: sem parar aqui, "Desfazer"
+              // desfazia e abria o sheet ao mesmo tempo.
+              e.stopPropagation();
+              if (medico) void desfazerAprovacao(medico);
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
             Desfazer
           </button>
         ) : null}
@@ -135,15 +146,16 @@ export function ItemResolvivel({ item, agora, onAbrir }: { item: ItemFila; agora
       ) : null}
 
       {folha === "desfecho" && ref.tipo === "desfecho" ? (
-        <SheetAdmin aberto onFechar={() => setFolha(null)} titulo="Corrigir desfecho" descricao={item.titulo}>
+        <SheetAdmin aberto onFechar={() => { setSujo(false); setFolha(null); }} titulo="Corrigir desfecho" descricao={item.titulo} alteracoesPendentes={sujo}>
           <CorrigirDesfecho
             consultaId={ref.id}
-            onVoltar={() => setFolha(null)}
+            onVoltar={() => { setSujo(false); setFolha(null); }}
             onCorrigido={() => {
+              setSujo(false);
               setFolha(null);
               void atualizar();
             }}
-            onSujo={() => {}}
+            onSujo={setSujo}
           />
         </SheetAdmin>
       ) : null}

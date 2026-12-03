@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useBion } from "@/lib/bion-store";
 import type { PainelResposta } from "@/lib/painel-forma";
 import { montarFila, type ItemFila, type EsperasMedicoResposta, type EvolucaoPendenteResposta, type NaoAtendidasResposta, type ReembolsosResposta, type RenovacoesPendentesResposta, type RepassesResposta, type SemDesfechoResposta } from "./metricas";
@@ -41,12 +41,17 @@ const Ctx = createContext<DadosAdmin | null>(null);
 
 async function lerJson<T>(url: string): Promise<{ dados: T | null; erro: string | null }> {
   try {
-    const r = await fetch(url, { credentials: "same-origin", cache: "no-store" });
+    // Prazo: sem ele, uma conexão pendurada deixa o "Atualizar" girando sem fim.
+    const r = await fetch(url, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20000) });
     const j = (await r.json().catch(() => null)) as (T & { erro?: string }) | null;
     if (!r.ok) return { dados: null, erro: j?.erro || `O servidor respondeu ${r.status}.` };
+    // 2xx sem JSON não é sucesso: um proxy/página de login devolvendo HTML com
+    // 200 virava "R$ 0,00" como se fosse verdade. Mesmo teste de recurso.ts.
+    if (j === null) return { dados: null, erro: "O servidor respondeu sem dados. Atualize a página." };
     return { dados: j as T, erro: null };
-  } catch {
-    return { dados: null, erro: "Sem conexão com o servidor." };
+  } catch (e) {
+    const prazo = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    return { dados: null, erro: prazo ? "O servidor não respondeu a tempo." : "Sem conexão com o servidor." };
   }
 }
 
@@ -70,6 +75,10 @@ export function ProvedorDadosAdmin({ children }: { children: ReactNode }) {
   const [painel, setPainel] = useState<Fonte<PainelResposta>>({ dados: null, erro: null, carregando: true });
   const [atualizando, setAtualizando] = useState(false);
   const [erroAtualizar, setErroAtualizar] = useState<string | null>(null);
+  // Trava de reentrância: dois cliques em "Atualizar" (ou "Tentar de novo" em
+  // duas telas) disparavam cargas em paralelo, e a resposta mais lenta podia
+  // sobrescrever a mais nova.
+  const emAtualizacao = useRef(false);
 
   const buscarRotas = useCallback(async () => {
     const [rp, rb, sd, na, es, ep, rn, pn] = await Promise.all([
@@ -98,6 +107,8 @@ export function ProvedorDadosAdmin({ children }: { children: ReactNode }) {
   }, [buscarRotas]);
 
   const atualizar = useCallback(async () => {
+    if (emAtualizacao.current) return;
+    emAtualizacao.current = true;
     setAtualizando(true);
     setErroAtualizar(null);
     try {
@@ -113,6 +124,7 @@ export function ProvedorDadosAdmin({ children }: { children: ReactNode }) {
         );
       }
     } finally {
+      emAtualizacao.current = false;
       setAtualizando(false);
     }
   }, [aplicarEstadoFresco, buscarRotas]);

@@ -324,7 +324,11 @@ export type ResultadoAnonimizacao = {
   arquivosPessoaisRemovidos: number;
   arquivosClinicosPreservados: number;
   loginSupabaseRemovido: boolean;
+  /** "inexistente" ≠ "pendente": só o segundo pede nova tentativa. */
+  loginSupabaseEstado: EstadoRemocaoAuth;
 };
+
+export type EstadoRemocaoAuth = "removido" | "pendente" | "inexistente";
 
 export async function anonimizarPacienteCompleto(pacienteId: string): Promise<ResultadoAnonimizacao> {
   const paciente = await db.user.findFirst({
@@ -635,6 +639,7 @@ export async function anonimizarPacienteCompleto(pacienteId: string): Promise<Re
     arquivosPessoaisRemovidos: pessoaisRemovidos,
     arquivosClinicosPreservados: arquivos.length - pessoaisRemovidos,
     loginSupabaseRemovido,
+    loginSupabaseEstado: !supabaseIdPaciente ? "inexistente" : loginSupabaseRemovido ? "removido" : "pendente",
   };
 }
 
@@ -1027,6 +1032,7 @@ export type ResultadoAnonimizacaoMedico = {
   motivoLimpo: string;
   jaEstavaAnonimizado: boolean;
   loginSupabaseRemovido: boolean;
+  loginSupabaseEstado: EstadoRemocaoAuth;
 };
 
 /**
@@ -1189,5 +1195,11 @@ export async function anonimizarMedicoCompleto(medicoId: string, motivo = ""): P
     : false;
 
   const motivoLimpo = removerNumerosLongosLocal(substituirTermos(motivo, termos, DADO_REMOVIDO_MEDICO));
-  return { apelido, motivoLimpo, jaEstavaAnonimizado, loginSupabaseRemovido };
+  return {
+    apelido,
+    motivoLimpo,
+    jaEstavaAnonimizado,
+    loginSupabaseRemovido,
+    loginSupabaseEstado: !supabaseId ? "inexistente" : loginSupabaseRemovido ? "removido" : "pendente",
+  };
 }

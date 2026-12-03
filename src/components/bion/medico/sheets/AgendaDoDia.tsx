@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { AlertTriangle, Ban, CalendarX2, CheckCircle2, Loader2, LockOpen, UserX, WifiOff } from "lucide-react";
 import { useBion, type Consulta, type Medico } from "@/lib/bion-store";
 import { diaFusoClinica, instanteFusoClinica } from "@/lib/bion-tipos";
@@ -25,6 +26,7 @@ import {
 } from "../metricas";
 import { avisarDadosMedicoAlterados, useBloqueiosAgenda } from "../useDadosMedico";
 import { gradeDeCampos, horariosDoDia, diaSemanaDeIso } from "@/lib/grade-semana";
+import { TEXTO_FALTA_PACIENTE_PLATAFORMA, type ModeloPagamentoWire } from "@/lib/recebimento-modelo";
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const HORIZONTE_DIAS = 14;
@@ -40,7 +42,7 @@ const MOTIVO_BLOQUEIO_MAX = 120;
 type Falha = { consulta: Consulta; erro: string };
 /** Desfecho marcado pela agenda (regras do Alisson, 06/10/2026). */
 type TipoDesfecho = "falta_paciente" | "falha_tecnica";
-type Marcacao = { consultaId: string; tipo: TipoDesfecho; etapa: "confirmar" | "enviando" | "erro" | "feito"; erro?: string };
+type Marcacao = { consultaId: string; tipo: TipoDesfecho; etapa: "confirmar" | "enviando" | "erro" | "feito"; erro?: string; modelo?: ModeloPagamentoWire };
 /** Cancelamento de UMA consulta pelo médico (mesmo PATCH do fluxo do dia, sem a bandeira do dia). */
 type Cancelamento = { consultaId: string; motivo: string; etapa: "confirmar" | "enviando" | "erro" | "feito"; erro?: string };
 type Fase =
@@ -308,6 +310,37 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
   }, []);
   const [marcacao, setMarcacao] = useState<Marcacao | null>(null);
   const [cancelamento, setCancelamento] = useState<Cancelamento | null>(null);
+  // GET do desfecho em andamento: os botões ficam desabilitados enquanto o
+  // modelo de pagamento é confirmado (antes não havia estado de carregamento).
+  const [verificando, setVerificando] = useState<string | null>(null);
+
+  /** GET /api/medico/consultas/[id]/desfecho antes da confirmação: o `modelo` do
+   *  servidor decide o texto (no plataforma a falta do paciente não paga o médico).
+   *  Sem o modelo NA MÃO não abrimos a falta: o texto legado promete um
+   *  recebimento que não existe no modelo plataforma (regra 5 de 21/11). */
+  const pedirDesfecho = async (consultaId: string, tipo: TipoDesfecho) => {
+    if (verificando) return;
+    setVerificando(consultaId);
+    let modelo: ModeloPagamentoWire | undefined;
+    try {
+      const res = await fetch(`/api/medico/consultas/${encodeURIComponent(consultaId)}/desfecho`, {
+        headers: { "Content-Type": "application/json" },
+      });
+      const json = (await res.json().catch(() => null)) as { modelo?: ModeloPagamentoWire } | null;
+      if (res.ok && json?.modelo) modelo = json.modelo;
+    } catch {
+      /* sem modelo: abaixo decide por tipo */
+    } finally {
+      setVerificando(null);
+    }
+    if (!modelo && tipo === "falta_paciente") {
+      toast.error("Não foi possível confirmar o pagamento desta consulta", {
+        description: "Nada foi registrado. Tente de novo para ver o texto certo antes de marcar a falta.",
+      });
+      return;
+    }
+    setMarcacao({ consultaId, tipo, etapa: "confirmar", modelo });
+  };
 
   /** POST /api/medico/consultas/[id]/desfecho — o servidor confere presença, prazo e desfecho. */
   const marcarDesfecho = async (m: Marcacao) => {
@@ -456,7 +489,7 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
             }}
             className={`shrink-0 rounded-2xl px-3 py-2 text-left border disabled:opacity-60 ${
               d.iso === dia
-                ? "border-transparent bg-bion-sea text-white dark:bg-sky-300 dark:text-zinc-950"
+                ? "border-transparent bg-bion-sea text-white dark:bg-[#9dbcf7] dark:text-zinc-950"
                 : "border-bion-ink/15 dark:border-white/15"
             }`}
           >
@@ -538,8 +571,8 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
               desfechos={desfechos}
               marcacao={marcacao}
               cancelamento={cancelamento}
-              ocupado={ocupado || marcacao?.etapa === "enviando" || cancelamento?.etapa === "enviando"}
-              onPedir={(consultaId, tipo) => setMarcacao({ consultaId, tipo, etapa: "confirmar" })}
+              ocupado={ocupado || verificando !== null || marcacao?.etapa === "enviando" || cancelamento?.etapa === "enviando"}
+              onPedir={(consultaId, tipo) => void pedirDesfecho(consultaId, tipo)}
               onConfirmar={(m) => void marcarDesfecho(m)}
               onFechar={() => setMarcacao(null)}
               onPedirCancelar={(consulta) => setCancelamento({ consultaId: consulta.id, motivo: "", etapa: "confirmar" })}
@@ -653,7 +686,7 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
                   className={`py-2.5 rounded-xl text-sm font-bold ${
                     cancela
                       ? "bg-red-700 text-white hover:bg-red-800 dark:bg-red-300 dark:text-zinc-950 dark:hover:bg-red-200"
-                      : "bg-bion-sea text-white dark:bg-sky-300 dark:text-zinc-950"
+                      : "bg-bion-sea text-white dark:bg-[#9dbcf7] dark:text-zinc-950"
                   }`}
                 >
                   {cancela ? "Cancelar e bloquear o dia" : "Bloquear o dia"}
@@ -683,7 +716,7 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
             <button
               type="button"
               onClick={() => void executarDesbloqueio()}
-              className="py-2.5 rounded-xl text-sm font-bold bg-bion-sea text-white dark:bg-sky-300 dark:text-zinc-950"
+              className="py-2.5 rounded-xl text-sm font-bold bg-bion-sea text-white dark:bg-[#9dbcf7] dark:text-zinc-950"
             >
               Desbloquear dia
             </button>
@@ -724,7 +757,7 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
           ) : fase.canceladas || fase.reservasLiberadas ? (
             <p className="text-sm text-bion-ink/75 dark:text-bion-paper/75">Os pacientes foram avisados pelo app.</p>
           ) : null}
-          <button type="button" onClick={() => setFase({ tipo: "lista" })} className="text-sm font-bold text-bion-sea dark:text-sky-300 underline underline-offset-2">
+          <button type="button" onClick={() => setFase({ tipo: "lista" })} className="text-sm font-bold text-bion-sea dark:text-[#9dbcf7] underline underline-offset-2">
             Voltar à agenda
           </button>
         </div>
@@ -816,7 +849,7 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
           ) : !fase.erroReservas ? (
             <p className="text-sm text-bion-ink/75 dark:text-bion-paper/75">Os pacientes foram avisados pelo app.</p>
           ) : null}
-          <button type="button" onClick={() => setFase({ tipo: "lista" })} className="text-sm font-bold text-bion-sea dark:text-sky-300 underline underline-offset-2">
+          <button type="button" onClick={() => setFase({ tipo: "lista" })} className="text-sm font-bold text-bion-sea dark:text-[#9dbcf7] underline underline-offset-2">
             {fase.falhas.length || fase.erroReservas ? "Voltar à agenda (tente de novo o que falhou)" : "Voltar à agenda"}
           </button>
         </div>
@@ -833,11 +866,14 @@ const ROTULO_SLOT: Record<SlotAgenda["estado"], string> = {
   bloqueado: "Bloqueado",
 };
 
+/** Quando a falta do paciente pode ser registrada (não muda entre modelos). */
+const VALIDADE_FALTA = "Vale se você esperou na sala até 15 min depois do horário e o paciente não entrou.";
+
 const TEXTO_DESFECHO: Record<TipoDesfecho, { titulo: string; pergunta: string; efeito: string; feito: string }> = {
   falta_paciente: {
     titulo: "Paciente não compareceu",
     pergunta: "Registrar que o paciente não compareceu?",
-    efeito: "Vale se você esperou na sala até 15 min depois do horário e o paciente não entrou. Você recebe normalmente; o paciente é avisado e pode pedir reembolso em até 7 dias.",
+    efeito: `${VALIDADE_FALTA} Você recebe normalmente; o paciente é avisado e pode pedir reembolso em até 7 dias.`,
     feito: "Falta do paciente registrada. O paciente foi avisado.",
   },
   falha_tecnica: {
@@ -879,7 +915,7 @@ function LinhaSlot({
 }) {
   const cor =
     slot.estado === "ocupado"
-      ? "bg-bion-sea text-white dark:bg-sky-300 dark:text-zinc-950"
+      ? "bg-bion-sea text-white dark:bg-[#9dbcf7] dark:text-zinc-950"
       : slot.estado === "reservado"
         ? "bg-amber-500/20 text-amber-900 dark:text-amber-100"
         : "bg-bion-ink/8 dark:bg-white/10";
@@ -912,6 +948,10 @@ function LinhaSlot({
         // código morto dentro da expressão.
         if (m && (m.etapa === "confirmar" || m.etapa === "enviando" || m.etapa === "erro")) {
           const t = TEXTO_DESFECHO[m.tipo];
+          // Modelo plataforma: a falta do paciente não paga o médico (regra 5 de 21/11).
+          const efeito = m.tipo === "falta_paciente" && m.modelo === "plataforma"
+            ? `${VALIDADE_FALTA} ${TEXTO_FALTA_PACIENTE_PLATAFORMA}`
+            : t.efeito;
           return (
             <div
               key={c.id}
@@ -924,7 +964,7 @@ function LinhaSlot({
                 {t.pergunta} <span className="font-semibold">({c.paciente}, {horaClinica(c.dataISO ?? c.ts)})</span>
               </p>
               <p id={`bm-desfecho-texto-${c.id}`} className="text-xs text-bion-ink/75 dark:text-bion-paper/75">
-                {t.efeito} Não dá para desfazer.
+                {efeito} Não dá para desfazer.
               </p>
               {m.etapa === "erro" ? (
                 <p className="text-xs font-semibold text-red-700 dark:text-red-300" role="alert">{m.erro}</p>
@@ -945,7 +985,7 @@ function LinhaSlot({
                   className={`py-2 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 ${
                     m.tipo === "falha_tecnica"
                       ? "bg-amber-700 text-white dark:bg-amber-300 dark:text-zinc-950"
-                      : "bg-bion-sea text-white dark:bg-sky-300 dark:text-zinc-950"
+                      : "bg-bion-sea text-white dark:bg-[#9dbcf7] dark:text-zinc-950"
                   }`}
                 >
                   {m.etapa === "enviando" ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden /> : null}

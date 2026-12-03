@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle2, Eye, Lock, Wallet } from "lucide-react";
 import { TelaModulo } from "../ui/TelaModulo";
 import { EstadoErro, EstadoVazio, Esqueleto } from "../ui/Estados";
@@ -23,17 +23,23 @@ const ABAS: { id: Aba; rotulo: string }[] = [
   { id: "chargebacks", rotulo: "Chargebacks" },
 ];
 
+/** Aba válida da URL; qualquer outra coisa cai em "A pagar". */
+function abaDaUrl(v: string | null): Aba {
+  return v === "hoje" || v === "pagos" || v === "chargebacks" ? v : "apagar";
+}
+
 /**
  * Repasses aos médicos (só admin): prévia de hoje, a pagar (fechados) e pagos.
- * O detalhe abre por ?repasse=ID (a Fila do Centro de Comando leva direto a ele).
+ * O detalhe abre por ?repasse=ID (a Fila do Centro de Comando leva direto a ele)
+ * e a aba mora em ?aba=: recarregar mantém onde a pessoa estava e o Voltar
+ * devolve a aba/detalhe anterior.
  * Pagar é sempre pelo passo a passo do detalhe, nunca por gesto.
  */
 export function RepassesModulo() {
-  const router = useRouter();
   const params = useSearchParams();
-  const idAberto = params.get("repasse");
   const { agora, atualizar } = useDadosAdmin();
-  const [aba, setAba] = useState<Aba>(params.get("aba") === "hoje" ? "hoje" : params.get("aba") === "pagos" ? "pagos" : params.get("aba") === "chargebacks" ? "chargebacks" : "apagar");
+  const aba: Aba = abaDaUrl(params.get("aba"));
+  const idAberto = params.get("repasse");
   const [fechando, setFechando] = useState(false);
 
   const fechados = useRecurso<RespostaLista>("/api/admin/repasses?status=fechado");
@@ -46,8 +52,30 @@ export function RepassesModulo() {
     previa.recarregar();
     void atualizar();
   };
-  const abrir = (id: string) => router.replace(`/admin-repasses?repasse=${encodeURIComponent(id)}`, { scroll: false });
-  const fecharDetalhe = () => router.replace("/admin-repasses", { scroll: false });
+  /** Escreve aba/detalhe na URL sem pedir nada ao servidor. */
+  const escreverUrl = (prox: { aba?: Aba; repasse?: string | null }, modo: "push" | "replace") => {
+    const u = new URLSearchParams();
+    u.set("aba", prox.aba ?? aba);
+    const rep = prox.repasse === undefined ? idAberto : prox.repasse;
+    if (rep) u.set("repasse", rep);
+    window.history[modo === "push" ? "pushState" : "replaceState"](null, "", `/admin-repasses?${u.toString()}`);
+  };
+  // O detalhe empilha uma entrada; fechar precisa consumi-la, senão o Voltar
+  // seguinte cai numa URL idêntica e parece travado.
+  const detalheEmpilhado = useRef(false);
+  const abrir = (id: string) => {
+    detalheEmpilhado.current = true;
+    escreverUrl({ repasse: id }, "push");
+  };
+  const fecharDetalhe = () => {
+    if (detalheEmpilhado.current) {
+      detalheEmpilhado.current = false;
+      window.history.back();
+      return;
+    }
+    escreverUrl({ repasse: null }, "replace");
+  };
+  const irParaAba = (nova: Aba) => escreverUrl({ aba: nova, repasse: null }, "push");
 
   const teclaAbas = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = ABAS.findIndex((a) => a.id === aba);
@@ -55,12 +83,15 @@ export function RepassesModulo() {
     if (prox == null) return;
     e.preventDefault();
     const nova = ABAS[(prox + ABAS.length) % ABAS.length].id;
-    setAba(nova);
+    irParaAba(nova);
     document.getElementById(`aba-${nova}`)?.focus();
   };
 
   const total = fechados.dados?.total ?? 0;
-  const bloqueados = (fechados.dados?.repasses ?? []).filter((r) => !r.recebimento || r.recebimento.cnpjDivergente).length;
+  // Contagem do servidor (todos os repasses); a lista da tela para em 200.
+  const bloqueados = fechados.dados?.avisos
+    ? fechados.dados.avisos.semChave + fechados.dados.avisos.cnpjDivergente
+    : (fechados.dados?.repasses ?? []).filter((r) => !r.recebimento || r.recebimento.cnpjDivergente).length;
 
   return (
     <TelaModulo
@@ -69,6 +100,8 @@ export function RepassesModulo() {
       subtitulo="Prévia de hoje, a pagar e pagos"
       onAtualizar={recarregarTudo}
       atualizando={fechados.carregando}
+      erroAtualizar={fechados.dados ? fechados.erro : null}
+      onTentarDeNovo={recarregarTudo}
       ferramentas={
         <div className="ba-animar space-y-3">
           <div className="ba-card flex flex-wrap items-center gap-3" data-tom="dinheiro" data-denso="true">
@@ -104,7 +137,7 @@ export function RepassesModulo() {
                 aria-selected={aba === a.id}
                 aria-controls={`painel-${a.id}`}
                 tabIndex={aba === a.id ? 0 : -1}
-                onClick={() => setAba(a.id)}
+                onClick={() => irParaAba(a.id)}
                 className="ba-aba"
               >
                 {a.rotulo}
@@ -129,7 +162,7 @@ export function RepassesModulo() {
         competenciaPadrao={fechados.dados?.competenciaPadraoParaFechar ?? previa.dados?.competenciaPadraoParaFechar ?? null}
         onFechar={() => {
           setFechando(false);
-          setAba("apagar");
+          escreverUrl({ aba: "apagar", repasse: null }, "replace");
         }}
         onFechou={recarregarTudo}
       />
@@ -154,7 +187,7 @@ function AbaHoje({ r, agora }: { r: Recurso<RespostaPrevia>; agora: number }) {
         <Eye className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
         <p>
           <b>Prévia: nada foi fechado.</b> É o que entraria se o dia fosse fechado agora ({brl(soma)} em {previas.length}{" "}
-          {previas.length === 1 ? "médico" : "médicos"}). O fechamento automático é às 23:00; até lá os valores podem mudar.
+          {previas.length === 1 ? "médico" : "médicos"}).Esta é a prévia do modelo PIX antigo: desde 21/11 o médico recebe por transferência Stripe após a consulta realizada.
         </p>
       </div>
       {previas.length === 0 ? (
@@ -197,6 +230,12 @@ function AbaLista({ r, agora, tipo, onAbrir }: { r: Recurso<RespostaLista>; agor
   const grupos = agruparPorCompetencia(lista);
   return (
     <div className="space-y-5">
+      {lista.length < r.dados.total ? (
+        // A rota devolve no máximo 200 linhas; o card do topo soma TODAS.
+        <p className="ba-aviso" data-tom="atencao" role="status">
+          Mostrando {lista.length} de {r.dados.total} repasses (a lista para em 200). Os valores e as contagens do topo somam todos.
+        </p>
+      ) : null}
       {grupos.map((g) => {
         const soma = g.itens.reduce((s, x) => s + x.liquidoCentavos, 0);
         return (

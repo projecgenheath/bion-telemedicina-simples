@@ -8,6 +8,7 @@ import { instanteFusoClinica } from "./bion-tipos";
 import {
   chaveDiaClinica,
   diaCombina,
+  diaSemanaClinica,
   feitoVigente,
   instanteOcorrencia,
   lembreteDevido,
@@ -36,6 +37,15 @@ const SAB = 7; // sábado 07/11/2026
 /* ------------------------------ chave do dia ------------------------------ */
 igual("chave: madrugada ainda é o mesmo dia", chaveDiaClinica(em(QUA, 0, 30)), "2026-11-04");
 igual("chave: noite do dia anterior", chaveDiaClinica(em(3, 23, 30)), "2026-11-03");
+
+/* --------------------------- dia da semana (M-35) -------------------------- */
+// A tela do paciente usava new Date().getDay(), que segue o fuso do aparelho.
+igual("dia da semana na clínica: quarta", diaSemanaClinica(em(QUA, 8)), 3);
+igual("dia da semana na clínica: sábado", diaSemanaClinica(em(SAB, 8)), 6);
+// 05/11/2026 02:00 UTC = 04/11 23:00 em São Paulo: ainda quarta.
+igual("23h em SP ainda é quarta", diaSemanaClinica(new Date("2026-11-05T02:00:00Z")), 3);
+// 05/11/2026 03:00 UTC = 05/11 00:00 em São Paulo: já quinta.
+igual("0h em SP já é quinta", diaSemanaClinica(new Date("2026-11-05T03:00:00Z")), 4);
 
 /* ------------------------------ feito vigente ------------------------------ */
 igual("feito hoje de manhã vale à noite", feitoVigente(true, em(QUA, 8), em(QUA, 23)), true);

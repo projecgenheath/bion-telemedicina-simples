@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, CalendarX2, Info, ListFilter, Pencil, Search } from "lucide-react";
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { CalendarDays, CalendarX2, Info, ListFilter, Pencil } from "lucide-react";
 import { useBion, type Consulta } from "@/lib/bion-store";
+import { CampoBusca } from "../ui/CampoBusca";
 import { TelaModulo } from "../ui/TelaModulo";
 import { TabelaAdmin, type ColunaAdmin } from "../ui/TabelaAdmin";
 import { CardDeslizavel } from "../ui/CardDeslizavel";
@@ -17,7 +18,7 @@ import { brl, hora as horaDe, rotuloDia } from "../tempo";
 import { centavosDoValor } from "../metricas";
 import { DetalheConsulta } from "./DetalheConsulta";
 import { ReembolsosPainel } from "./ReembolsosPainel";
-import { FILTROS_PADRAO, ROTULO_TIPO_ATENDIMENTO, STATUS_FILTRO, TIPO_FILTRO, agruparPorDia, chipsConsulta, filtrarConsultas, podeCancelar, resumoAgenda, type Filtros, type Periodo } from "./agenda";
+import { ROTULO_TIPO_ATENDIMENTO, STATUS_FILTRO, TIPO_FILTRO, agruparPorDia, chipsConsulta, filtrarConsultas, filtrosDaUrl, podeCancelar, resumoAgenda, urlAgenda, type Filtros, type Periodo } from "./agenda";
 
 type Aba = "agenda" | "reembolsos";
 const PAGINA = 60;
@@ -34,40 +35,93 @@ const PERIODOS: { id: Periodo; rotulo: string }[] = [
  * Agendamentos do admin (Torre BION): agenda real do app (linha do tempo no
  * celular, tabela no desktop), editar/remarcar com médico por id e horários
  * livres, cancelar com confirmação e a aba de pedidos de reembolso.
- * ?aba=reembolsos abre a aba; ?consulta=ID abre o detalhe (com &acao=desfecho,
- * direto no "Corrigir desfecho").
+ * O estado da tela mora na URL (?aba=reembolsos, ?consulta=ID, &acao=desfecho,
+ * ?busca=&status=&pago=&tipo=&medico=&periodo=): recarregar mantém os filtros
+ * e o Voltar do navegador fecha o detalhe ou desfaz o último filtro.
+ * A URL é escrita com a History API nativa, sem ida ao servidor.
  */
 export function AgendamentosModulo() {
-  const router = useRouter();
   const params = useSearchParams();
   const { consultas, medicos } = useBion();
   const { agora, atualizar, atualizando, erroAtualizar, reembolsos } = useDadosAdmin();
   const largo = useLargo();
   const aba: Aba = params.get("aba") === "reembolsos" ? "reembolsos" : "agenda";
   const idAberto = params.get("consulta");
-  // ?acao=desfecho (vindo da Fila "Sem desfecho") abre direto o "Corrigir desfecho".
-  const acaoUrl = params.get("acao") === "desfecho" ? "desfecho" : null;
+  // ?acao=desfecho (vindo da Fila "Sem desfecho") abre direto o "Corrigir
+  // desfecho" — mas só para a consulta que veio junto no mesmo link. Guardar
+  // o par (id + ação) evita abrir o desfecho da consulta anterior enquanto o
+  // router.replace da próxima navegação ainda não concluiu.
+  const acaoNaUrl: "desfecho" | null = params.get("acao") === "desfecho" ? "desfecho" : null;
+  const acaoConsulta = acaoNaUrl ? params.get("consulta") : null;
+  const [acaoId, setAcaoId] = useState<string | null>(acaoConsulta);
+  const [acaoUrlVista, setAcaoUrlVista] = useState<string | null>(acaoConsulta);
+  // Ação nova chegou pela URL (link da Fila com a tela já montada): adota no
+  // render, o padrão do React para "estado derivado de prop que mudou".
+  if (acaoConsulta !== acaoUrlVista) {
+    setAcaoUrlVista(acaoConsulta);
+    setAcaoId(acaoConsulta);
+  }
   const [modoEscolhido, setModoInicial] = useState<"detalhe" | "editar" | "cancelar">("detalhe");
-  const modoInicial = acaoUrl ?? modoEscolhido;
-  const [filtros, setFiltros] = useState<Filtros>(FILTROS_PADRAO);
+  const modoInicial = acaoId && acaoId === idAberto ? "desfecho" : modoEscolhido;
+  // Filtros também vêm da URL. Igualam-se por urlAgenda (mesmos filtros =
+  // mesma chave), então trocar só o detalhe não mexe nos filtros.
+  const filtrosUrl = filtrosDaUrl(params);
+  const chaveDaUrl = urlAgenda(filtrosUrl);
+  const [filtros, setFiltros] = useState<Filtros>(filtrosUrl);
+  const [chaveVista, setChaveVista] = useState(chaveDaUrl);
   const [limite, setLimite] = useState(PAGINA);
+  if (chaveDaUrl !== chaveVista) {
+    setChaveVista(chaveDaUrl);
+    setFiltros(filtrosUrl);
+    setLimite(PAGINA);
+  }
 
-  const irPara = (p: { aba?: Aba; consulta?: string | null }) => {
-    const q = new URLSearchParams();
-    const a = p.aba ?? aba;
-    if (a === "reembolsos") q.set("aba", "reembolsos");
-    const c = p.consulta === undefined ? idAberto : p.consulta;
-    if (c) q.set("consulta", c);
-    const s = q.toString();
-    router.replace(`/admin-agendamentos${s ? `?${s}` : ""}`, { scroll: false });
+  /** Escreve o estado na URL sem pedir nada ao servidor. */
+  const escreverUrl = (
+    prox: { aba?: Aba; consulta?: string | null; filtros?: Filtros; acao?: "desfecho" | null },
+    modo: "push" | "replace",
+  ) => {
+    const destino = urlAgenda(prox.filtros ?? filtros, {
+      aba: prox.aba ?? aba,
+      consulta: prox.consulta === undefined ? idAberto : prox.consulta,
+      acao: prox.acao !== undefined ? prox.acao : prox.consulta === undefined ? acaoNaUrl : null,
+    });
+    window.history[modo === "push" ? "pushState" : "replaceState"](null, "", destino);
   };
+  // `abrir` empilha uma entrada de histórico; fechar precisa consumi-la. Com
+  // replaceState, a entrada do detalhe ficava no lugar e o Voltar seguinte caía
+  // numa URL idêntica: a tela não mudava e o Voltar parecia travado.
+  const detalheEmpilhado = useRef(false);
+
   const abrir = (c: Consulta, modo: "detalhe" | "editar" | "cancelar" = "detalhe") => {
+    // Escolha explícita na lista: a ação que veio da URL não vale mais.
+    setAcaoId(null);
     setModoInicial(modo);
-    irPara({ consulta: c.id });
+    // push: o Voltar do navegador fecha o detalhe em vez de sair da tela.
+    detalheEmpilhado.current = true;
+    escreverUrl({ consulta: c.id, acao: null }, "push");
+  };
+  const fecharDetalhe = () => {
+    setAcaoId(null);
+    if (detalheEmpilhado.current) {
+      // Volta de verdade, consumindo a entrada empilhada.
+      detalheEmpilhado.current = false;
+      window.history.back();
+      return;
+    }
+    escreverUrl({ consulta: null, acao: null }, "replace");
+  };
+  const irParaAba = (nova: Aba) => {
+    escreverUrl({ aba: nova, consulta: null, acao: null }, "push");
   };
   const mudarFiltro = (f: Partial<Filtros>) => {
-    setFiltros((x) => ({ ...x, ...f }));
+    const proximos = { ...filtros, ...f };
+    setFiltros(proximos);
     setLimite(PAGINA);
+    // Digitar na busca não cria uma entrada por letra; trocar um seletor cria,
+    // para o Voltar devolver o filtro anterior.
+    const soBusca = Object.keys(f).length === 1 && f.busca !== undefined;
+    escreverUrl({ filtros: proximos }, soBusca ? "replace" : "push");
   };
 
   const lista = useMemo(() => filtrarConsultas(consultas, filtros, agora), [consultas, filtros, agora]);
@@ -80,7 +134,7 @@ export function AgendamentosModulo() {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
     const nova: Aba = aba === "agenda" ? "reembolsos" : "agenda";
-    irPara({ aba: nova, consulta: null });
+    irParaAba(nova);
     document.getElementById(`aba-${nova}`)?.focus();
   };
 
@@ -94,7 +148,7 @@ export function AgendamentosModulo() {
       erroAtualizar={erroAtualizar}
       onTentarDeNovo={() => void atualizar()}
       ferramentas={
-        <div className="space-y- ba-animar 3">
+        <div className="ba-animar space-y-3">
           <div role="tablist" aria-label="Agendamentos" className="ba-abas" onKeyDown={teclaAbas}>
             {(["agenda", "reembolsos"] as Aba[]).map((a) => (
               <button
@@ -103,9 +157,9 @@ export function AgendamentosModulo() {
                 type="button"
                 role="tab"
                 aria-selected={aba === a}
-                aria-controls={`painel-${a}`}
+                aria-controls={aba === a ? `painel-${a}` : undefined}
                 tabIndex={aba === a ? 0 : -1}
-                onClick={() => irPara({ aba: a, consulta: null })}
+                onClick={() => irParaAba(a)}
                 className="ba-aba"
               >
                 {a === "agenda" ? "Agenda" : "Reembolsos"}
@@ -137,7 +191,7 @@ export function AgendamentosModulo() {
             {consultas.length >= LIMITE_BOOTSTRAP ? (
               <div className="ba-aviso" data-tom="atencao">
                 <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-                <p>O servidor carrega no máximo {LIMITE_BOOTSTRAP} consultas para o admin. Pode haver consultas que não aparecem aqui.</p>
+                <p>O servidor carrega no máximo {LIMITE_BOOTSTRAP} consultas — as mais recentes. Consultas muito antigas podem não aparecer aqui.</p>
               </div>
             ) : null}
             <p className="text-sm ba-texto-2" aria-live="polite">
@@ -161,7 +215,13 @@ export function AgendamentosModulo() {
           </>
         )}
       </div>
-      <DetalheConsulta id={aba === "agenda" ? idAberto : null} agora={agora} modoInicial={modoInicial} onFechar={() => irPara({ consulta: null })} />
+      <DetalheConsulta
+        id={aba === "agenda" ? idAberto : null}
+        agora={agora}
+        modoInicial={modoInicial}
+        onFechar={fecharDetalhe}
+        hrefConsulta={(id) => urlAgenda(filtros, { aba, consulta: id })}
+      />
     </TelaModulo>
   );
 }
@@ -219,18 +279,13 @@ function BarraFiltros({ filtros, onMudar, medicos }: { filtros: Filtros; onMudar
   return (
     <div className="space-y-2">
       <div className="flex flex-col lg:flex-row gap-2">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <label className="relative flex-1 min-w-0">
-            <span className="sr-only">Buscar por paciente, médico ou especialidade</span>
-            <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 ba-texto-3" aria-hidden />
-            <input
-              type="search"
-              value={filtros.busca}
-              onChange={(e) => onMudar({ busca: e.target.value })}
-              placeholder="Buscar paciente, médico ou especialidade"
-              className="ba-entrada !pl-10"
-            />
-          </label>
+        <div className="flex flex-col gap-2 min-w-0 flex-1 sm:flex-row sm:items-center">
+          <CampoBusca
+            valor={filtros.busca}
+            onChange={(v) => onMudar({ busca: v })}
+            dica="Buscar paciente, médico ou especialidade"
+            rotulo="Buscar por paciente, médico ou especialidade"
+          />
           {!largo ? (
             <button
               type="button"
@@ -245,7 +300,7 @@ function BarraFiltros({ filtros, onMudar, medicos }: { filtros: Filtros; onMudar
             </button>
           ) : null}
         </div>
-        <div role="group" aria-label="Período" className="ba-abas self-start overflow-x-auto max-w-full">
+        <div role="group" aria-label="Período" className="ba-abas self-start max-w-full">
           {PERIODOS.map((p) => (
             <button key={p.id} type="button" aria-pressed={filtros.periodo === p.id} onClick={() => onMudar({ periodo: p.id })} className="ba-aba !min-h-11 shrink-0">
               {p.rotulo}

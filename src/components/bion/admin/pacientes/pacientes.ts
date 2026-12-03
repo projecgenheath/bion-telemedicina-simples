@@ -43,7 +43,19 @@ export function contarSituacoes(pacientes: PacienteRegistro[]): Record<FiltroSit
 
 const soDigitos = (t: string) => t.replace(/\D/g, "");
 
-/** Busca por nome (sem acento), e-mail ou CPF (com ou sem pontuação). */
+/** CPF no painel do admin chega mascarado ("***.456.789-**"): o cliente só
+ *  conhece os 6 dígitos do meio. É com eles que a busca por CPF compara —
+ *  inclusive quando o operador cola o CPF completo. Termos com menos de 6
+ *  dígitos não buscam por CPF: antes, 3 dígitos casavam o miolo de OUTRO
+ *  paciente e a lista mostrava a pessoa errada. */
+export function cpfDoAdminCombina(cpf: string, digitos: string): boolean {
+  const d = soDigitos(cpf);
+  const miolo = d.length === 11 ? d.slice(3, 9) : d;
+  if (miolo.length !== 6 || digitos.length < 6) return false;
+  return digitos.length === 11 ? digitos.slice(3, 9) === miolo : digitos === miolo;
+}
+
+/** Busca por nome (sem acento), e-mail ou CPF (completo ou os 6 do meio). */
 export function filtrarPacientes(pacientes: PacienteRegistro[], busca: string, situacao: FiltroSituacao): PacienteRegistro[] {
   const termo = normalizar(busca);
   const digitos = soDigitos(busca);
@@ -52,7 +64,7 @@ export function filtrarPacientes(pacientes: PacienteRegistro[], busca: string, s
     .filter((p) => {
       if (!termo) return true;
       if (normalizar(`${p.nome} ${p.email}`).includes(termo)) return true;
-      return digitos.length >= 3 && soDigitos(p.cpf).includes(digitos);
+      return cpfDoAdminCombina(p.cpf, digitos);
     })
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR") || a.id.localeCompare(b.id));
 }
@@ -147,7 +159,7 @@ export type FormPaciente = {
   email: string;
   telefone: string;
   cpf: string;
-  idade: number;
+  idade: number | "";
   /** "AAAA-MM-DD" ou "" (sem data). */
   dataNascimento: string;
   genero: string;
@@ -160,9 +172,13 @@ export const FORM_PACIENTE_VAZIO: FormPaciente = {
   email: "",
   telefone: "",
   cpf: "",
-  idade: 30,
+  // Idade começa VAZIA (não 30): um valor plausível que ninguém digitou
+  // virava dado clínico errado sem aparecer. A validação exige idade ou data.
+  idade: "",
   dataNascimento: "",
-  genero: "Feminino",
+  // Gênero começa vazio: "Feminino" gravava dado demográfico que ninguém
+  // escolheu.
+  genero: "",
   convenio: "Particular",
   status: "ativo",
 };
@@ -190,7 +206,10 @@ export function validarFormPaciente(f: FormPaciente, cadastro: boolean): Partial
   const e: Partial<Record<keyof FormPaciente, string>> = {};
   if (!f.nome.trim()) e.nome = "Informe o nome.";
   if (cadastro && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = "Informe um e-mail válido (vira o login).";
-  if (!f.dataNascimento && (!Number.isFinite(f.idade) || f.idade < 0 || f.idade > 130)) e.idade = "Idade entre 0 e 130.";
+  if (!f.dataNascimento) {
+    if (f.idade === "") e.idade = "Informe a idade ou a data de nascimento.";
+    else if (!Number.isFinite(f.idade) || f.idade < 0 || f.idade > 130) e.idade = "Idade entre 0 e 130.";
+  }
   return e;
 }
 
@@ -201,7 +220,7 @@ export function corpoCadastroPaciente(f: FormPaciente): Record<string, unknown> 
     email: f.email.trim(),
     telefone: f.telefone.trim(),
     cpf: f.cpf.trim(),
-    idade: f.idade,
+    idade: typeof f.idade === "number" ? f.idade : 0,
     ...(f.dataNascimento ? { dataNascimento: f.dataNascimento } : {}),
     genero: f.genero,
     convenio: f.convenio,
@@ -243,8 +262,10 @@ export function corpoDesfazerPaciente(antes: PacienteRegistro, corpo: Record<str
     if (antes.piiMascarado && CAMPOS_MASCARADOS.includes(k as (typeof CAMPOS_MASCARADOS)[number])) continue;
     out[k] = valorOriginal(k as CampoEditavel, antes);
   }
-  // Mexer na data muda a idade derivada no servidor: devolver também a idade de antes.
-  if ("dataNascimento" in corpo && !("idade" in out)) out.idade = antes.idade;
+  // Mexer na data muda a idade derivada no servidor: devolver também a idade
+  // de antes — mas só quando a data realmente volta (com PII mascarada ela
+  // fica de fora, e mandar só a idade mexeria no cadastro sem motivo).
+  if ("dataNascimento" in out && !("idade" in out)) out.idade = antes.idade;
   return out;
 }
 

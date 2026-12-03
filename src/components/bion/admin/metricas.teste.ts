@@ -53,7 +53,7 @@ igual("a realizar", r.agendadas, 4);
 igual("concluídas", r.concluidas, 1);
 igual("canceladas", r.canceladas, 1);
 igual("aguardando reagendamento", r.reagendar, 1);
-igual("agora ± 30 min", r.aoVivo.map((c) => c.id), ["c2", "c3"]);
+igual("em andamento: janela de 30 min + quem está na sala", r.aoVivo.map((c) => c.id), ["c2", "c3", "c4"]);
 igual("próximas em ordem", r.proximas.map((c) => c.id), ["c2", "c3", "c4", "c7"]);
 igual("pagas (sem canceladas)", r.pagas, 2);
 igual("bruto pago em centavos", r.brutoPagoCentavos, 25050);

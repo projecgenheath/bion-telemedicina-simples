@@ -56,12 +56,24 @@ beforeEach(() => {
   };
 });
 
-test("admin: valor fora da faixa, de tipo errado ou zero → 400 sem gravar", async () => {
-  for (const valor of [-10, 0, 5001, "150", Number.NaN]) {
+test("admin: valor de tipo errado, negativo ou zero → 400 sem gravar", async () => {
+  for (const valor of [-10, 0, "150", Number.NaN]) {
     const r = await chamar({ acao: "atualizar", valor });
     expect(r.status).toBe(400);
   }
   expect(gravacoes.length).toBe(0);
+});
+
+// Decisão do Alisson em 29/11: não existe preço mínimo nem máximo. A faixa
+// fixa 1..5000 foi removida (PR #269); só zero/negativo/não numérico recusam.
+test("admin: preço sem teto nem piso grava 5001 e 99999.99", async () => {
+  for (const valor of [5001, 99999.99]) {
+    gravacoes = [];
+    const r = await chamar({ acao: "atualizar", valor });
+    expect(r.status).toBe(200);
+    const perfil = gravacoes.find((g) => g.modelo === "perfilMedico")?.data as Record<string, unknown>;
+    expect(perfil).toMatchObject({ valor });
+  }
 });
 
 test("admin: nome/CRM/especialidade em branco ou de tipo errado → 400 sem gravar", async () => {

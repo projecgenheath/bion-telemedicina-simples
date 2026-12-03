@@ -13,6 +13,9 @@ import {
   normalizarCnpj,
   type DadosPessoaisMedico,
 } from "../dados-pessoais";
+// Módulo PURO (sem "server-only"): o mesmo validador do servidor roda aqui
+// para o erro aparecer antes do PATCH. O servidor continua sendo a autoridade.
+import { validarTelefone } from "@/lib/server/validar-perfil";
 import { Campo, SheetMedico } from "./SheetMedico";
 
 type CampoForm = "dataNascimento" | "genero" | "telefone" | "cnpj";
@@ -48,6 +51,10 @@ function validarLocal(f: Form): Partial<Record<CampoForm, string>> {
     }
   }
   if (f.cnpj && !cnpjValido(f.cnpj)) erros.cnpj = "CNPJ inválido. Confira os 14 caracteres.";
+  // L-09: o campo Telefone tinha slot de erro que nunca era preenchido — o
+  // número errado só era recusado no PATCH, com a folha ainda aberta.
+  const tel = validarTelefone(f.telefone);
+  if (!tel.ok) erros.telefone = tel.erro;
   return erros;
 }
 
@@ -74,6 +81,20 @@ export function DadosPessoaisSheet({
   const mudar = (campo: CampoForm, v: string) => {
     setForm((f) => ({ ...f, [campo]: v }));
     setErros((e) => ({ ...e, [campo]: undefined }));
+  };
+
+  // Fechar (X, Escape, clique fora) não pode descartar em silêncio o que foi
+  // digitado: o sheet remonta a cada abertura, então o formulário volta ao
+  // original e o texto perdido não tem como ser recuperado.
+  const alterado = () => {
+    const a = normalizado(form);
+    const b = normalizado(formDe(dados));
+    return (Object.keys(a) as CampoForm[]).some((k) => a[k] !== b[k]);
+  };
+  const fechar = () => {
+    if (salvando) return;
+    if (alterado() && !window.confirm("Fechar sem salvar? O que você digitou será perdido.")) return;
+    onFechar();
   };
 
   const salvar = async () => {
@@ -123,7 +144,7 @@ export function DadosPessoaisSheet({
   return (
     <SheetMedico
       aberto={aberto}
-      onFechar={onFechar}
+      onFechar={fechar}
       titulo="Dados pessoais"
       subtitulo="Não aparecem no seu perfil público nem para pacientes."
     >

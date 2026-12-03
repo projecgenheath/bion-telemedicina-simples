@@ -11,6 +11,9 @@ import { brl, competenciaCurta, mesmoDia, rotuloDia, hora, diasDeDiferenca } fro
 const MIN = 60_000;
 const DIA = 86_400_000;
 
+/** "14:30" no mesmo dia; "amanhã às 09:00" quando o prazo vira o dia (a hora sozinha mentiria). */
+const horaComDia = (ts: number, agora: number) => (mesmoDia(ts, agora) ? hora(ts) : `${rotuloDia(ts, agora)} às ${hora(ts)}`);
+
 /* ------------------------------------------------------------------ */
 /* Formatos vindos das rotas do admin (só o que a tela usa)            */
 /* ------------------------------------------------------------------ */
@@ -26,7 +29,13 @@ export type RepasseWire = {
   fechadoEm: string | null;
   recebimento: RecebimentoWire;
 };
-export type RepassesResposta = { total: number; totalLiquidoCentavos: number; repasses: RepasseWire[] };
+export type RepassesResposta = {
+  total: number;
+  totalLiquidoCentavos: number;
+  repasses: RepasseWire[];
+  /** Contagem sobre TODOS os repasses do filtro (a lista para em 200). */
+  avisos?: { semChave: number; cnpjDivergente: number; chaveTrocadaRecente: number };
+};
 export type ReembolsoWire = {
   id: string;
   status: string;
@@ -118,6 +127,13 @@ export function resumoHoje(consultas: Consulta[], agora: number): ResumoHoje {
   const abertas = hoje.filter((c) => EM_ABERTO.includes(c.status));
   // Valor 0 (retorno grátis, #84) nasce "paga" sem cobrança: não conta como paga nem como receita.
   const pagas = hoje.filter((c) => c.pago && c.status !== "cancelada" && centavosDoValor(c.valor) > 0);
+  const emEspera = (c: Consulta) => c.status === "em_espera";
+  // Quem está na sala não pode "sumir" só porque passou dos 30 min: em_espera
+  // conta como em andamento a qualquer hora do dia; a janela de 30 min vale
+  // para as demais (confirmada/pendente_anamnese).
+  const aoVivo = abertas
+    .filter((c) => emEspera(c) || (c.ts >= agora - 30 * MIN && c.ts <= agora + 30 * MIN))
+    .sort((a, b) => a.ts - b.ts);
   return {
     total: hoje.length,
     agendadas: abertas.length,
@@ -125,8 +141,8 @@ export function resumoHoje(consultas: Consulta[], agora: number): ResumoHoje {
     canceladas: hoje.filter((c) => c.status === "cancelada").length,
     reagendar: hoje.filter((c) => c.status === "aguardando_reagendamento").length,
     faltas: hoje.filter((c) => c.status === "falta_paciente").length,
-    aoVivo: abertas.filter((c) => c.ts >= agora - 30 * MIN && c.ts <= agora + 30 * MIN).sort((a, b) => a.ts - b.ts),
-    proximas: abertas.filter((c) => c.ts > agora - 30 * MIN).sort((a, b) => a.ts - b.ts),
+    aoVivo,
+    proximas: abertas.filter((c) => c.ts > agora - 30 * MIN || emEspera(c)).sort((a, b) => a.ts - b.ts),
     pagas: pagas.length,
     brutoPagoCentavos: pagas.reduce((s, c) => s + centavosDoValor(c.valor), 0),
   };
@@ -249,7 +265,7 @@ export function montarFila(
       categoria: "espera_medico",
       tom: expirada ? "critico" : "atencao",
       titulo: `Paciente esperando médico · ${e.paciente}`,
-      detalhe: [e.medico, e.especialidade, expirada ? `prazo venceu às ${hora(ts)}` : `médico tem até ${hora(ts)}`].filter(Boolean).join(" · "),
+      detalhe: [e.medico, e.especialidade, expirada ? `prazo venceu ${mesmoDia(ts, agora) ? "às" : "em"} ${horaComDia(ts, agora)}` : `médico tem até ${horaComDia(ts, agora)}`].filter(Boolean).join(" · "),
       chips: [expirada ? { rotulo: "Expirada · sem escolha", tom: "critico" as const } : { rotulo: "Aguardando médico", tom: "atencao" as const }],
       ts,
       destino: `admin-agendamentos?consulta=${encodeURIComponent(e.consultaId)}`,

@@ -9,8 +9,10 @@
  *     seções da evolução anterior não vêm no payload e a API não foi
  *     alterada) — a base copia só isso.
  *  2. Modelos pessoais: instantâneo das seções + CID salvos pelo médico.
- *     A persistência é o localStorage DESTE APARELHO (sem servidor, sem
- *     migração) — a UI diz isso com todas as letras.
+ *     A persistência é a CONTA do médico (tabela AtalhoMedico, coluna
+ *     modelosEvolucao — migration 20261129a), porque é texto clínico e não
+ *     pode ficar só no aparelho. O localStorage antigo é lido UMA vez para
+ *     migrar o que já existia e é apagado depois que sobe para a conta.
  *
  * Regras que não mudam:
  *  - Mescla conservadora: campo da fonte VAZIO nunca apaga o destino;
@@ -35,10 +37,21 @@ export type ModeloEvolucao = {
   criadoEm: string;
 };
 
-/** Chave única dos modelos neste aparelho (um aparelho, um navegador). */
+/** Chave do armazenamento local LEGADO: só serve para migrar o que já
+ *  existia no aparelho antes da conta passar a guardar os modelos. */
 export const CHAVE_MODELOS_EVOLUCAO = "bion:modelos-evolucao:v1";
 /** Teto de modelos guardados: lista de atalhos, não arquivo morto. */
 export const LIMITE_MODELOS = 30;
+/** Mesmo tamanho do campo de texto da evolução (PainelEvolucao, maxLength). */
+export const LIMITE_TEXTO_SECAO_MODELO = 8000;
+/** Mesmo tamanho do campo de CID da evolução. */
+export const LIMITE_CID_MODELO = 20;
+/**
+ * Teto do JSON da coluna `modelosEvolucao`. 30 modelos com todas as seções no
+ * máximo passariam de 1 MB; acima disto a lista é cortada (os mais recentes
+ * ficam), para o PUT não virar um corpo gigante.
+ */
+export const LIMITE_JSON_MODELOS_EVOLUCAO = 300_000;
 
 export function textosVazios(): TextosEvolucao {
   return { dados: "", triagem: "", exames: "", medicamentos: "", conduta: "" };
@@ -124,6 +137,7 @@ export function lerModelos(bruto: string | null): ModeloEvolucao[] {
   return v.filter(modeloValido).slice(0, LIMITE_MODELOS);
 }
 
+/** Lê o que ficou no aparelho (formato antigo). Usado só na migração. */
 export function carregarModelos(): ModeloEvolucao[] {
   try {
     return lerModelos(localStorage.getItem(CHAVE_MODELOS_EVOLUCAO));
@@ -132,14 +146,62 @@ export function carregarModelos(): ModeloEvolucao[] {
   }
 }
 
-/** Persiste a lista; false = o aparelho recusou (modo privado, cota…). */
-export function persistirModelos(lista: ModeloEvolucao[]): boolean {
+/**
+ * Texto clínico não fica no aparelho depois de subir para a conta. Só apaga
+ * o que a própria migração leu. Falha de storage é ignorada de propósito.
+ */
+export function limparModelosLocais(): void {
   try {
-    localStorage.setItem(CHAVE_MODELOS_EVOLUCAO, JSON.stringify(lista.slice(0, LIMITE_MODELOS)));
-    return true;
+    localStorage.removeItem(CHAVE_MODELOS_EVOLUCAO);
   } catch {
-    return false;
+    /* sem storage: nada a limpar */
   }
+}
+
+/** Corta o modelo no formato que a conta aceita (mesmos limites da tela). */
+function cortarModelo(m: ModeloEvolucao): ModeloEvolucao {
+  const textos = { ...textosVazios() };
+  for (const s of SECOES_EVOLUCAO_UI) textos[s] = m.textos[s].slice(0, LIMITE_TEXTO_SECAO_MODELO);
+  return {
+    id: m.id.slice(0, 80),
+    nome: m.nome.trim().slice(0, 60),
+    textos,
+    cid: m.cid.trim().slice(0, LIMITE_CID_MODELO),
+    criadoEm: m.criadoEm,
+  };
+}
+
+/**
+ * Interpreta a coluna `modelosEvolucao` (JSON em texto ou lista já lida) e
+ * devolve só o que é válido, cortado nos limites. Nunca lança: dado de origem
+ * incerta (banco, aparelho antigo) não derruba a tela nem a rota.
+ */
+export function normalizarModelosEvolucao(valor: unknown): ModeloEvolucao[] {
+  let bruta: ModeloEvolucao[];
+  if (typeof valor === "string") bruta = lerModelos(valor);
+  else if (Array.isArray(valor)) bruta = valor.filter(modeloValido).slice(0, LIMITE_MODELOS);
+  else return [];
+  const saida: ModeloEvolucao[] = [];
+  for (const m of bruta) {
+    const cortado = cortarModelo(m);
+    if (JSON.stringify([...saida, cortado]).length > LIMITE_JSON_MODELOS_EVOLUCAO) break;
+    saida.push(cortado);
+  }
+  return saida;
+}
+
+/**
+ * Junta a lista da conta com a do aparelho na primeira sincronização, sem
+ * perder modelo: dedupe por id, mais recente primeiro, respeitando o teto.
+ * (A conta vence quando o id é o mesmo.)
+ */
+export function juntarModelos(conta: ModeloEvolucao[], aparelho: ModeloEvolucao[]): ModeloEvolucao[] {
+  const porId = new Map<string, ModeloEvolucao>();
+  // Aparelho primeiro e conta depois: no mesmo id, a conta (fonte) vence.
+  for (const m of [...aparelho, ...conta]) porId.set(m.id, m);
+  return [...porId.values()]
+    .sort((a, b) => (a.criadoEm < b.criadoEm ? 1 : a.criadoEm > b.criadoEm ? -1 : 0))
+    .slice(0, LIMITE_MODELOS);
 }
 
 /**

@@ -38,6 +38,13 @@ eq(
   "Pagamento não concluído",
 );
 
+// M-48: sem `consulta` não há polling, então o retorno NÃO pode afirmar
+// "Nada foi cobrado" — uma tentativa anterior pode ter passado.
+const multaCancelada = textoRetornoStripe({ consultaId: "", tipo: "multa", volta: "cancelado", pago: false, esgotou: false });
+eq("multa cancelada: não afirma 'Nada foi cobrado'", /nada foi cobrado/i.test(multaCancelada.texto), false);
+eq("multa cancelada: não afirma 'nenhuma cobrança'", /nenhuma cobran/i.test(multaCancelada.texto), false);
+eq("multa cancelada: aponta o suporte", multaCancelada.texto.includes("Perfil → Suporte"), true);
+
 // Com consulta: fluxo normal de polling.
 eq(
   "consulta paga",

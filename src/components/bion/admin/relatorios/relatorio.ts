@@ -113,18 +113,27 @@ export function calcularRelatorio(consultas: Consulta[], avaliacoes: Avaliacao[]
     taxaCancelamento: total ? Math.round((canceladas / total) * 100) : 0,
     especialidades: [...porEspecialidade.entries()].sort((a, b) => b[1] - a[1]),
     medicos: linhasPorMedico(consultas, avaliacoes),
-    pacientes: new Set(consultas.map((c) => c.paciente)).size,
+    // Conta por pacienteId: dois homônimos são duas pessoas (nome só como
+    // fallback legado, quando a consulta não trouxe o id).
+    pacientes: new Set(consultas.map(chavePaciente)).size,
   };
 }
 
+/** Chave da pessoa: pacienteId quando existe; o nome só para consulta legada. */
+export const chavePaciente = (c: Pick<Consulta, "paciente" | "pacienteId">): string =>
+  c.pacienteId ? `id:${c.pacienteId}` : `nome:${c.paciente}`;
+
 /** Pacientes com consulta no recorte (para o detalhe de "Pacientes ativos"), mais consultas primeiro. */
-export function pacientesDoRecorte(consultas: Consulta[]): { nome: string; consultas: number; ultima: number }[] {
-  const m = new Map<string, { nome: string; consultas: number; ultima: number }>();
+export function pacientesDoRecorte(
+  consultas: Consulta[],
+): { chave: string; nome: string; consultas: number; ultima: number }[] {
+  const m = new Map<string, { chave: string; nome: string; consultas: number; ultima: number }>();
   for (const c of consultas) {
-    const p = m.get(c.paciente) ?? { nome: c.paciente, consultas: 0, ultima: -Infinity };
+    const chave = chavePaciente(c);
+    const p = m.get(chave) ?? { chave, nome: c.paciente, consultas: 0, ultima: -Infinity };
     p.consultas++;
     p.ultima = Math.max(p.ultima, c.ts);
-    m.set(c.paciente, p);
+    m.set(chave, p);
   }
   return [...m.values()].sort((a, b) => b.consultas - a.consultas || a.nome.localeCompare(b.nome, "pt-BR"));
 }
@@ -148,9 +157,22 @@ export function textoFiltro(f: FiltrosRelatorio): string {
   return `Período: ${rotuloPeriodo} • Especialidade: ${f.especialidade === "todas" ? "todas" : f.especialidade} • Médico: ${f.medico === "todos" ? "todos" : f.medico}`;
 }
 
+/** CSV injection: campo de texto que começa com = + - @ vira fórmula no
+ *  Excel/Sheets; o apóstrofo mantém o texto literal. Números (e o "-" de
+ *  célula vazia) não mudam. */
+const PARECE_NUMERO = /^-?\d+(?:[.,]\d+)?$/;
+const riscoFormula = (s: string) =>
+  s !== "-" && (/^[=+@\t\r]/.test(s) || (s.startsWith("-") && !PARECE_NUMERO.test(s)));
+
 /** Igual ao csvLinha da tela antiga: ponto e vírgula, tudo entre aspas. */
 export function csvLinhaRelatorio(campos: (string | number)[]): string {
-  return campos.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";");
+  return campos
+    .map((c) => {
+      let s = String(c);
+      if (typeof c === "string" && riscoFormula(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    })
+    .join(";");
 }
 
 /** CSV completo (com BOM), linha a linha igual ao da tela antiga. */

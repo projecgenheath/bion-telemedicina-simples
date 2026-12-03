@@ -17,6 +17,8 @@ import {
 } from "./metricas";
 import type { DadosPessoaisMedico } from "./dados-pessoais";
 import type { CampoRecebimento, PixTipo, RecebimentoWire, TitularTipo } from "@/lib/server/recebimento";
+import type { RetidoWire, ReembolsoWire, TransferenciaWire, TotaisWire, ModeloPagamentoWire } from "@/lib/recebimento-modelo";
+import type { ResumoAvaliacoesExato } from "@/lib/avaliacoes-resumo";
 
 /** Evento de janela: algo mudou na agenda do médico (ex.: "Cancelar agenda do dia"). */
 export const EVENTO_DADOS_MEDICO = "bion-medico:dados-alterados";
@@ -135,7 +137,7 @@ export function usePacienteNaSala(consultaId: string | null): boolean {
  * Tudo deriva de dados reais do bootstrap — nenhum valor de reserva.
  */
 export function useDadosMedico() {
-  const { sessao, consultas, medicos, pacientes, avaliacoes, mensagens, anamneses, naoLidas } = useBion();
+  const { sessao, consultas, medicos, pacientes, avaliacoes, mensagens, anamneses, naoLidas, carregando } = useBion();
   const agora = useAgora();
 
   const minhas = useMemo(
@@ -240,6 +242,8 @@ export function useDadosMedico() {
 
   return {
     sessao,
+    /** M-13: carga inicial em andamento — as listas não devem dizer "vazio". */
+    carregando,
     agora,
     medico,
     minhas,
@@ -266,6 +270,32 @@ export function useDadosMedico() {
 }
 
 export type DadosMedico = ReturnType<typeof useDadosMedico>;
+
+/**
+ * Resumo EXATO das avaliações recebidas (GET /api/medico/avaliacoes/resumo).
+ * M-09 da auditoria: o bootstrap entrega no máximo 200 avaliações, então a
+ * tela "Suas avaliações" precisa desta conta feita no banco para não mostrar
+ * total/média/distribuição de um recorte. `null` = ainda carregando ou erro
+ * (a tela cai no resumo da lista, como antes).
+ */
+export function useResumoAvaliacoes(): {
+  resumo: ResumoAvaliacoesExato | null;
+  carregando: boolean;
+  erro: string | null;
+  recarregar: () => void;
+} {
+  const { sessao, avaliacoes } = useBion();
+  // Nova avaliação muda a quantidade ou a maior data: refaz a conta.
+  const versao = useMemo(
+    () => `${avaliacoes.length}:${avaliacoes.reduce((maior, a) => Math.max(maior, a.ts), 0)}`,
+    [avaliacoes],
+  );
+  const r = useRecurso<{ resumo: ResumoAvaliacoesExato }>(
+    sessao.role === "medico" ? "/api/medico/avaliacoes/resumo" : null,
+    versao,
+  );
+  return { resumo: r.dados?.resumo ?? null, carregando: r.carregando, erro: r.erro, recarregar: r.recarregar };
+}
 
 /** Dia inteiro bloqueado pelo próprio médico (folga/férias). */
 export type BloqueioAgendaMedico = { dia: string; motivo: string; criadoEm: string };
@@ -402,15 +432,32 @@ export type PreviaRepasseWire = {
 };
 
 export type ListaRepasses = {
-  saldoCentavos: number;
-  temChavePix: boolean;
-  aviso: string;
-  previa: PreviaRepasseWire;
-  repasses: RepasseResumo[];
   /**
-   * Cobrança direta: valor COBRADO na conta Stripe do médico (bruto −
-   * reembolsos, antes da comissão de 10% e da taxa do Stripe). Não é o valor
-   * recebido nem repasse a receber.
+   * Modelo novo — contrato-api-pagamento-2111.md, seção 2. `modelo` diz qual
+   * modelo o servidor está usando. Todos os campos abaixo são opcionais: a
+   * rota legada (main, sem BION_PAGAMENTO_RETIDO=1) não os devolve, e o cliente
+   * precisa abrir o histórico mesmo assim. Com a chave ligada o servidor do
+   * Admin (#259) passa a devolver `retido`, `transferencias`, `reembolsos` e
+   * `totais`; sem dado, o bloco fica escondido. Nenhum número é inventado.
+   */
+  modelo?: ModeloPagamentoWire;
+  retido?: RetidoWire;
+  transferencias?: TransferenciaWire[];
+  reembolsos?: ReembolsoWire[];
+  totais?: TotaisWire;
+  /** Aviso geral (presente nos dois modelos). */
+  aviso: string;
+  /** Nota do bloco legado; os campos abaixo somem quando o Admin ligar o novo. */
+  avisoModeloAnterior?: string;
+  /** Campos do modelo anterior (PIX): presentes só em `modelo: "legado"`. */
+  saldoCentavos?: number;
+  temChavePix?: boolean;
+  previa?: PreviaRepasseWire;
+  repasses?: RepasseResumo[];
+  /**
+   * Cobrança direta (modelo anterior): valor COBRADO na conta Stripe do
+   * médico (bruto − reembolsos, antes da comissão de 10% e da taxa do
+   * Stripe). Não é o valor recebido nem repasse a receber.
    */
   recebidoDiretoStripe?: {
     aviso: string;

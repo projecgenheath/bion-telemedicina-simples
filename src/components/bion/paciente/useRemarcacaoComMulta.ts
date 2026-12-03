@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBion } from "@/lib/bion-store";
+import { acaoDoPollingRemarcacao } from "./remarcacao-polling";
 
 /* ------------------------------------------------------------------ */
 /* Remarcação com multa paga pelo app (≤24 h da data de referência).   */
@@ -131,6 +132,10 @@ const INTERVALO_POLLING_MS = 3000;
 export function useRemarcacaoComMulta(consultaId: string, retomar: boolean) {
   const [remarcacao, setRemarcacao] = useState<RemarcacaoWire | null>(null);
   const [cobranca, setCobranca] = useState<CobrancaMulta | null>(null);
+  // B-03: o GET respondeu `null` — a reserva não existe mais no servidor.
+  // Sem este estado o polling continuava para sempre e a folha dizia
+  // "Aguardando o pagamento da multa" sobre uma reserva inexistente.
+  const [reservaLiberada, setReservaLiberada] = useState(false);
   const montadoRef = useRef(true);
 
   useEffect(() => {
@@ -160,9 +165,18 @@ export function useRemarcacaoComMulta(consultaId: string, retomar: boolean) {
     const tick = async () => {
       const r = await consultarRemarcacao(consultaId);
       if (!vivo) return;
+      const acao = acaoDoPollingRemarcacao(r, STATUS_TERMINAIS);
+      if (acao === "reserva_liberada") {
+        // Terminal: não há reserva para acompanhar. Limpa a reserva/cobrança
+        // e avisa a tela (a consulta segue na data original).
+        setRemarcacao(null);
+        setCobranca(null);
+        setReservaLiberada(true);
+        return;
+      }
       if (r) {
         setRemarcacao(r);
-        if (STATUS_TERMINAIS.includes(r.status)) return; // para o polling
+        if (acao === "parar") return; // para o polling
       }
       timer = setTimeout(() => void tick(), INTERVALO_POLLING_MS);
     };
@@ -175,14 +189,16 @@ export function useRemarcacaoComMulta(consultaId: string, retomar: boolean) {
 
   const adotar = useCallback((r: RemarcacaoWire, c: CobrancaMulta | null) => {
     if (!montadoRef.current) return;
+    setReservaLiberada(false);
     setRemarcacao(r);
     setCobranca(c);
   }, []);
 
   const limpar = useCallback(() => {
+    setReservaLiberada(false);
     setRemarcacao(null);
     setCobranca(null);
   }, []);
 
-  return { remarcacao, cobranca, adotar, limpar };
+  return { remarcacao, cobranca, reservaLiberada, adotar, limpar };
 }

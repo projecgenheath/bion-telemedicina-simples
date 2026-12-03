@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import {
@@ -163,8 +163,18 @@ export function CampoMedicamentoBusca({
   required?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
+  // M-11: a lista só aceitava mouse. Setas + Enter navegam e escolhem.
+  const [ativo, setAtivo] = useState(-1);
+  const listaId = useId();
   const sugestoes = useMemo(() => buscarMedicamentos(valor, frequentes), [valor, frequentes]);
   const mostrar = aberto && sugestoes.length > 0;
+  const escolher = (i: number) => {
+    const s = sugestoes[i];
+    if (!s) return;
+    onSelecionar(s);
+    setAberto(false);
+    setAtivo(-1);
+  };
   return (
     <div className="relative">
       <input
@@ -172,31 +182,64 @@ export function CampoMedicamentoBusca({
         onChange={(e) => {
           onChange(e.target.value);
           setAberto(true);
+          setAtivo(-1);
         }}
         onFocus={() => setAberto(true)}
-        onBlur={() => setAberto(false)}
+        onBlur={() => {
+          setAberto(false);
+          setAtivo(-1);
+        }}
         onKeyDown={(e) => {
-          if (e.key === "Escape") setAberto(false);
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setAberto(true);
+            setAtivo((i) => (sugestoes.length ? Math.min(i + 1, sugestoes.length - 1) : -1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setAtivo((i) => Math.max(i - 1, 0));
+          } else if (e.key === "Enter" && mostrar && ativo >= 0) {
+            e.preventDefault();
+            escolher(ativo);
+          } else if (e.key === "Escape") {
+            setAberto(false);
+            setAtivo(-1);
+          }
         }}
         className={className}
         placeholder={placeholder}
         aria-label={ariaLabel}
+        role="combobox"
+        aria-expanded={mostrar}
+        aria-controls={listaId}
+        aria-autocomplete="list"
+        aria-activedescendant={mostrar && ativo >= 0 ? `${listaId}-${ativo}` : undefined}
         maxLength={maxLength}
         required={required}
         autoComplete="off"
       />
       {mostrar ? (
-        <ul className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-bion-ink/15 dark:border-white/15 bg-white dark:bg-zinc-900 shadow-xl py-1">
+        <ul
+          id={listaId}
+          role="listbox"
+          aria-label="Sugestões de medicamento"
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-bion-ink/15 dark:border-white/15 bg-white dark:bg-zinc-900 shadow-xl py-1"
+        >
           {sugestoes.map((s, i) => (
-            <li key={`${s.fonte}-${s.nome}-${i}`}>
+            <li
+              key={`${s.fonte}-${s.nome}-${i}`}
+              id={`${listaId}-${i}`}
+              role="option"
+              aria-selected={ativo === i}
+              className={ativo === i ? "bg-bion-ink/5 dark:bg-white/10" : undefined}
+            >
               <button
                 type="button"
+                tabIndex={-1}
                 className="w-full text-left px-3 py-2 hover:bg-bion-ink/5 dark:hover:bg-white/10"
                 onMouseDown={(e) => {
                   // mousedown (não click): chega antes do blur do campo.
                   e.preventDefault();
-                  onSelecionar(s);
-                  setAberto(false);
+                  escolher(i);
                 }}
               >
                 <span className="flex items-center gap-2 text-sm font-semibold">
@@ -233,6 +276,12 @@ function useBancoKits(medicoId: string) {
 function avisoSalvo(enviou: boolean, oQue: string) {
   if (enviou) toast.success(`${oQue} salvo na sua conta`);
   else toast.success(`${oQue} salvo neste aparelho`, { description: "A conta não atualizou agora. Tente de novo com rede." });
+}
+
+/** L-10: apagar kit/pacote não dava retorno nenhum — o chip sumia sem aviso. */
+function avisoRemovido(enviou: boolean, oQue: string) {
+  if (enviou) toast.success(`${oQue} removido da sua conta`);
+  else toast.success(`${oQue} removido neste aparelho`, { description: "A conta não atualizou agora. Tente de novo com rede." });
 }
 
 function ChipModelo({
@@ -379,14 +428,16 @@ export function SecaoKitsReceita({
               detalhe={`${k.medicamento} — ${k.posologia}`}
               exemplo={k.exemplo}
               onAplicar={() => onAplicar(k)}
-              onRemover={() => void persistir((atualBanco) => removerItemKit(atualBanco, k.id))}
+              onRemover={() =>
+                void persistir((atualBanco) => removerItemKit(atualBanco, k.id)).then((ok) => avisoRemovido(ok, "Kit"))
+              }
             />
           ))}
         </div>
       ) : (
         <p className="text-xs opacity-70">Nenhum kit. Preencha a receita e salve como kit para reaplicar com 1 toque.</p>
       )}
-      <p className="text-[11px] opacity-60">{NOTA_APARELHO}</p>
+      <p className="text-[11px] opacity-75">{NOTA_APARELHO}</p>
     </div>
   );
 }
@@ -446,14 +497,16 @@ export function SecaoPacotesExames({
               detalhe={p.exames}
               exemplo={p.exemplo}
               onAplicar={() => onAplicar(p)}
-              onRemover={() => void persistir((atualBanco) => removerItemKit(atualBanco, p.id))}
+              onRemover={() =>
+                void persistir((atualBanco) => removerItemKit(atualBanco, p.id)).then((ok) => avisoRemovido(ok, "Pacote"))
+              }
             />
           ))}
         </div>
       ) : (
         <p className="text-xs opacity-70">Nenhum pacote. Preencha os exames e salve como pacote para reaplicar com 1 toque.</p>
       )}
-      <p className="text-[11px] opacity-60">{NOTA_APARELHO}</p>
+      <p className="text-[11px] opacity-75">{NOTA_APARELHO}</p>
     </div>
   );
 }
