@@ -3,6 +3,12 @@ import { db } from "@/lib/db";
 import { exigirPapel } from "@/lib/server/auth";
 import { aplicarSideEffects, documentoWire } from "@/lib/server/dados";
 import { recusarMedicoInativo } from "@/lib/server/medico-ativo";
+import {
+  ERRO_EMISSAO_SEM_CONSULTA_INICIADA,
+  TIPOS_DOCUMENTO_RESTRITOS,
+  autorizarEmissaoReceitaAtestado,
+  whereConsultaIniciadaOuConcluida,
+} from "@/lib/server/emissao-documento";
 import {ok, falha, lerCorpoJson, corpoObjeto, textoDoCorpo} from "@/lib/server/http";
 
 /** Emissão de documento clínico (receita/atestado/exame) — apenas médicos.
@@ -11,7 +17,8 @@ import {ok, falha, lerCorpoJson, corpoObjeto, textoDoCorpo} from "@/lib/server/h
  *
  *  HARDENING (V3): o médico só emite para pacientes COM QUEM TEM CONSULTA
  *  (não cancelada) — impede receita/atestado forjado em prontuário de
- *  terceiro; tipo tem whitelist; título/conteúdo têm limite de tamanho. */
+ *  terceiro; receita e atestado exigem consulta já iniciada/concluída ou
+ *  mensagem do paciente (consulta futura não basta); tipo tem whitelist; título/conteúdo têm limite de tamanho. */
 const TIPOS_DOCUMENTO = new Set(["receita", "atestado", "exame", "exame_solicitado"]);
 
 export async function POST(req: NextRequest) {
@@ -86,9 +93,16 @@ export async function POST(req: NextRequest) {
     });
     if (!vinculo) {
       return Response.json(
-        { erro: "Você só pode emitir documentos para pacientes com consulta agendada ou realizada com você." },
+        { erro: "Você só pode emitir documentos para pacientes com quem tem consulta com você." },
         { status: 403 },
       );
+    }
+
+    // Receita/atestado: consulta já iniciada/concluída ou mensagem do paciente.
+    // Exames seguem só o vínculo acima.
+    if (TIPOS_DOCUMENTO_RESTRITOS.has(body.tipo)) {
+      const aut = await autorizarEmissaoReceitaAtestado(usuario.id, paciente.id);
+      if (!aut.ok) return Response.json({ erro: ERRO_EMISSAO_SEM_CONSULTA_INICIADA, codigo: "consulta_nao_iniciada" }, { status: 403 });
     }
 
     // B-12: vínculo com a consulta (quando informado) — precisa ser consulta
@@ -106,7 +120,10 @@ export async function POST(req: NextRequest) {
           { status: 400 },
         );
       }
-      consultaId = consulta.id;
+      // Consulta futura/cancelada não fica ligada ao documento (nem autoriza).
+      if (!TIPOS_DOCUMENTO_RESTRITOS.has(body.tipo) || (await db.consulta.findFirst({ where: { id: consulta.id, ...whereConsultaIniciadaOuConcluida(usuario.id, paciente.id, new Date()) }, select: { id: true } }))) {
+        consultaId = consulta.id;
+      }
     }
 
     const doc = await db.documento.create({
