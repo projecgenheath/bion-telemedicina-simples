@@ -151,7 +151,7 @@
   box-shadow: 0 0 0 2px var(--bp2-fundo);
 }
 
-/* Cartões coloridos com recorte (ref. 12) */
+/* Cartões coloridos com cantos arredondados e seta dentro do cartão. */
 .bp2-app .bp2-cor { position: relative; display: flex; flex-direction: column; min-height: 10.5rem; padding: 1rem 1rem 1.1rem; border-radius: 1.5rem; color: #242424; }
 .bp2-app .bp2-lavanda { background: var(--bp2-lavanda); }
 .bp2-app .bp2-azul-suave { background: var(--bp2-azul-suave); }
@@ -161,24 +161,15 @@
 .bp2-app .bp2-barra-esq { border-left: 1.5px solid #242424; padding-left: 0.6rem; }
 .bp2-app .bp2-cor-texto { font-size: 13px; line-height: 1.3; }
 .bp2-app .bp2-cor-titulo { font-size: 11px; line-height: 1.3; }
-.bp2-app .bp2-numero-grande { font-size: 2.4rem; line-height: 1; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.bp2-app .bp2-numero-grande { font-size: 2.4rem; line-height: 1; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; padding-right: 3.25rem; }
 .bp2-app .bp2-pilha-item { display: block; border-radius: 9999px; box-shadow: 0 0 0 2px var(--bp2-lavanda); }
+/* Mais específico que o utilitário `grid`: centraliza o ícone (Sparkles) sem mudar o avatar, que não leva essa classe. */
+.bp2-app .bp2-pilha-item.grid { display: grid; place-items: center; }
+/* .bp2-recorte: o nome ficou do desenho antigo; agora só posiciona a seta no canto, sem a "mordida". */
 .bp2-app .bp2-recorte {
-  --r: 1.1rem;
-  position: absolute; right: -1px; bottom: -1px;
+  position: absolute; right: 0.7rem; bottom: 0.7rem;
   display: grid; place-items: center;
-  width: 3.4rem; height: 3.4rem; padding: 0.45rem 0 0 0.45rem;
-  background: var(--bp2-fundo);
-  border-top-left-radius: 1.4rem;
 }
-.bp2-app .bp2-recorte::before,
-.bp2-app .bp2-recorte::after {
-  content: ""; position: absolute; width: var(--r); height: var(--r);
-  background: radial-gradient(circle at 0 0, transparent calc(var(--r) - 0.5px), var(--bp2-fundo) var(--r));
-  pointer-events: none;
-}
-.bp2-app .bp2-recorte::before { right: 0; bottom: 100%; }
-.bp2-app .bp2-recorte::after { right: 100%; bottom: 0; }
 .bp2-app .bp2-seta { background: #242424; color: #ffffff; transition: transform 0.2s ease; }
 .dark .bp2-app .bp2-seta { background: #f2f4f7; color: #111111; }
 .bp2-app .bp2-seta:hover { transform: rotate(45deg); }
@@ -940,10 +931,10 @@
 .bp2-app .bp2-agp-cartao { display: flex; flex-direction: column; gap: 1rem; }
 .bp2-app .bp2-agp-principal { background: var(--bp2-cartao); border-radius: 1.25rem; box-shadow: var(--bp2-sombra); padding: 1rem 0.75rem 0.5rem; min-width: 0; display: flex; flex-direction: column; gap: 0.75rem; }
 .bp2-app .bp2-agp-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; padding: 0 0.35rem; }
-.bp2-app .bp2-agp-titulo-mes { display: flex; align-items: center; gap: 0.75rem; }
-.bp2-app .bp2-agp-titulo-mes h3 { font-size: 18px; line-height: 22px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
+.bp2-app .bp2-agp-titulo-mes { display: flex; align-items: center; gap: 0.75rem; min-width: 0; max-width: 100%; flex: 1 1 auto; }
+.bp2-app .bp2-agp-titulo-mes h3 { font-size: 18px; line-height: 22px; font-weight: 500; letter-spacing: -0.01em; min-width: 0; flex: 1 1 auto; }
 .bp2-app .bp2-agp-titulo-mes h3 span { font-weight: 400; color: var(--bp2-texto-2); }
-.bp2-app .bp2-agp-navega { display: flex; align-items: center; gap: 2px; }
+.bp2-app .bp2-agp-navega { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 /* M-39: setas de semana com 44 px de alvo (eram 28×28). */
 .bp2-app .bp2-agp-navega button { height: 44px; min-width: 44px; border-radius: 9999px; display: grid; place-items: center; color: var(--bp2-texto-2); }
 .bp2-app .bp2-agp-navega button:hover:not(:disabled) { background: var(--bp2-linha); color: var(--bp2-texto); }
