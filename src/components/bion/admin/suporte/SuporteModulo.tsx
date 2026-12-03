@@ -49,7 +49,7 @@ export function SuporteModulo() {
   const router = useRouter();
   const params = useSearchParams();
   const { tickets } = useBion();
-  const { agora, atualizar, atualizando } = useDadosAdmin();
+  const { agora, atualizar, atualizando, erroAtualizar } = useDadosAdmin();
   const largo = useLargo();
   const idAberto = params.get("chamado");
   const [filtros, setFiltros] = useState<FiltrosChamado>(() => ({ ...FILTROS_CHAMADO_VAZIOS, status: lerStatus(params.get("status")) }));
@@ -142,6 +142,8 @@ export function SuporteModulo() {
       subtitulo={`${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"} · ${tickets.length} no total`}
       onAtualizar={() => void atualizar()}
       atualizando={atualizando}
+      erroAtualizar={erroAtualizar}
+      onTentarDeNovo={() => void atualizar()}
       ferramentas={
         <div className="flex flex-col gap-2 w-full">
           <div className="flex flex-col lg:flex-row gap-2">

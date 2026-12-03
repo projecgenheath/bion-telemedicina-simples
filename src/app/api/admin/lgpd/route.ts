@@ -126,7 +126,13 @@ export async function POST(req: NextRequest) {
     }
     const { aplicarSideEffects } = await import("@/lib/server/dados");
     const resumo =
-      `login Supabase ${r.loginSupabaseRemovido ? "removido" : "inexistente"}; ` +
+      `login Supabase ${
+        r.loginSupabaseEstado === "removido"
+          ? "removido"
+          : r.loginSupabaseEstado === "pendente"
+            ? "remoção pendente"
+            : "inexistente"
+      }; ` +
       `${r.arquivosPessoaisRemovidos} arquivo(s) pessoal(is) removido(s), ` +
       `${r.arquivosClinicosPreservados} clínico(s) preservado(s); prontuário preservado (Lei 13.787/2018)` +
       (r.jaEstavaAnonimizado ? "; reexecução em conta já anonimizada" : "");

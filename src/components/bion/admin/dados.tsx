@@ -45,6 +45,9 @@ async function lerJson<T>(url: string): Promise<{ dados: T | null; erro: string 
     const r = await fetch(url, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20000) });
     const j = (await r.json().catch(() => null)) as (T & { erro?: string }) | null;
     if (!r.ok) return { dados: null, erro: j?.erro || `O servidor respondeu ${r.status}.` };
+    // 2xx sem JSON não é sucesso: um proxy/página de login devolvendo HTML com
+    // 200 virava "R$ 0,00" como se fosse verdade. Mesmo teste de recurso.ts.
+    if (j === null) return { dados: null, erro: "O servidor respondeu sem dados. Atualize a página." };
     return { dados: j as T, erro: null };
   } catch (e) {
     const prazo = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");

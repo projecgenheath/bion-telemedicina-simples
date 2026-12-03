@@ -83,7 +83,7 @@ function BotaoSeta({ rotulo, onClick, disabled = false }: { rotulo: string; onCl
 export function CentroComando() {
   const router = useRouter();
   const { sessao, consultas, medicos, pacientes, tickets } = useBion();
-  const { agora, fila, repasses, reembolsos, painel, atualizar, atualizando } = useDadosAdmin();
+  const { agora, fila, repasses, reembolsos, painel, atualizar, atualizando, erroAtualizar } = useDadosAdmin();
   const { fechar, abrirFila } = useCamadasAdmin();
   const [buscaMed, setBuscaMed] = useState("");
   const [soValidacao, setSoValidacao] = useState(false);
@@ -106,13 +106,25 @@ export function CentroComando() {
   const chamadosAbertos = tickets.filter((t) => t.status !== "resolvido").length;
   const pacientesCadastrados = painelDados ? painelDados.pacientesCadastrados : usandoLoja ? pacientes.length : null;
   const pacientesAtivos = painelDados ? painelDados.pacientesAtivos : usandoLoja ? pacientes.filter((p) => p.status === "ativo").length : null;
-  const avisosRepasse = (repasses.dados?.repasses ?? []).reduce(
-    (acc, r) => {
-      for (const a of avisosRecebimento(r.recebimento)) acc[a.rotulo] = (acc[a.rotulo] ?? 0) + 1;
-      return acc;
-    },
-    {} as Record<string, number>,
-  );
+  // O servidor manda a contagem de todos os repasses; a lista da tela para em
+// 200, então contar só por ela esconderia chave/CNPJ com problema.
+  const avisosRepasse = (() => {
+    const doServidor = repasses.dados?.avisos;
+    if (doServidor) {
+      const out: Record<string, number> = {};
+      if (doServidor.semChave) out["Sem chave PIX"] = doServidor.semChave;
+      if (doServidor.cnpjDivergente) out["CNPJ divergente"] = doServidor.cnpjDivergente;
+      if (doServidor.chaveTrocadaRecente) out["Chave trocada < 24 h"] = doServidor.chaveTrocadaRecente;
+      return out;
+    }
+    return (repasses.dados?.repasses ?? []).reduce(
+      (acc, r) => {
+        for (const a of avisosRecebimento(r.recebimento)) acc[a.rotulo] = (acc[a.rotulo] ?? 0) + 1;
+        return acc;
+      },
+      {} as Record<string, number>,
+    );
+  })();
 
   const primeiroNome = (sessao.nome || "").split(" ").filter(Boolean)[0] ?? "";
   const maxSerie = Math.max(1, ...serie.map((s) => s.total));
@@ -527,6 +539,19 @@ export function CentroComando() {
 
   return (
     <div className="ba2-conteudo space-y-5">
+      {erroAtualizar ? (
+        <div className="ba-aviso flex flex-wrap items-center justify-between gap-2" data-tom="critico" role="alert">
+          <p>{erroAtualizar}</p>
+          <button
+            type="button"
+            onClick={() => void atualizar()}
+            disabled={atualizando}
+            className="ba-botao ba-botao-secundario shrink-0"
+          >
+            {atualizando ? "Atualizando…" : "Tentar novamente"}
+          </button>
+        </div>
+      ) : null}
       {/* Cabeçalho: saudação + 3 números + atalhos */}
       <div className="ba2-cabecalho flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between ba-animar">
         <h1 className="ba2-saudacao">

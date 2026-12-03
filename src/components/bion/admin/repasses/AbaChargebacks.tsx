@@ -74,16 +74,25 @@ export type ChargebackLista = {
  * e fica na auditoria; não dá para mudar depois que o desconto entrou num repasse.
  */
 export function AbaChargebacks() {
-  const r = useRecurso<{ chargebacks: ChargebackLista[] }>("/api/admin/chargebacks");
+  const r = useRecurso<{ chargebacks: ChargebackLista[]; total?: number }>("/api/admin/chargebacks");
   if (!r.dados && r.carregando) return <Esqueleto variante="cards" quantidade={2} rotulo="Carregando chargebacks…" />;
   if (!r.dados) return <EstadoErro mensagem={r.erro} onTentar={r.recarregar} />;
   const lista = r.dados.chargebacks;
   if (lista.length === 0) return <EstadoVazio icone={ShieldAlert} tom="ok" titulo="Nenhum chargeback" texto="As disputas abertas no Stripe aparecem aqui." />;
+  const total = r.dados.total ?? lista.length;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {lista.map((c) => (
-        <CardChargeback key={c.id} c={c} onMudou={r.recarregar} />
-      ))}
+    <div className="space-y-3">
+      {lista.length < total ? (
+        // Histórico sem poda: a rota devolve os 200 mais recentes.
+        <p className="ba-aviso" data-tom="atencao" role="status">
+          Mostrando os {lista.length} chargebacks mais recentes de {total}. Para ver os antigos, filtre por período no Stripe.
+        </p>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {lista.map((c) => (
+          <CardChargeback key={c.id} c={c} onMudou={r.recarregar} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -121,6 +130,10 @@ function CardChargeback({ c, onMudou }: { c: ChargebackLista; onMudou: () => voi
       body: JSON.stringify(credito ? { motivo } : { falhaBion: marcar, motivo }),
     });
     setEnviando(false);
+    // 502 da falha da BION: a marcação JÁ foi gravada (o que falhou foi a
+    // transferência). Recarrega para o card não voltar a oferecer "Marcar
+    // falha"/"Cobrar taxas" com estado velho.
+    if (resp.status === 502 && rota === "falha-bion") onMudou();
     // Só fecha quando o servidor confirmou: sem `dados` não houve prova da ação.
     if (resp.erro || !resp.dados) return setErro(resp.erro || "O servidor não confirmou a ação.");
     setAberto(false);

@@ -32,7 +32,7 @@ const ROTULO: Record<NotifTipo, string> = {
 /** Notificações do admin no visual Torre BION (mesmos dados e ações da tela antiga). */
 export function NotificacoesModulo() {
   const { notificacoesVisiveis: notificacoes, naoLidas, marcarLida, marcarTodasLidas } = useBion();
-  const { atualizar, atualizando } = useDadosAdmin();
+  const { atualizar, atualizando, erroAtualizar } = useDadosAdmin();
   const [soNaoLidas, setSoNaoLidas] = useState(false);
   const lista = useMemo(() => (soNaoLidas ? notificacoes.filter((n) => !n.lida) : notificacoes), [notificacoes, soNaoLidas]);
 
@@ -43,6 +43,8 @@ export function NotificacoesModulo() {
       subtitulo={naoLidas > 0 ? `${naoLidas} ${naoLidas === 1 ? "não lida" : "não lidas"}` : "Tudo em dia"}
       onAtualizar={() => void atualizar()}
       atualizando={atualizando}
+      erroAtualizar={erroAtualizar}
+      onTentarDeNovo={() => void atualizar()}
       acoes={
         naoLidas > 0 ? (
           <button type="button" onClick={marcarTodasLidas} className="ba-botao ba-botao-secundario !min-h-11 !px-3">

@@ -18,6 +18,7 @@ import { exportarCsvRelatorio, exportarPdfRelatorio, type EntradaExportacao } fr
 import {
   FILTROS_RELATORIO_PADRAO,
   PERIODOS,
+  chavePaciente,
   notaMedia,
   pacientesDoRecorte,
   rotuloMedico,
@@ -417,7 +418,8 @@ function DetalheDrill({
   const [limite, setLimite] = useState(PAGINA);
   const [drillAntes, setDrillAntes] = useState(drill);
   // Paciente escolhido dentro do drill "pacientes": mostra as consultas dele.
-  const [pacienteFiltro, setPacienteFiltro] = useState<string | null>(null);
+  // Guarda a chave (id), não o nome: homônimos são pessoas diferentes.
+  const [pacienteFiltro, setPacienteFiltro] = useState<{ chave: string; nome: string } | null>(null);
   if (drill !== drillAntes) {
     setDrillAntes(drill);
     setLimite(PAGINA);
@@ -434,7 +436,7 @@ function DetalheDrill({
   const ordenada = [...lista].sort((a, b) => b.ts - a.ts);
   const pacientes = drill === "pacientes" ? pacientesDoRecorte(consultas) : [];
   const consultasPaciente = pacienteFiltro
-    ? [...consultas].filter((c) => c.paciente === pacienteFiltro).sort((a, b) => b.ts - a.ts)
+    ? [...consultas].filter((c) => chavePaciente(c) === pacienteFiltro.chave).sort((a, b) => b.ts - a.ts)
     : [];
   const total = pacienteFiltro
     ? consultasPaciente.length
@@ -445,7 +447,7 @@ function DetalheDrill({
         : ordenada.length;
 
   return (
-    <SheetAdmin aberto={drill !== null} onFechar={onFechar} titulo={pacienteFiltro ?? (drill ? TITULO_DRILL[drill] : "Detalhe")} descricao={`${total} ${total === 1 ? "registro" : "registros"} · ${filtroTexto}`}>
+    <SheetAdmin aberto={drill !== null} onFechar={onFechar} titulo={pacienteFiltro?.nome ?? (drill ? TITULO_DRILL[drill] : "Detalhe")} descricao={`${total} ${total === 1 ? "registro" : "registros"} · ${filtroTexto}`}>
       {total === 0 ? (
         <EstadoVazio titulo="Nenhum registro para os filtros atuais" texto="Mude o período, a especialidade ou o médico." />
       ) : pacienteFiltro ? (
@@ -501,11 +503,11 @@ function DetalheDrill({
       ) : drill === "pacientes" ? (
         <ul className="space-y-2">
           {pacientes.slice(0, limite).map((p) => (
-            <li key={p.nome}>
+            <li key={p.chave}>
               {/* O subtítulo promete "toque para ver": a linha abre as consultas do paciente. */}
               <button
                 type="button"
-                onClick={() => setPacienteFiltro(p.nome)}
+                onClick={() => setPacienteFiltro({ chave: p.chave, nome: p.nome })}
                 className="ba-card w-full flex items-center justify-between gap-3 text-left"
                 data-denso="true"
                 aria-label={`${p.nome}: ver consultas`}

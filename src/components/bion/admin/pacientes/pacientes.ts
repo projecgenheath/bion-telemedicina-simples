@@ -262,8 +262,10 @@ export function corpoDesfazerPaciente(antes: PacienteRegistro, corpo: Record<str
     if (antes.piiMascarado && CAMPOS_MASCARADOS.includes(k as (typeof CAMPOS_MASCARADOS)[number])) continue;
     out[k] = valorOriginal(k as CampoEditavel, antes);
   }
-  // Mexer na data muda a idade derivada no servidor: devolver também a idade de antes.
-  if ("dataNascimento" in corpo && !("idade" in out)) out.idade = antes.idade;
+  // Mexer na data muda a idade derivada no servidor: devolver também a idade
+  // de antes — mas só quando a data realmente volta (com PII mascarada ela
+  // fica de fora, e mandar só a idade mexeria no cadastro sem motivo).
+  if ("dataNascimento" in out && !("idade" in out)) out.idade = antes.idade;
   return out;
 }
 

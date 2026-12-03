@@ -35,6 +35,15 @@ export async function PATCH(
     if (!ticket) {
       return Response.json({ erro: "Chamado não encontrado." }, { status: 404 });
     }
+    // A tela diz que a resposta enviada não pode ser alterada; o servidor
+    // precisa garantir o mesmo. Sem esta guarda, uma segunda aba (ou um
+    // PATCH repetido) sobrescrevia a resposta e notificava o autor de novo.
+    if (ticket.status === "resolvido" || ticket.dataResposta) {
+      return Response.json(
+        { erro: "Este chamado já foi respondido e a resposta não pode ser alterada.", jaRespondido: true },
+        { status: 409 },
+      );
+    }
 
     await db.ticket.update({
       where: { id },

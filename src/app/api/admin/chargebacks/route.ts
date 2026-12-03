@@ -7,7 +7,7 @@ import { descontoChargebackCentavos, valorTransferenciaFalhaBion } from "@/lib/s
 export async function GET() {
   try {
     await exigirPapel("ADMIN");
-    const linhas = await db.chargeback.findMany({
+    const [total, linhas] = await Promise.all([db.chargeback.count(), db.chargeback.findMany({
       orderBy: { criadoEm: "desc" },
       take: 200,
       select: {
@@ -20,8 +20,9 @@ export async function GET() {
         falhaBionPor: { select: { nome: true } },
         ajustes: { select: { valorCentavos: true, repasseId: true } },
       },
-    });
+    })]);
     return ok({
+      total,
       chargebacks: linhas.map((c) => ({
         id: c.id,
         stripeDisputeId: c.stripeDisputeId,

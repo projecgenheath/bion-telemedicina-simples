@@ -88,7 +88,10 @@ export function RepassesModulo() {
   };
 
   const total = fechados.dados?.total ?? 0;
-  const bloqueados = (fechados.dados?.repasses ?? []).filter((r) => !r.recebimento || r.recebimento.cnpjDivergente).length;
+  // Contagem do servidor (todos os repasses); a lista da tela para em 200.
+  const bloqueados = fechados.dados?.avisos
+    ? fechados.dados.avisos.semChave + fechados.dados.avisos.cnpjDivergente
+    : (fechados.dados?.repasses ?? []).filter((r) => !r.recebimento || r.recebimento.cnpjDivergente).length;
 
   return (
     <TelaModulo
@@ -230,7 +233,7 @@ function AbaLista({ r, agora, tipo, onAbrir }: { r: Recurso<RespostaLista>; agor
       {lista.length < r.dados.total ? (
         // A rota devolve no máximo 200 linhas; o card do topo soma TODAS.
         <p className="ba-aviso" data-tom="atencao" role="status">
-          Mostrando os {lista.length} mais recentes de {r.dados.total} repasses. Os valores e contagens do topo somam todos.
+          Mostrando {lista.length} de {r.dados.total} repasses (a lista para em 200). Os valores e as contagens do topo somam todos.
         </p>
       ) : null}
       {grupos.map((g) => {

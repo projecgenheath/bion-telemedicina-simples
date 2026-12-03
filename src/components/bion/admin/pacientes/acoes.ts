@@ -38,16 +38,30 @@ export function useAcoesPaciente() {
     async (antes: PacienteRegistro, corpo: Record<string, unknown>): Promise<Resultado> => {
       const r = await enviar(`/api/pacientes/${encodeURIComponent(antes.id)}`, "PATCH", corpo);
       if (r.ok) {
+        // Com PII mascarada o "antes" não é o valor real: esses campos ficam
+        // de fora do desfazer. Sem nada para voltar, não oferece o botão; com
+        // volta parcial, o aviso diz o que permanece alterado.
+        const desfazer = corpoDesfazerPaciente(antes, corpo);
+        const naoVolta = Object.keys(corpo).filter((k) => !(k in desfazer));
+        const podeDesfazer = Object.keys(desfazer).length > 0;
         toast.success(`${antes.nome}: ${camposAlteradosPaciente(corpo)} salvo${Object.keys(corpo).length > 1 ? "s" : ""}.`, {
           duration: 8000,
-          action: {
-            label: "Desfazer",
-            onClick: () => {
-              void enviar(`/api/pacientes/${encodeURIComponent(antes.id)}`, "PATCH", corpoDesfazerPaciente(antes, corpo)).then((d) =>
-                d.ok ? toast.success("Alteração desfeita.") : toast.error(`Não deu para desfazer: ${d.erro}`),
-              );
-            },
-          },
+          action: podeDesfazer
+            ? {
+                label: "Desfazer",
+                onClick: () => {
+                  void enviar(`/api/pacientes/${encodeURIComponent(antes.id)}`, "PATCH", desfazer).then((d) =>
+                    d.ok
+                      ? toast.success(
+                          naoVolta.length
+                            ? `Alteração desfeita, exceto ${camposAlteradosPaciente(Object.fromEntries(naoVolta.map((k) => [k, true])))} (mascarado no painel).`
+                            : "Alteração desfeita.",
+                        )
+                      : toast.error(`Não deu para desfazer: ${d.erro}`),
+                  );
+                },
+              }
+            : undefined,
         });
       }
       return r;
