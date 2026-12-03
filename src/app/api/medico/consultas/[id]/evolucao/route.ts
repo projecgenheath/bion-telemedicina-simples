@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { exigirPapel, registrarAudit } from "@/lib/server/auth";
 import { ok, falha } from "@/lib/server/http";
+import { recusarMedicoInativo } from "@/lib/server/medico-ativo";
+import { medicoTemVinculoPago } from "@/lib/server/vinculo-pago";
 import {
   SECOES_EVOLUCAO, evolucaoPendenteDoMedico, evolucaoWire, lerJson, respostaEvolucaoPendente, secaoJson,
 } from "@/lib/server/evolucao";
@@ -39,6 +41,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const consulta = await consultaDoMedico(id, medico.id);
     if (!consulta) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });
     const pid = consulta.pacienteId;
+    // Histórico (medições, exames, documentos e consultas anteriores, inclusive
+    // de outros médicos) só a partir do pagamento do paciente: consulta paga
+    // (também futura) ou renovação paga. Sem vínculo pago, só a evolução e a
+    // anamnese da própria consulta.
+    const vinculoPago = await medicoTemVinculoPago(medico.id, pid);
+    // take: 0 = lista vazia sem mudar o tipo do resultado (sem vínculo pago).
+    const teto = (n: number) => (vinculoPago ? n : 0);
 
     const [evolucao, paciente, medicoes, exames, documentos, medicamentos, pedidos, anamnese, outras] = await Promise.all([
       db.evolucao.findUnique({ where: { consultaId: id } }),
@@ -49,12 +58,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
           perfilPaciente: { select: { dataNascimento: true, idade: true, genero: true, alergias: true, comorbidades: true, peso: true, altura: true, tipoSanguineo: true } },
         },
       }),
-      db.medicao.findMany({ where: { usuarioId: pid }, orderBy: { criadoEm: "desc" }, take: 60, select: { id: true, tipo: true, valor1: true, valor2: true, criadoEm: true, origem: true, consultaId: true, pedidoId: true } }),
-      db.exameLaboratorial.findMany({ where: { usuarioId: pid }, orderBy: { dataColeta: "desc" }, take: 50, select: { id: true, titulo: true, dataColeta: true, itens: true, origem: true } }),
+      db.medicao.findMany({ where: { usuarioId: pid }, orderBy: { criadoEm: "desc" }, take: teto(60), select: { id: true, tipo: true, valor1: true, valor2: true, criadoEm: true, origem: true, consultaId: true, pedidoId: true } }),
+      db.exameLaboratorial.findMany({ where: { usuarioId: pid }, orderBy: { dataColeta: "desc" }, take: teto(50), select: { id: true, titulo: true, dataColeta: true, itens: true, origem: true } }),
       db.documento.findMany({
         where: { pacienteId: pid },
         orderBy: { createdAt: "desc" },
-        take: 100,
+        take: teto(100),
         select: { id: true, tipo: true, titulo: true, medicamento: true, posologia: true, duracao: true, cid: true, controlado: true, consultaId: true, medicoId: true, createdAt: true, medico: { select: { nome: true } } },
       }),
       db.medicamentoEmUso.findMany({ where: { pacienteId: pid, ativo: true }, orderBy: { criadoEm: "desc" }, select: { id: true, nome: true, dose: true, via: true, posologia: true, usoContinuo: true, controlado: true, origem: true, inicio: true, fim: true } }),
@@ -63,7 +72,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       db.consulta.findMany({
         where: { pacienteId: pid, id: { not: id }, status: { not: "cancelada" } },
         orderBy: { dataInicio: "desc" },
-        take: 30,
+        take: teto(30),
         select: {
           id: true, dataInicio: true, especialidade: true, status: true, tipoAtendimento: true, medicoId: true,
           medico: { select: { nome: true } },
@@ -129,6 +138,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const medico = await exigirPapel("MEDICO");
+    const inativo = await recusarMedicoInativo(medico.id);
+    if (inativo) return inativo;
     const { id } = await params;
     const consulta = await consultaDoMedico(id, medico.id);
     if (!consulta) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });

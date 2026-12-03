@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { exigirSessao, registrarAudit } from "@/lib/server/auth";
 import { evolucaoPendenteDoMedico, garantirEvolucao, respostaEvolucaoPendente } from "@/lib/server/evolucao";
 import {ok, falha, lerCorpoJson} from "@/lib/server/http";
+import { medicoEstaAtivo } from "@/lib/server/medico-ativo";
+import { ERRO_MEDICO_INDISPONIVEL } from "@/lib/anonimizar-medico-logica";
 import { topicoSala } from "@/lib/server/sala-canal";
 import { broadcastCanal } from "@/lib/supabase/broadcast";
 import { entradaAposSinal, limparSala, verificarPresencaConsultaSemFalhar } from "@/lib/server/presenca-consulta";
@@ -102,6 +104,11 @@ async function carregarConsultaAutorizada(consultaId: string, usuarioId: string,
   if (!consulta) throw erroHttp(404, "Consulta não encontrada.");
   if (consulta.pacienteId !== usuarioId && consulta.medicoId !== usuarioId) {
     throw erroHttp(403, "Acesso negado: você não participa desta consulta.");
+  }
+  // Médico com conta inativa (User ou PerfilMedico) não atende: nem heartbeat
+  // nem sinais. O modo espiar (leitura da pré-sala do paciente) não grava nada.
+  if (!comNomes && consulta.medicoId === usuarioId && !(await medicoEstaAtivo(usuarioId))) {
+    throw erroHttp(403, ERRO_MEDICO_INDISPONIVEL);
   }
   return consulta as typeof consulta & { paciente?: { nome: string }; medico?: { nome: string } };
 }

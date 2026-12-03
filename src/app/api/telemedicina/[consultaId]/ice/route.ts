@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { exigirSessao } from "@/lib/server/auth";
+import { recusarMedicoInativo } from "@/lib/server/medico-ativo";
 import { falha } from "@/lib/server/http";
 import { gerarIceServers } from "@/lib/server/ice";
 import { estadoJanelaSala } from "@/lib/janela-sala";
@@ -36,6 +37,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ consult
     if (!consulta) return NextResponse.json({ erro: "Consulta não encontrada." }, { status: 404 });
     if (consulta.pacienteId !== usuario.id && consulta.medicoId !== usuario.id) {
       return NextResponse.json({ erro: "Acesso negado: você não participa desta consulta." }, { status: 403 });
+    }
+    if (consulta.medicoId === usuario.id) {
+      const inativo = await recusarMedicoInativo(usuario.id);
+      if (inativo) return inativo;
     }
     if (estadoJanelaSala(consulta.dataInicio, Date.now()) !== "aberta") {
       return NextResponse.json({ erro: "A sala desta consulta não está aberta agora." }, { status: 409 });

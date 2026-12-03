@@ -22,7 +22,9 @@ import { parteReembolsoSobreMulta, valorReversaoProporcional } from "@/lib/strip
  * - com a chave: `modelo: "plataforma"`, o formato novo do contrato
  *   (retido/transferencias/reembolsos/totais), sem os campos antigos.
  *
- * Privacidade nos dois: sem CPF, sem chave PIX completa, sem nome de paciente.
+ * Privacidade nos dois: sem CPF, sem dados de chave PIX, sem nome de paciente.
+ * O médico não vê mais cadastro nem textos de PIX (só Stripe); as colunas e o
+ * repasse legado seguem no banco para o admin.
  */
 
 type Medico = { id: string };
@@ -30,7 +32,7 @@ type Medico = { id: string };
 /** Formato antigo (main 4ce47df), inalterado até o Admin virar a cobrança. */
 async function respostaLegada(medico: Medico) {
   const agora = new Date();
-  const [rows, previa, pix, diretos] = await Promise.all([
+  const [rows, previa, diretos] = await Promise.all([
     db.repasse.findMany({
       where: { medicoId: medico.id },
       orderBy: [{ competencia: "desc" }, { fechadoEm: "desc" }],
@@ -51,7 +53,6 @@ async function respostaLegada(medico: Medico) {
       },
     }),
     previaDoDia(medico.id, agora),
-    db.dadosRecebimentoMedico.findUnique({ where: { medicoId: medico.id }, select: { medicoId: true } }),
     recebidosDiretoNoStripe(medico.id),
   ]);
   const somaFechados = rows.filter((r) => r.status === "fechado").reduce((s, r) => s + r.liquidoCentavos, 0);
@@ -59,7 +60,6 @@ async function respostaLegada(medico: Medico) {
   return ok({
     modelo: "legado",
     saldoCentavos,
-    temChavePix: !!pix,
     aviso: "Cada repasse fechado é pago inteiro. O restante dos ajustes (reembolsos depois do fechamento) só desconta dos próximos repasses.",
     previa: {
       competencia: previa.competencia,
@@ -79,7 +79,7 @@ async function respostaLegada(medico: Medico) {
       ajustes: previa.ajustes.map((a) => ({ valorCentavos: a.valorCentavos, aplicadoCentavos: a.aplicadoCentavos })),
     },
     recebidoDiretoStripe: {
-      aviso: "Valor cobrado direto na sua conta Stripe, antes da comissão da BION (10%) e da taxa do Stripe. Não entra no repasse por PIX.",
+      aviso: "Valor cobrado direto na sua conta Stripe, antes da comissão da BION (10%) e da taxa do Stripe. Não entra no repasse da plataforma.",
       totais: totalRecebidoDireto(diretos),
       itens: diretos,
     },
@@ -291,18 +291,59 @@ async function respostaPlataforma(medico: Medico) {
   // Mais recente primeiro dentro do bloco (contrato do CSV, 02/12).
   reembolsos.sort((a, b) => (b.processadoEm ?? b.criadoEm).localeCompare(a.processadoEm ?? a.criadoEm));
 
-  const soma = (k: "brutoCentavos" | "comissaoCentavos" | "taxasCentavos" | "multasCentavos" | "liquidoCentavos") =>
-    transferencias.reduce((s, t) => s + t[k], 0);
-  // Desconta só a parte do médico que já foi ENVIADA a ele (reversão
-  // proporcional); nos reembolsos de consulta nunca transferida o valor é 0.
-  const reembolsosCentavos = reembolsos.reduce((s, r) => s + r.descontadoDoMedicoCentavos, 0);
-  const descontoChargebackCentavos = transferencias.reduce((s, t) => s + t.descontoChargebackCentavos, 0);
+  // Totais e retido: calculados NO BANCO sobre TODAS as linhas do médico, sem o
+  // corte do take: 200 (que vale só para as listas abaixo). Antes somavam só as
+  // 200 mais recentes e subestimavam quem tem mais histórico.
+  const consultasPagas = { medicoId: medico.id, pago: true, pagamento: { status: "confirmado" } } as const;
+  const [somaTransferencias, somaReversoes, retidoRows] = await Promise.all([
+    db.transferenciaMedico.aggregate({
+      where: { medicoId: medico.id },
+      _sum: {
+        brutoCentavos: true,
+        comissaoCentavos: true,
+        taxasCentavos: true,
+        multasCentavos: true,
+        liquidoCentavos: true,
+        descontoChargebackCentavos: true,
+      },
+    }),
+    // Só o valor que o Stripe EFETIVAMENTE reverteu do médico (mesma regra do
+    // "a cargo do médico" por reembolso, no laço acima).
+    db.reembolso.aggregate({
+      where: {
+        stripeReversalValorCentavos: { gt: 0 },
+        pagamento: { status: "confirmado", consulta: { medicoId: medico.id, pago: true } },
+      },
+      _sum: { stripeReversalValorCentavos: true },
+    }),
+    // Retido = consultas pagas ainda sem transferência de consulta e sem
+    // reembolso aprovado/processado. A comissão arredonda por consulta, então
+    // o total soma o previsto de cada uma (colunas mínimas, sem take).
+    db.consulta.findMany({
+      where: {
+        ...consultasPagas,
+        pagamento: {
+          status: "confirmado",
+          transferencias: { none: { tipo: "consulta" } },
+          reembolsos: { none: { status: { in: ["aprovado", "processado"] } } },
+        },
+      },
+      select: { valor: true, pagamento: { select: { stripeTaxaCentavos: true } } },
+    }),
+  ]);
+  const st = somaTransferencias._sum;
+  const reembolsosCentavos = somaReversoes._sum.stripeReversalValorCentavos ?? 0;
+  const descontoChargebackCentavos = st.descontoChargebackCentavos ?? 0;
+  const retidoTotalCentavos = retidoRows.reduce((acc, c) => {
+    const v = liquidoDaConsulta(reaisParaCentavos(c.valor), c.pagamento?.stripeTaxaCentavos ?? null);
+    return acc + (v.brutoCentavos - v.comissaoCentavos - v.taxaCentavos);
+  }, 0);
 
   return ok({
     modelo: "plataforma",
     retido: {
       aviso: "O valor é cobrado na marcação e fica na conta da BION até a consulta ser realizada.",
-      totalCentavos: itens.reduce((s, i) => s + i.previstoCentavos, 0),
+      totalCentavos: retidoTotalCentavos,
       itens,
     },
     // `previsaoBanco` fica null: depende do calendário de payout da Stripe,
@@ -333,15 +374,15 @@ async function respostaPlataforma(medico: Medico) {
     })),
     reembolsos,
     totais: {
-      brutoCentavos: soma("brutoCentavos"),
-      comissaoCentavos: soma("comissaoCentavos"),
-      taxasCentavos: soma("taxasCentavos"),
-      multasCentavos: soma("multasCentavos"),
+      brutoCentavos: st.brutoCentavos ?? 0,
+      comissaoCentavos: st.comissaoCentavos ?? 0,
+      taxasCentavos: st.taxasCentavos ?? 0,
+      multasCentavos: st.multasCentavos ?? 0,
       reembolsosCentavos,
       // O líquido total também abate o desconto de chargeback; a tela já
       // mostrava líquido − desconto, o total não (correção 2 do Jurídico).
       descontoChargebackCentavos,
-      liquidoCentavos: soma("liquidoCentavos") - reembolsosCentavos - descontoChargebackCentavos,
+      liquidoCentavos: (st.liquidoCentavos ?? 0) - reembolsosCentavos - descontoChargebackCentavos,
     },
     aviso: "A BION fica com 10%. A taxa do cartão sai do médico, inclusive no reembolso. O depósito no banco segue o calendário da Stripe.",
   });

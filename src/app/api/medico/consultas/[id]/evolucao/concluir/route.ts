@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { exigirPapel, registrarAudit } from "@/lib/server/auth";
 import { criarTransferenciaConsultaSeDevido } from "@/lib/server/financeiro";
 import { ok, falha } from "@/lib/server/http";
+import { recusarMedicoInativo } from "@/lib/server/medico-ativo";
+import { pacienteEsteveNaSalaDaConsulta } from "@/lib/server/presenca-consulta";
 import { broadcastCanal } from "@/lib/supabase/broadcast";
 import { topicoSala } from "@/lib/server/sala-canal";
 import { erroHttp, evolucaoWire } from "@/lib/server/evolucao";
@@ -20,8 +22,9 @@ import { condutaPreenchida } from "@/lib/evolucao-logica";
  * a consulta pendente (ou vice-versa) por falha parcial, porque os dois
  * updates estão na mesma transação e um erro desfaz os dois.
  * A consulta só é concluída se ainda estiver em estado "ia acontecer"
- * (confirmada | em_espera | pendente_anamnese), for do mesmo médico e
- * não tiver desfecho vigente (falta/falha): consulta já encerrada
+ * (confirmada | em_espera | pendente_anamnese), for do mesmo médico, o
+ * paciente tiver estado na sala depois do horário (pacienteEsteveNaSala, como
+ * no PATCH /api/consultas/[id]) e não tiver desfecho vigente (falta/falha): consulta já encerrada
  * (concluída, cancelada, aguardando_reagendamento ou falta_paciente)
  * NÃO é ressuscitada — nesse caso só a evolução é concluída e a
  * resposta informa consultaConcluidaAgora: false.
@@ -32,6 +35,8 @@ import { condutaPreenchida } from "@/lib/evolucao-logica";
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const medico = await exigirPapel("MEDICO");
+    const inativo = await recusarMedicoInativo(medico.id);
+    if (inativo) return inativo;
     const { id } = await params;
     const ev = await db.evolucao.findFirst({ where: { consultaId: id, medicoId: medico.id }, select: { id: true, status: true, conduta: true } });
     if (!ev) return Response.json({ erro: "Evolução não encontrada." }, { status: 404 });
@@ -41,6 +46,13 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     if (!condutaPreenchida(ev.conduta)) {
       return Response.json({ erro: "Preencha a conduta antes de concluir a evolução." }, { status: 400 });
     }
+
+    // Presença do paciente (mesma checagem do concluir do PATCH /api/consultas/[id]):
+    // a evolução conclui sozinha, mas a consulta só vira "concluida" — e a
+    // transferência ao médico só nasce — se o paciente esteve na sala depois do
+    // horário. Sem isso consultaConcluidaAgora fica false.
+    const consultaPre = await db.consulta.findUnique({ where: { id }, select: { id: true, medicoId: true, pacienteId: true, dataInicio: true } });
+    const pacienteEsteve = consultaPre && consultaPre.medicoId === medico.id ? await pacienteEsteveNaSalaDaConsulta(consultaPre) : false;
 
     const agora = new Date();
     const { atualizada, cancelados, consultaConcluidaAgora, consultaStatus } = await db.$transaction(async (tx) => {
@@ -64,6 +76,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       if (
         consulta &&
         consulta.medicoId === medico.id &&
+        pacienteEsteve &&
         ["confirmada", "em_espera", "pendente_anamnese"].includes(consulta.status)
       ) {
         const desfecho = await tx.eventoConsulta.findFirst({

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { exigirPapel } from "@/lib/server/auth";
 import { ok, falha } from "@/lib/server/http";
+import { idsPacientesComVinculoPago } from "@/lib/server/vinculo-pago";
 import { ROTULO_TIPO, lerTiposPedido } from "@/lib/saude-paciente";
 
 /**
@@ -9,8 +10,7 @@ import { ROTULO_TIPO, lerTiposPedido } from "@/lib/saude-paciente";
  *
  * Lista por RECÊNCIA, sem migração nem campo de "visto" novo:
  *  - pedidos de medição ATENDIDOS deste médico (com os valores respondidos);
- *  - exames laboratoriais postados pelos pacientes COM VÍNCULO (consulta
- *    deste médico, qualquer status — o mesmo universo de PacientesPainel).
+ *  - exames laboratoriais postados pelos pacientes COM VÍNCULO (vínculo PAGO com este médico — o mesmo universo de PacientesPainel).
  * "Visto" = leitura da Notificacao: a rota devolve os ids das notificações
  * dirigidas não lidas do tipo "exame" (a gaveta de resultados) e o cliente
  * as marca como lidas ao exibir o painel (PATCH /api/notificacoes { id }).
@@ -65,12 +65,8 @@ export async function GET() {
   try {
     const medico = await exigirPapel("MEDICO");
 
-    const vinculos = await db.consulta.findMany({
-      where: { medicoId: medico.id },
-      select: { pacienteId: true },
-      distinct: ["pacienteId"],
-    });
-    const pacienteIds = vinculos.map((v) => v.pacienteId);
+    // Exames só de pacientes com vínculo PAGO (consulta paga ou renovação paga).
+    const pacienteIds = await idsPacientesComVinculoPago(medico.id);
 
     const [pedidos, exames, naoLidas] = await Promise.all([
       db.pedidoMedicao.findMany({

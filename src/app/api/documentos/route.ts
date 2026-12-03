@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { exigirPapel } from "@/lib/server/auth";
 import { aplicarSideEffects, documentoWire } from "@/lib/server/dados";
+import { recusarMedicoInativo } from "@/lib/server/medico-ativo";
 import {ok, falha, lerCorpoJson, corpoObjeto, textoDoCorpo} from "@/lib/server/http";
 
 /** Emissão de documento clínico (receita/atestado/exame) — apenas médicos.
@@ -16,6 +17,9 @@ const TIPOS_DOCUMENTO = new Set(["receita", "atestado", "exame", "exame_solicita
 export async function POST(req: NextRequest) {
   try {
     const usuario = await exigirPapel("MEDICO");
+    // Conta do médico inativa (User ou PerfilMedico) não emite documento.
+    const inativo = await recusarMedicoInativo(usuario.id);
+    if (inativo) return inativo;
     // B1: guarda de objeto/tipo — corpo null ou campo não-string virava 500
     // em .trim()/.slice() abaixo.
     const bruto = corpoObjeto(await lerCorpoJson(req));

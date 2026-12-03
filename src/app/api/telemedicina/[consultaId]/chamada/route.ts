@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { db } from "@/lib/db";
 import { exigirSessao } from "@/lib/server/auth";
+import { recusarMedicoInativo } from "@/lib/server/medico-ativo";
 import { ok, falha } from "@/lib/server/http";
 import { topicoNotificacoesUsuario } from "@/lib/server/usuario-canal";
 import { broadcastCanal } from "@/lib/supabase/broadcast";
@@ -63,6 +64,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ con
           ? "medico"
           : null;
     if (!papel) throw comStatus(403, "Acesso negado: você não participa desta consulta.");
+    if (papel === "medico") {
+      const inativo = await recusarMedicoInativo(usuario.id);
+      if (inativo) return inativo;
+    }
     const encerrada = bloqueioConsultaEncerrada(consulta.status);
     if (encerrada) return encerrada;
     if (estadoJanelaSala(consulta.dataInicio, Date.now()) !== "aberta") {

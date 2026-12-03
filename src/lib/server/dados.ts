@@ -11,6 +11,7 @@ import { notasReais } from "./notas-medico";
 import type { Prisma } from "@prisma/client";
 import type { UsuarioSessao } from "./auth";
 import { whereArquivosVisiveis } from "./arquivos-acesso";
+import { idsPacientesComVinculoPago } from "./vinculo-pago";
 import { arquivoParaAdmin, auditoriaParaAdmin } from "@/lib/mascara-admin";
 import { alturaCanonica, pesoCanonico } from "@/lib/medidas-paciente";
 import { dataNascimentoParaIso, idadeDeNascimento } from "@/lib/idade";
@@ -107,13 +108,9 @@ export function slugEmail(nome: string, dominio: string): string {
 /* Carregamento filtrado por papel (bootstrap / estado fresco)         */
 /* ------------------------------------------------------------------ */
 
+/** Pacientes que o médico pode ler: só com vínculo PAGO (ver vinculo-pago.ts). */
 async function idsPacientesDoMedico(medicoId: string): Promise<string[]> {
-  const rows = await db.consulta.findMany({
-    where: { medicoId },
-    select: { pacienteId: true },
-    distinct: ["pacienteId"],
-  });
-  return rows.map((r) => r.pacienteId);
+  return idsPacientesComVinculoPago(medicoId);
 }
 
 /* ------------------------------------------------------------------ */
@@ -399,6 +396,14 @@ function mascararCpf(cpf: string): string {
   return `***.***.***-${d.slice(-2)}`;
 }
 
+/** Médico: telefone com só os 2 últimos dígitos ("(**) *****-**21"), como o CPF (***.***.***-XX). */
+export function mascararTelefoneMedico(tel: string): string {
+  const d = tel.replace(/\D/g, "");
+  if (!d) return "";
+  if (d.length < 4) return "***";
+  return `(**) *****-**${d.slice(-2)}`;
+}
+
 /** Admin: CPF com só os dígitos do meio ("***.456.789-**"). */
 export function mascararCpfAdmin(cpf: string): string {
   const d = cpf.replace(/\D/g, "");
@@ -417,7 +422,7 @@ export function mascararTelefoneAdmin(tel: string): string {
 
 /**
  * Wire de paciente na listagem.
- * `mascarar: true` (médico) omite e-mail e mascara CPF — P2 minimização de PII.
+ * `mascarar: true` (médico) omite e-mail e mascara CPF e telefone (2 finais) — P2 minimização de PII.
  * A data de nascimento vai para o médico: a lista dele já vem restrita aos
  * pacientes vinculados (idsPacientesDoMedico), e o dado é clínico (idade exata).
  */
@@ -433,7 +438,7 @@ export function pacienteWire(p: UserComPerfilPaciente, opts?: { mascarar?: boole
     id: p.id,
     nome: p.nome,
     email: opts?.mascarar ? "" : p.email,
-    telefone: admin ? mascararTelefoneAdmin(telefone) : telefone,
+    telefone: admin ? mascararTelefoneAdmin(telefone) : opts?.mascarar ? mascararTelefoneMedico(telefone) : telefone,
     cpf: opts?.mascarar ? mascararCpf(cpf) : admin ? mascararCpfAdmin(cpf) : cpf,
     idade: p.perfilPaciente ? idadeDoPerfil(p.perfilPaciente) : 0,
     /** M4: "YYYY-MM-DD" (dia de calendário) ou null. Também vai para o médico vinculado. Admin: null (só o ano). */

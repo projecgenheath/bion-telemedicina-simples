@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { UsuarioSessao } from "./auth";
 import { idCuid, isErro } from "./validar";
+import { wherePacienteComVinculoPago } from "./vinculo-pago";
 
 /**
  * A3/A4 (auditoria 2026-09) — FONTE ÚNICA da regra de acesso a `Arquivo`.
@@ -14,12 +15,12 @@ import { idCuid, isErro } from "./validar";
  * - ADMIN: todos.
  * - PACIENTE: os que ele enviou OU destinados a ele (pacienteId).
  * - MÉDICO: os que ele enviou, OU enviados por um paciente com quem ele
- *   tem/teve consulta, OU destinados (pacienteId) a um paciente com quem ele
- *   tem/teve consulta — assim um 2º médico do mesmo paciente abre exames
+ *   tem vínculo PAGO, OU destinados (pacienteId) a um paciente com quem ele
+ *   tem vínculo pago — assim um 2º médico do mesmo paciente abre exames
  *   enviados a esse paciente por outro médico.
  * - Qualquer outro papel: nenhum.
  *
- * "Consulta" = qualquer status (mesma regra de idsPacientesDoMedico).
+ * "Vínculo pago" = mesma regra de idsPacientesDoMedico (vinculo-pago.ts).
  */
 export function whereArquivosVisiveis(
   usuario: Pick<UsuarioSessao, "id" | "role">,
@@ -29,9 +30,8 @@ export function whereArquivosVisiveis(
     return { OR: [{ usuarioId: usuario.id }, { pacienteId: usuario.id }] };
   }
   if (usuario.role === "MEDICO") {
-    const pacienteDoMedico: Prisma.UserWhereInput = {
-      consultasComoPaciente: { some: { medicoId: usuario.id } },
-    };
+    // Só paciente com vínculo PAGO (consulta paga ou renovação paga); ver vinculo-pago.ts.
+    const pacienteDoMedico: Prisma.UserWhereInput = wherePacienteComVinculoPago(usuario.id);
     return {
       OR: [
         { usuarioId: usuario.id },
