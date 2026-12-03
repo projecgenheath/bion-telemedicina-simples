@@ -11,6 +11,7 @@ import { completudePerfil, fmtBRL, iniciais, nomeAnonimo, primeiroItemFaltante, 
 import { Campo, SheetMedico } from "../sheets/SheetMedico";
 import { useConfirmarSalvamento, type Confirmar } from "../sheets/useConfirmarSalvamento";
 import type { DadosMedico } from "../useDadosMedico";
+import { useResumoAvaliacoes } from "../useDadosMedico";
 
 const TAM_BIO = 2000; // limite do servidor
 const TAM_TEXTO = 2000; // formação/experiência: mesmo limite do servidor
@@ -59,21 +60,29 @@ export function TelaPerfilPublico({
   onEditarHorarios?: () => void;
 }) {
   const { medico, sessao, avaliacoes, atendimentos30d } = dados;
+  // M-09: o bootstrap entrega no máximo 200 avaliações; total, média,
+  // distribuição e subnotas exatos vêm do servidor (rota só de leitura).
+  const { resumo: resumoExato } = useResumoAvaliacoes();
   // Mesmo cuidado que em TelaGestao: medico undefined durante o
   // bootstrap não é cadastro pendente — só depois do carregamento o
   // undefined significa "ainda não aprovado/ativo".
   const { carregando } = useBion();
   const [editandoBio, setEditandoBio] = useState(false);
   const [editandoPerfil, setEditandoPerfil] = useState(false);
-  const resumo = resumoAvaliacoes(avaliacoes);
+  const resumoLocal = resumoAvaliacoes(avaliacoes);
+  // M-09: o resumo do servidor (todas as avaliações) vence o da lista
+  // (teto de 200) quando chega; se falhar ou vier menor, a lista manda.
+  const resumo = resumoExato && resumoExato.total >= resumoLocal.total ? resumoExato : resumoLocal;
   const completude = medico ? completudePerfil(medico) : null;
   // Nota ÚNICA na tela (cartão de estatísticas e cabeçalho das
-  // avaliações): a fonte é a lista carregada (resumo) — o agregado
-  // gravado (medico.avaliacao) só entra se a lista ainda não carregou —
-  // e o formato é sempre vírgula, como no restante do app (antes o
-  // cartão mostrava "4.8" e o cabeçalho, "4,8", de fontes diferentes).
+  // avaliações): a fonte é o resumo exato; sem ele, a lista carregada —
+  // o agregado gravado (medico.avaliacao) só entra se nada mais existir.
+  // O formato é sempre vírgula, como no restante do app.
   const notaUnica = resumo.media ?? (medico && medico.numAvaliacoes > 0 ? medico.avaliacao : null);
-  const totalUnico = resumo.total > 0 ? resumo.total : (medico?.numAvaliacoes ?? 0);
+  const totalUnico = Math.max(resumo.total, medico?.numAvaliacoes ?? 0);
+  // O agregado gravado é exato, mas a lista tem teto: se o resumo exato
+  // não chegou, as barras falam de um recorte — e a tela diz isso.
+  const recorteIncompleto = resumo.total > 0 && resumo.total < totalUnico;
   const fmtNota = (n: number) => n.toFixed(1).replace(".", ",");
   // "Completar perfil" abre o editor do PRIMEIRO item que falta (antes
   // abria sempre a folha de formação, que não resolve foto, bio nem
@@ -289,7 +298,7 @@ export function TelaPerfilPublico({
                 {totalUnico} recebida(s){notaUnica !== null ? ` · média ${fmtNota(notaUnica)}` : ""}
               </span>
             </div>
-            {avaliacoes.length === 0 ? (
+            {totalUnico === 0 ? (
               <p className="text-sm text-[#242424] dark:text-[#e6e9ee]">Nenhuma avaliação recebida ainda.</p>
             ) : (
               <>
@@ -317,6 +326,11 @@ export function TelaPerfilPublico({
                       </div>
                     ))}
                 </div>
+                {recorteIncompleto ? (
+                  <p className="text-xs text-[#5f5f5f] dark:text-[#b6bcc6] mb-3">
+                    Barras e médias por dimensão calculadas sobre as {resumo.total} avaliações mais recentes.
+                  </p>
+                ) : null}
                 <ul className="space-y-3 max-h-96 overflow-y-auto pr-1">
                   {avaliacoes.map((a) => (
                     <li key={a.id} className="border-t border-[#242424]/10 dark:border-white/10 pt-3 first:border-t-0 first:pt-0">
@@ -343,7 +357,11 @@ export function TelaPerfilPublico({
                 </ul>
               </>
             )}
-            <p className="text-xs text-[#5f5f5f] dark:text-[#b6bcc6] mt-3">Lista completa das suas avaliações; na prévia pública, o nome do paciente aparece abreviado.</p>
+            <p className="text-xs text-[#5f5f5f] dark:text-[#b6bcc6] mt-3">
+              {totalUnico > avaliacoes.length
+                ? `Mostrando as ${avaliacoes.length} avaliações mais recentes de ${totalUnico}; na prévia pública, o nome do paciente aparece abreviado.`
+                : "Lista completa das suas avaliações; na prévia pública, o nome do paciente aparece abreviado."}
+            </p>
           </div>
         </>
       )}
