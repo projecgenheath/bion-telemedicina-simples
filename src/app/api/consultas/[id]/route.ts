@@ -28,6 +28,7 @@ import {
 } from "@/lib/server/bloqueio-agenda";
 import { falharPagamento } from "@/lib/server/pagamentos";
 import {ok, falha, lerCorpoJson, textoDoCorpo} from "@/lib/server/http";
+import { expirarCheckoutDaConsultaCancelada } from "@/lib/server/cancelamento-checkout";
 import { desfechoExistente, lerPresencas } from "@/lib/server/presenca-consulta";
 import { agendarPushNotificacoes } from "@/lib/server/push-notificacao";
 import { pacienteEsteveNaSala } from "@/components/bion/medico/metricas";
@@ -628,6 +629,10 @@ export async function PATCH(
       if (e instanceof HorarioIndisponivel) return Response.json({ erro: e.message }, { status: e.status });
       throw e;
     }
+    // N-01: consulta NÃO paga cancelada (paciente, médico ou admin) → expira a
+    // sessão de checkout aberta. Melhor esforço, depois do commit: falha no
+    // Stripe não desfaz o cancelamento (o webhook reembolsa se pagarem).
+    if (data.status === "cancelada" && !consulta.pago) await expirarCheckoutDaConsultaCancelada(id);
     const efeitos = await aplicarSideEffects(usuario, eventos, audit);
     // Item 12: cancelamento/remarcação que cai para o médico também vira
     // Web Push (as notificações ao paciente da mesma lista não disparam:

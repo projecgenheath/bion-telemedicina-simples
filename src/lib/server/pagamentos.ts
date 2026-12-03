@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { registrarAudit } from "@/lib/server/auth";
+import { criarReembolsoPorPagamento } from "@/lib/server/financeiro";
 
 /* ------------------------------------------------------------------ */
 /* Pagamentos — confirmação EXCLUSIVAMENTE server-side                 */
@@ -14,7 +15,34 @@ import { registrarAudit } from "@/lib/server/auth";
 /*     pela mesma função abaixo quando NÃO há segredo configurado.     */
 /* ------------------------------------------------------------------ */
 
-export type MetodoPagamento = "pix" | "cartao";
+// Só cartão (checkout Stripe): o app não cobra por Pix. A coluna
+// Pagamento.metodo continua String (linhas antigas podem ter "pix").
+export type MetodoPagamento = "cartao";
+
+/** Motivo do reembolso integral do pagamento que chega com a consulta já cancelada (N-01). */
+export const MOTIVO_REEMBOLSO_PAGAMENTO_APOS_CANCELAMENTO = "pagamento_apos_cancelamento";
+
+/**
+ * N-01: o pagamento chegou (webhook) com a consulta JÁ cancelada — ex.: o
+ * paciente cancelou com o checkout aberto e pagou depois, ou o expire da
+ * sessão falhou. Como na renovação (confirmarPagamentoRenovacao), o dinheiro
+ * capturado volta integral, sem multa.
+ *
+ * Só "cancelada": é o único status que libera o horário SEM atendimento antes
+ * do horário. "aguardando_reagendamento" só existe com consulta já paga
+ * (statusAposFalhaDoMedico), e "concluida"/"falta_paciente" são depois do
+ * horário — caem na trava do horário vencido acima, que deixa o pagamento
+ * pendente e auditado (sem reembolso duplicado aqui).
+ * Pagamento com gatewayRef (ex.: "espera:" da sala de espera) tem fluxo
+ * próprio de pagamento tardio (confirmarRemarcacaoEspera) e fica de fora.
+ * Só via webhook: o "simulado" do admin (marcar pago) não muda.
+ */
+export function deveReembolsarPagamentoTardio(
+  p: { gatewayRef: string | null; consulta: { status: string } | null },
+  via: "webhook" | "simulado",
+): boolean {
+  return via === "webhook" && !p.gatewayRef && p.consulta?.status === "cancelada";
+}
 
 export type PagamentoWire = {
   id: string;
@@ -98,6 +126,8 @@ export async function confirmarPagamentoSeMudou(pagamentoId: string, via: "webho
     p.consulta && (p.consulta.status === "em_espera" || p.consulta.status === "pendente_anamnese")
       ? "confirmada"
       : undefined;
+  const reembolsar = deveReembolsarPagamentoTardio(p, via);
+  let reembolsoId: string | null = null;
   const mudou = await db.$transaction(async (tx) => {
     const r = await tx.pagamento.updateMany({
       where: { id: p.id, status: { not: "confirmado" } },
@@ -109,11 +139,41 @@ export async function confirmarPagamentoSeMudou(pagamentoId: string, via: "webho
     if (p.consulta && p.consultaId) {
       await tx.consulta.update({
         where: { id: p.consultaId },
+        // Cancelada continua cancelada (statusConsulta = undefined); pago=true
+        // é o dinheiro que entrou — a tela do paciente mostra o reembolso.
         data: { pago: true, ...(statusConsulta ? { status: statusConsulta } : {}) },
       });
     }
+    // N-01: reembolso integral NA MESMA transação da confirmação. Reentrega do
+    // webhook não chega aqui (status já confirmado → return lá em cima) e
+    // criarReembolsoPorPagamento é idempotente por pagamento.
+    if (reembolsar) {
+      const reemb = await criarReembolsoPorPagamento(p.id, MOTIVO_REEMBOLSO_PAGAMENTO_APOS_CANCELAMENTO, tx, {
+        multaCentavos: 0,
+        solicitadoPor: "sistema",
+      });
+      reembolsoId = reemb?.id ?? null;
+    }
     return true;
   });
+  if (mudou && reembolsar && p.consulta) {
+    await registrarAudit(null, {
+      acao: "PAGAMENTO_CONSULTA_CANCELADA_REEMBOLSADO",
+      categoria: "pagamento",
+      severidade: "warning",
+      entidade: "pagamento",
+      entidadeId: p.id,
+      detalhes: `Pagamento confirmado com a consulta ${p.consultaId} já cancelada — reembolso integral automático (reembolsoId=${reembolsoId ?? "já existente"})`,
+    });
+    await db.notificacao.create({
+      data: {
+        tipo: "agenda",
+        titulo: "Pagamento devolvido",
+        texto: `Recebemos um pagamento da consulta de ${p.consulta.especialidade}, que já estava cancelada. O valor será devolvido integralmente no mesmo cartão.`,
+        usuarioId: p.consulta.pacienteId,
+      },
+    });
+  }
   return { pagamento: await db.pagamento.findUnique({ where: { id: p.id } }), mudou };
 }
 
