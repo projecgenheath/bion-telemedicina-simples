@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { exigirPapel, registrarAudit } from "@/lib/server/auth";
 import { ok, falha } from "@/lib/server/http";
 import { recusarMedicoInativo } from "@/lib/server/medico-ativo";
-import { medicoTemVinculoPago } from "@/lib/server/vinculo-pago";
+import { medicoVinculadoAoPaciente } from "@/lib/server/vinculo-medico-paciente";
 import {
   SECOES_EVOLUCAO, evolucaoPendenteDoMedico, evolucaoWire, lerJson, respostaEvolucaoPendente, secaoJson,
 } from "@/lib/server/evolucao";
@@ -18,6 +18,12 @@ import {
  *   Alisson), SOMENTE LEITURA: anamnese, evolução concluída e documentos.
  *   Cada leitura que inclui consulta de outro médico vai para a Auditoria
  *   (HISTORICO_OUTRO_MEDICO, só ids).
+ *   Vínculo (03/12/2026): o histórico do paciente (perfil clínico, medições,
+ *   exames, documentos, medicamentos, anamnese e historico[]) só abre quando
+ *   o médico tem consulta PAGA e não cancelada com o paciente. Sem vínculo, a
+ *   resposta mantém a forma, com `historicoBloqueado: true`, só o nome do
+ *   paciente, a evolução e os pedidos desta consulta e os documentos que ESTE
+ *   médico emitiu nela; o resto vem vazio.
  *
  * PUT /api/medico/consultas/[id]/evolucao   (autosave do rascunho)
  *   { dados?, triagem?, exames?, medicamentos?, conduta?, documentos?, rascunho?, cid? }
@@ -41,14 +47,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const consulta = await consultaDoMedico(id, medico.id);
     if (!consulta) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });
     const pid = consulta.pacienteId;
-    // Histórico (medições, exames, documentos, medicamentos em uso, perfil
-    // clínico e consultas anteriores, inclusive de outros médicos) só a partir
-    // do pagamento do paciente: consulta paga e não cancelada (também futura)
-    // ou renovação paga. Sem vínculo pago, só a evolução, a anamnese e os
-    // pedidos de medição da própria consulta; o perfil fica só com o nome.
-    const vinculoPago = await medicoTemVinculoPago(medico.id, pid);
-    // take: 0 = lista vazia sem mudar o tipo do resultado (sem vínculo pago).
-    const teto = (n: number) => (vinculoPago ? n : 0);
+    const vinculado = await medicoVinculadoAoPaciente(medico.id, pid);
+    const nada = <T,>() => Promise.resolve([] as T[]);
 
     const [evolucao, paciente, medicoes, exames, documentos, medicamentos, pedidos, anamnese, outras] = await Promise.all([
       db.evolucao.findUnique({ where: { consultaId: id } }),
@@ -59,21 +59,30 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
           perfilPaciente: { select: { dataNascimento: true, idade: true, genero: true, alergias: true, comorbidades: true, peso: true, altura: true, tipoSanguineo: true } },
         },
       }),
-      db.medicao.findMany({ where: { usuarioId: pid }, orderBy: { criadoEm: "desc" }, take: teto(60), select: { id: true, tipo: true, valor1: true, valor2: true, criadoEm: true, origem: true, consultaId: true, pedidoId: true } }),
-      db.exameLaboratorial.findMany({ where: { usuarioId: pid }, orderBy: { dataColeta: "desc" }, take: teto(50), select: { id: true, titulo: true, dataColeta: true, itens: true, origem: true } }),
+      vinculado
+        ? db.medicao.findMany({ where: { usuarioId: pid }, orderBy: { criadoEm: "desc" }, take: 60, select: { id: true, tipo: true, valor1: true, valor2: true, criadoEm: true, origem: true, consultaId: true, pedidoId: true } })
+        : nada<{ id: string; tipo: string; valor1: number; valor2: number | null; criadoEm: Date; origem: string; consultaId: string | null; pedidoId: string | null }>(),
+      vinculado
+        ? db.exameLaboratorial.findMany({ where: { usuarioId: pid }, orderBy: { dataColeta: "desc" }, take: 50, select: { id: true, titulo: true, dataColeta: true, itens: true, origem: true } })
+        : nada<{ id: string; titulo: string; dataColeta: Date; itens: string; origem: string }>(),
       db.documento.findMany({
-        where: { pacienteId: pid },
+        // Sem vínculo: só o que ESTE médico emitiu nesta consulta.
+        where: vinculado ? { pacienteId: pid } : { pacienteId: pid, consultaId: id, medicoId: medico.id },
         orderBy: { createdAt: "desc" },
-        take: teto(100),
+        take: 100,
         select: { id: true, tipo: true, titulo: true, medicamento: true, posologia: true, duracao: true, cid: true, controlado: true, consultaId: true, medicoId: true, createdAt: true, medico: { select: { nome: true } } },
       }),
-      db.medicamentoEmUso.findMany({ where: { pacienteId: pid, ativo: true }, orderBy: { criadoEm: "desc" }, ...(vinculoPago ? {} : { take: 0 }), select: { id: true, nome: true, dose: true, via: true, posologia: true, usoContinuo: true, controlado: true, origem: true, inicio: true, fim: true } }),
+      vinculado
+        ? db.medicamentoEmUso.findMany({ where: { pacienteId: pid, ativo: true }, orderBy: { criadoEm: "desc" }, select: { id: true, nome: true, dose: true, via: true, posologia: true, usoContinuo: true, controlado: true, origem: true, inicio: true, fim: true } })
+        : Promise.resolve([]),
       db.pedidoMedicao.findMany({ where: { consultaId: id }, orderBy: { criadoEm: "desc" }, select: { id: true, tipos: true, status: true, criadoEm: true, atendidoEm: true } }),
-      db.anamnese.findUnique({ where: { consultaId: id }, select: { status: true, coleta: true, documentos: true, updatedAt: true } }),
-      db.consulta.findMany({
+      vinculado
+        ? db.anamnese.findUnique({ where: { consultaId: id }, select: { status: true, coleta: true, documentos: true, updatedAt: true } })
+        : Promise.resolve(null),
+      !vinculado ? Promise.resolve([]) : db.consulta.findMany({
         where: { pacienteId: pid, id: { not: id }, status: { not: "cancelada" } },
         orderBy: { dataInicio: "desc" },
-        take: teto(30),
+        take: 30,
         select: {
           id: true, dataInicio: true, especialidade: true, status: true, tipoAtendimento: true, medicoId: true,
           medico: { select: { nome: true } },
@@ -94,12 +103,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       });
     }
 
-    const p = vinculoPago ? paciente?.perfilPaciente : undefined;
+    // Sem vínculo, nada do perfil clínico sai (só o nome).
+    const p = vinculado ? paciente?.perfilPaciente : null;
     return ok({
+      historicoBloqueado: !vinculado,
       consulta: { id: consulta.id, status: consulta.status, dataInicio: consulta.dataInicio.toISOString(), tipoAtendimento: consulta.tipoAtendimento, consultaOrigemId: consulta.consultaOrigemId },
       evolucao: evolucao ? evolucaoWire(evolucao) : null,
-      // Sem vínculo pago: só o nome (alergias, comorbidades, peso, altura,
-      // tipo sanguíneo, nascimento, idade e gênero saem vazios/nulos).
       paciente: {
         id: pid,
         nome: paciente?.nome ?? "",
