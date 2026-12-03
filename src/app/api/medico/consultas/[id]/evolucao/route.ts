@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { exigirPapel, registrarAudit } from "@/lib/server/auth";
+import { recusarMedicoInativo } from "@/lib/server/medico-ativo";
 import { ok, falha } from "@/lib/server/http";
 import { medicoVinculadoAoPaciente } from "@/lib/server/vinculo-medico-paciente";
 import {
@@ -149,6 +150,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const medico = await exigirPapel("MEDICO");
+    const inativo = await recusarMedicoInativo(medico.id);
+    if (inativo) return inativo;
     const { id } = await params;
     const consulta = await consultaDoMedico(id, medico.id);
     if (!consulta) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });

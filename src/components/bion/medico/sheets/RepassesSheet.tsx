@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, Download, ExternalLink, RefreshCw, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ExternalLink, RefreshCw } from "lucide-react";
 import type { ReembolsoWire, RetidoWire, TotaisWire, TransferenciaWire } from "@/lib/recebimento-modelo";
 import { fmtCentavos } from "../metricas";
 import { baixarCsvRepasse, csvDetalheRepasse, csvHistoricoRepasses, previaTemConteudo } from "../repasses-csv";
@@ -158,8 +158,8 @@ function PreviaBloco({ previa }: { previa: PreviaRepasseWire }) {
   if (vazia && previa.totais.liquidoCentavos === 0 && previa.ajustesPendentesRestantesCentavos === 0) {
     return (
       <div className="bp-glass p-4 text-sm text-bion-ink/75 dark:text-bion-paper/75">
-        Nada a fechar hoje ainda. No modelo anterior (PIX), consultas pagas com desfecho entram no fechamento das 23:30
-        (horário de Brasília). No modelo novo, o repasse vai para a sua conta Stripe depois da consulta realizada.
+        Nada a fechar hoje ainda. Consultas pagas com desfecho entram no fechamento das 23:30 (horário de Brasília).
+        O repasse vai para a sua conta Stripe depois da consulta realizada.
       </div>
     );
   }
@@ -212,16 +212,6 @@ function DetalheView({
       </div>
 
       <TotaisCard totais={detalhe} />
-
-      {detalhe.pixUsado ? (
-        <div className="bp-glass p-4 text-sm space-y-1">
-          <div className="text-xs font-bold uppercase tracking-wider text-bion-ink/75 dark:text-bion-paper/75">PIX usado</div>
-          <div className="font-bold">{detalhe.pixUsado.chaveMascarada}</div>
-          {detalhe.pixUsado.titularNome ? (
-            <div className="text-xs text-bion-ink/75 dark:text-bion-paper/75">{detalhe.pixUsado.titularNome}</div>
-          ) : null}
-        </div>
-      ) : null}
 
       {detalhe.comprovanteUrl ? (
         <a
@@ -285,24 +275,6 @@ function DetalheView({
   );
 }
 
-/**
- * Há repasse para o admin pagar (fechado aguardando pagamento, prévia de
- * hoje com líquido, ou saldo positivo)? É a condição REAL do alerta forte
- * de chave PIX: "sem chave o admin não consegue pagar" só é fato quando
- * existe pagamento esperando. Médico na cobrança direta (Stripe Connect,
- * 90% na conta conectada dele): as cobranças com stripeContaMedico ficam fora
- * da prévia, do saldo e dos repasses PIX (vão só no bloco "Valor cobrado direto
- * no Stripe"), então o alerta de chave PIX é pulado para ele; só aparece se
- * ainda houver dinheiro a receber por PIX (ex.: consultas antigas).
- */
-function repasseParaPagar(lista: ListaRepasses): boolean {
-  return (
-    (lista.saldoCentavos ?? 0) > 0 ||
-    (lista.previa?.totais.liquidoCentavos ?? 0) > 0 ||
-    (lista.repasses ?? []).some((r) => r.status === "fechado" && r.liquidoCentavos > 0)
-  );
-}
-
 /** Modelo novo ligado? O servidor manda `modelo` e os blocos próprios. */
 function ehModeloPlataforma(lista: ListaRepasses): boolean {
   return lista.modelo === "plataforma" || Boolean(lista.retido || lista.transferencias || lista.reembolsos || lista.totais);
@@ -320,12 +292,9 @@ function temModeloAnterior(lista: ListaRepasses): boolean {
 export function RepassesSheet({
   aberto,
   onFechar,
-  onAbrirRecebimento,
 }: {
   aberto: boolean;
   onFechar: () => void;
-  /** Atalho para cadastrar a chave PIX quando ainda não tem. */
-  onAbrirRecebimento: () => void;
 }) {
   const {
     lista,
@@ -355,7 +324,7 @@ export function RepassesSheet({
       aberto={aberto}
       onFechar={onFechar}
       titulo="Histórico de repasses"
-      subtitulo="Modelo anterior (PIX): fechamento diário às 23:30. Modelo novo: repasse após a consulta realizada."
+      subtitulo="Repasse para a sua conta Stripe após a consulta realizada."
     >
       {vista === "detalhe" && detalhe ? (
         <DetalheView detalhe={detalhe} onVoltar={voltar} />
@@ -389,8 +358,8 @@ export function RepassesSheet({
                   <div className="text-xs font-bold uppercase tracking-wider text-white/90">Saldo a receber (modelo anterior)</div>
                   <div className="mt-1 text-3xl font-black tabular-nums">{fmtCentavos(lista.saldoCentavos ?? 0)}</div>
                   <p className="mt-2 text-xs text-white/90 leading-relaxed">
-                    Modelo anterior (PIX): soma dos repasses já fechados (ainda não pagos) com a prévia de hoje. Cada repasse
-                    fechado é pago inteiro; ajustes que ainda restam só saem dos próximos repasses.
+                    Soma dos repasses já fechados (ainda não pagos) com a prévia de hoje. Cada repasse fechado é pago
+                    inteiro; ajustes que ainda restam só saem dos próximos repasses.
                   </p>
                 </div>
               ) : null}
@@ -420,52 +389,6 @@ export function RepassesSheet({
                     duas listas vêm limitadas aos 200 lançamentos mais recentes; por isso o arquivo não é o extrato
                     completo.
                   </p>
-                </div>
-              ) : null}
-
-              {temModeloAnterior(lista) && !lista.temChavePix && repasseParaPagar(lista) ? (
-                <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 flex gap-3" role="status">
-                  <AlertTriangle className="w-5 h-5 shrink-0 text-amber-800 dark:text-amber-200" aria-hidden />
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-amber-900 dark:text-amber-100">Cadastre sua chave PIX</div>
-                    <p className="text-xs text-amber-900/80 dark:text-amber-100/80 mt-1">
-                      Sem chave cadastrada o admin não consegue pagar o repasse.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onFechar();
-                        onAbrirRecebimento();
-                      }}
-                      className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-bion-sea dark:text-[#9dbcf7]"
-                    >
-                      <Wallet className="w-4 h-4" aria-hidden /> Ir para Recebimento (PIX)
-                    </button>
-                  </div>
-                </div>
-              ) : temModeloAnterior(lista) && !lista.temChavePix ? (
-                // Sem repasse esperando pagamento, a falta da chave não
-                // bloqueia nada: nota informativa (sem alarme), com o
-                // atalho para cadastrar quando o médico quiser.
-                <div className="bp-glass p-4 flex gap-3" role="status">
-                  <Wallet className="w-5 h-5 shrink-0 text-bion-sea dark:text-[#9dbcf7]" aria-hidden />
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold">Chave PIX de recebimento</div>
-                    <p className="text-xs text-bion-ink/75 dark:text-bion-paper/75 mt-1">
-                      Os repasses são pagos na chave PIX cadastrada. No momento você não tem repasse esperando
-                      pagamento, então nada está bloqueado — cadastre a chave quando quiser.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onFechar();
-                        onAbrirRecebimento();
-                      }}
-                      className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-bion-sea dark:text-[#9dbcf7]"
-                    >
-                      <Wallet className="w-4 h-4" aria-hidden /> Ir para Recebimento (PIX)
-                    </button>
-                  </div>
                 </div>
               ) : null}
 
@@ -699,7 +622,7 @@ function ReembolsosBloco({ itens }: { itens: ReembolsoWire[] }) {
 /**
  * Valor COBRADO direto na conta Stripe do médico (bruto do paciente menos
  * reembolsos; ANTES da application fee de 10% e da taxa do Stripe, que o
- * Stripe desconta lá). Informativo, fora do saldo PIX. Não é o valor recebido.
+ * Stripe desconta lá). Informativo, fora do saldo a receber. Não é o valor recebido.
  */
 function RecebidoDiretoBloco({ dados }: { dados: ListaRepasses["recebidoDiretoStripe"] }) {
   if (!dados || dados.itens.length === 0) return null;
