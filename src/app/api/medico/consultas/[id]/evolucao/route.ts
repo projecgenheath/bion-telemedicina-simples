@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { exigirPapel, registrarAudit } from "@/lib/server/auth";
-import { ok, falha } from "@/lib/server/http";
 import { recusarMedicoInativo } from "@/lib/server/medico-ativo";
+import { ok, falha } from "@/lib/server/http";
 import { medicoVinculadoAoPaciente } from "@/lib/server/vinculo-medico-paciente";
 import {
   SECOES_EVOLUCAO, evolucaoPendenteDoMedico, evolucaoWire, lerJson, respostaEvolucaoPendente, secaoJson,
