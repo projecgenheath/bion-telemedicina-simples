@@ -1,4 +1,3 @@
-successfully downloaded text file (SHA: ef14543a09d3cc6b69abb16fbb57003d47372b05)
 -- BION — Taxas do chargeback a cargo do médico no modo plataforma.
 -- Decisão do Alisson de 27/11 (alternativa B da cláusula 10.13): o médico
 -- arca com a taxa do cartão e a taxa de contestação; o valor contestado
