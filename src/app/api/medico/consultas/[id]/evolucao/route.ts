@@ -41,10 +41,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const consulta = await consultaDoMedico(id, medico.id);
     if (!consulta) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });
     const pid = consulta.pacienteId;
-    // Histórico (medições, exames, documentos e consultas anteriores, inclusive
-    // de outros médicos) só a partir do pagamento do paciente: consulta paga
-    // (também futura) ou renovação paga. Sem vínculo pago, só a evolução e a
-    // anamnese da própria consulta.
+    // Histórico (medições, exames, documentos, medicamentos em uso, perfil
+    // clínico e consultas anteriores, inclusive de outros médicos) só a partir
+    // do pagamento do paciente: consulta paga e não cancelada (também futura)
+    // ou renovação paga. Sem vínculo pago, só a evolução, a anamnese e os
+    // pedidos de medição da própria consulta; o perfil fica só com o nome.
     const vinculoPago = await medicoTemVinculoPago(medico.id, pid);
     // take: 0 = lista vazia sem mudar o tipo do resultado (sem vínculo pago).
     const teto = (n: number) => (vinculoPago ? n : 0);
@@ -66,7 +67,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         take: teto(100),
         select: { id: true, tipo: true, titulo: true, medicamento: true, posologia: true, duracao: true, cid: true, controlado: true, consultaId: true, medicoId: true, createdAt: true, medico: { select: { nome: true } } },
       }),
-      db.medicamentoEmUso.findMany({ where: { pacienteId: pid, ativo: true }, orderBy: { criadoEm: "desc" }, select: { id: true, nome: true, dose: true, via: true, posologia: true, usoContinuo: true, controlado: true, origem: true, inicio: true, fim: true } }),
+      db.medicamentoEmUso.findMany({ where: { pacienteId: pid, ativo: true }, orderBy: { criadoEm: "desc" }, ...(vinculoPago ? {} : { take: 0 }), select: { id: true, nome: true, dose: true, via: true, posologia: true, usoContinuo: true, controlado: true, origem: true, inicio: true, fim: true } }),
       db.pedidoMedicao.findMany({ where: { consultaId: id }, orderBy: { criadoEm: "desc" }, select: { id: true, tipos: true, status: true, criadoEm: true, atendidoEm: true } }),
       db.anamnese.findUnique({ where: { consultaId: id }, select: { status: true, coleta: true, documentos: true, updatedAt: true } }),
       db.consulta.findMany({
@@ -93,10 +94,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       });
     }
 
-    const p = paciente?.perfilPaciente;
+    const p = vinculoPago ? paciente?.perfilPaciente : undefined;
     return ok({
       consulta: { id: consulta.id, status: consulta.status, dataInicio: consulta.dataInicio.toISOString(), tipoAtendimento: consulta.tipoAtendimento, consultaOrigemId: consulta.consultaOrigemId },
       evolucao: evolucao ? evolucaoWire(evolucao) : null,
+      // Sem vínculo pago: só o nome (alergias, comorbidades, peso, altura,
+      // tipo sanguíneo, nascimento, idade e gênero saem vazios/nulos).
       paciente: {
         id: pid,
         nome: paciente?.nome ?? "",

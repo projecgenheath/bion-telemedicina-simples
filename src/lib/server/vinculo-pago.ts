@@ -5,8 +5,10 @@ import { db } from "@/lib/db";
  * Vínculo PAGO médico↔paciente: o médico só lê o histórico do paciente (exames,
  * documentos, medições, arquivos, evoluções de outros médicos) a partir do
  * momento em que o paciente paga. Duas formas de pagamento reconhecidas:
- *  1. Consulta deste médico com este paciente com `pago = true` (inclui consulta
- *     futura já paga e retorno grátis, que nasce `pago = true`).
+ *  1. Consulta deste médico com este paciente com `pago = true` e status
+ *     diferente de cancelada (inclui consulta futura já paga e retorno grátis,
+ *     que nasce `pago = true`). Consulta paga e depois cancelada NÃO abre o
+ *     histórico (mesma cláusula do lado do paciente).
  *  2. Renovação de receita por mensagem (Pagamento sem consulta, 20261020b):
  *     PedidoRenovacao deste médico com Pagamento `confirmado` e pedido ainda
  *     válido (pendente, renovada ou chamada_marcada). Recusada (reembolso
@@ -15,9 +17,9 @@ import { db } from "@/lib/db";
  */
 export const STATUS_PEDIDO_RENOVACAO_PAGO = ["pendente", "renovada", "chamada_marcada"] as const;
 
-/** Filtro de Consulta: consultas do médico já pagas. */
+/** Filtro de Consulta: consultas do médico já pagas e não canceladas. */
 export function whereConsultaPagaDoMedico(medicoId: string): Prisma.ConsultaWhereInput {
-  return { medicoId, pago: true };
+  return { medicoId, pago: true, status: { not: "cancelada" } };
 }
 
 /** Filtro de PedidoRenovacao: renovações do médico com pagamento confirmado. */
