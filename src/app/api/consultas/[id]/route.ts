@@ -27,8 +27,8 @@ import {
   OPCOES_TX_TRAVA,
 } from "@/lib/server/bloqueio-agenda";
 import { falharPagamento } from "@/lib/server/pagamentos";
-import { expirarCheckoutDaConsultaCancelada } from "@/lib/server/cancelamento-checkout";
 import {ok, falha, lerCorpoJson, textoDoCorpo} from "@/lib/server/http";
+import { expirarCheckoutDaConsultaCancelada } from "@/lib/server/cancelamento-checkout";
 import { desfechoExistente, lerPresencas } from "@/lib/server/presenca-consulta";
 import { agendarPushNotificacoes } from "@/lib/server/push-notificacao";
 import { pacienteEsteveNaSala } from "@/components/bion/medico/metricas";
