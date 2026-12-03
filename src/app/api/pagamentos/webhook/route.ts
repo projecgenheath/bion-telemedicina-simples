@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
 
     if (body.evento === "pagamento.falhou") {
       const p = await falharPagamento(body.pagamentoId, "webhook");
-      // PIX expirado/falho da renovação por mensagem: o pedido vira "cancelado".
+      // Cobrança expirada/falha da renovação por mensagem: o pedido vira "cancelado".
       if (p && !p.consultaId) await db.$transaction((tx) => cancelarRenovacaoPagamentoFalhou(p.id, tx));
       await registrarAudit(null, {
         acao: "PAGAMENTO_FALHOU",

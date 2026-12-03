@@ -11,6 +11,7 @@ import { notasReais } from "./notas-medico";
 import type { Prisma } from "@prisma/client";
 import type { UsuarioSessao } from "./auth";
 import { whereArquivosVisiveis } from "./arquivos-acesso";
+import { CONSULTA_ABRE_HISTORICO, idsPacientesVinculados } from "./vinculo-medico-paciente";
 import { arquivoParaAdmin, auditoriaParaAdmin } from "@/lib/mascara-admin";
 import { alturaCanonica, pesoCanonico } from "@/lib/medidas-paciente";
 import { dataNascimentoParaIso, idadeDeNascimento } from "@/lib/idade";
@@ -107,13 +108,11 @@ export function slugEmail(nome: string, dominio: string): string {
 /* Carregamento filtrado por papel (bootstrap / estado fresco)         */
 /* ------------------------------------------------------------------ */
 
+// Vínculo médico ↔ paciente (03/12/2026): só consulta PAGA e não cancelada
+// abre o histórico (pacientes, documentos e arquivos do paciente). Regra em
+// lib/vinculo-medico-paciente-logica.ts.
 async function idsPacientesDoMedico(medicoId: string): Promise<string[]> {
-  const rows = await db.consulta.findMany({
-    where: { medicoId },
-    select: { pacienteId: true },
-    distinct: ["pacienteId"],
-  });
-  return rows.map((r) => r.pacienteId);
+  return idsPacientesVinculados(medicoId);
 }
 
 /* ------------------------------------------------------------------ */
@@ -574,7 +573,7 @@ export async function carregarDados(usuario: UsuarioSessao) {
       where: souPaciente
         ? { usuarioId: usuario.id }
         : souMedico
-          ? { consulta: { medicoId: usuario.id } }
+          ? { consulta: { medicoId: usuario.id, ...CONSULTA_ABRE_HISTORICO } }
           : {},
       include: { consulta: { include: { medico: { select: { nome: true } } } } },
       orderBy: { updatedAt: "desc" },

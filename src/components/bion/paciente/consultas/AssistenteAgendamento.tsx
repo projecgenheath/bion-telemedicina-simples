@@ -303,7 +303,7 @@ export function ResumoAgendamento({
           {modo === "demonstracao"
             ? "Demonstração: a confirmação é simulada e nenhum cartão é cobrado."
             : modo === "cartao"
-              ? "Cartão de crédito, na página segura do Stripe. Não aceitamos Pix."
+              ? "Cartão de crédito, na página segura do Stripe."
               : modo === "incerto"
                 ? "Não consegui confirmar a forma de pagamento agora. Toque em Pagar para tentar de novo — o servidor decide no clique."
                 : "Verificando a forma de pagamento…"}

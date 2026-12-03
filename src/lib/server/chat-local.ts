@@ -89,7 +89,7 @@ export async function respostaLocal(
   }
 
   if (/(pagamento|pagar|pix|cartao|cartão|valor|preco|preço|quanto custa)/.test(t)) {
-    return `O pagamento é feito na hora do agendamento, direto no chat: escolha **Pix** ou **cartão** no resumo da consulta.\n\nSua consulta fica **reservada** após o pagamento e é **confirmada** assim que a anamnese comigo terminar. Se algo der errado no processo, nada é cobrado.`;
+    return `O pagamento é feito na hora do agendamento, com **cartão de crédito**, na página segura do Stripe.\n\nSua consulta é **confirmada** assim que o pagamento é aprovado. Se a consulta for cancelada antes de o pagamento entrar, nada é cobrado — e, se o pagamento chegar depois do cancelamento, ele é devolvido integralmente.`;
   }
 
   if (/(minha consulta|proxima consulta|próxima consulta|horario|horário|quando e|quando é|minha agenda)/.test(t)) {
