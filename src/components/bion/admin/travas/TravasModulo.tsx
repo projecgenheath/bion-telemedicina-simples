@@ -71,9 +71,6 @@ export function TravasModulo() {
               <li>
                 <b>Segredo das tarefas automáticas:</b> {t.cronSecretConfigurado ? "configurado" : "não configurado"}
               </li>
-              <li>
-                <b>Comprovante de repasse:</b> {t.comprovanteConfigurado ? "o armazenamento está configurado" : "o armazenamento não está configurado"}
-              </li>
             </ul>
             <p className="text-xs ba-texto-3 mt-2">A tela diz se existe, sem mostrar o valor.</p>
           </CardAdmin>

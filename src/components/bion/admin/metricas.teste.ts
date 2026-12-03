@@ -105,10 +105,10 @@ const logs: AuditLog[] = [
   { id: "a3", ts: AGORA - 60_000, acao: "INFO", categoria: "sistema", severidade: "info", usuario: "x", role: "admin" },
 ];
 const repasses: RepasseWire[] = [
-  { id: "r1", medicoId: "m1", medico: "Dra. Ok", competencia: "2026-10-03", status: "fechado", liquidoCentavos: 91050, itens: 3, fechadoEm: "2026-10-04T02:30:00.000Z", recebimento: { chaveTrocadaRecente: false, cnpjDivergente: false } },
-  { id: "r2", medicoId: "m2", medico: "Dr. Cnpj", competencia: "2026-10-03", status: "fechado", liquidoCentavos: 5000, itens: 1, fechadoEm: "2026-10-04T02:30:00.000Z", recebimento: { cnpjDivergente: true } },
-  { id: "r3", medicoId: "m3", medico: "Dr. SemPix", competencia: "2026-10-02", status: "fechado", liquidoCentavos: 1000, itens: 1, fechadoEm: "2026-10-03T02:30:00.000Z", recebimento: null },
-  { id: "r4", medicoId: "m4", medico: "Dr. Pago", competencia: "2026-10-01", status: "pago", liquidoCentavos: 1000, itens: 1, fechadoEm: null, recebimento: null },
+  { id: "r1", medicoId: "m1", medico: "Dra. Ok", competencia: "2026-10-03", status: "fechado", liquidoCentavos: 91050, itens: 3, fechadoEm: "2026-10-04T02:30:00.000Z" },
+  { id: "r2", medicoId: "m2", medico: "Dr. Segundo", competencia: "2026-10-03", status: "fechado", liquidoCentavos: 5000, itens: 1, fechadoEm: "2026-10-04T02:30:00.000Z" },
+  { id: "r3", medicoId: "m3", medico: "Dr. Antigo", competencia: "2026-10-02", status: "fechado", liquidoCentavos: 1000, itens: 1, fechadoEm: "2026-10-03T02:30:00.000Z" },
+  { id: "r4", medicoId: "m4", medico: "Dr. Pago", competencia: "2026-10-01", status: "pago", liquidoCentavos: 1000, itens: 1, fechadoEm: null },
 ];
 const reembolsos: ReembolsoWire[] = [
   { id: "e1", status: "em_analise", valorCentavos: 15000, criadoEm: "2026-10-04T11:00:00.000Z", consulta: { id: "c", especialidade: "Clínica", dataInicio: "2026-10-03T13:00:00.000Z", medico: "Dra. A", paciente: "Paulo" } },
@@ -118,23 +118,23 @@ const fila = montarFila({ medicos, tickets, auditLogs: logs, repasses, reembolso
 igual(
   "fila: ordem por urgência e idade",
   fila.map((i) => i.chave),
-  ["repasse-r3", "repasse-r2", "audit-a1", "reembolso-e1", "medico-2", "chamado-t1", "repasse-r1"],
+  ["audit-a1", "reembolso-e1", "medico-2", "chamado-t1", "repasse-r3", "repasse-r2", "repasse-r1"],
 );
 igual("fila: contagem", contarPorCategoria(fila), { validacao: 1, espera_medico: 0, evolucao_pendente: 0, nao_atendida: 0, desfecho: 0, renovacao: 0, reembolso: 1, repasse: 3, chamado: 1, sistema: 1 });
 const rr = fila.find((i) => i.chave === "repasse-r2")!;
-igual("fila: repasse com CNPJ divergente", [rr.tom, rr.chips.map((c) => c.rotulo), rr.destino], ["critico", ["A pagar", "CNPJ divergente"], "admin-repasses?repasse=r2"]);
+igual("fila: repasse sem avisos de PIX", [rr.tom, rr.chips.map((c) => c.rotulo), rr.destino], ["dinheiro", ["A pagar"], "admin-repasses?repasse=r2"]);
 igual("fila: repasse detalhe", rr.detalhe, "03/10 · R$ 50,00 · 1 consulta");
-igual("fila: sem PIX", fila[0].chips.map((c) => c.rotulo), ["A pagar", "Sem chave PIX"]);
+igual("fila: nenhum chip de PIX/chave", fila.flatMap((i) => i.chips.map((c) => c.rotulo)).filter((r) => /pix|chave|cnpj/i.test(r)), []);
 const re = fila.find((i) => i.chave === "reembolso-e1")!;
 igual("fila: reembolso", [re.titulo, re.detalhe, re.destino], ["Reembolso · Paulo", "Dra. A · consulta ontem 10:00 · R$ 150,00", "admin-agendamentos?aba=reembolsos"]);
-igual("fila: médico em validação", [fila[4].titulo, fila[4].detalhe, fila[4].destino], ["Dr. 2", "Clínica · CRM 2-SP", "admin-medicos?aba=validacao&medico=2"]);
+igual("fila: médico em validação", [fila[2].titulo, fila[2].detalhe, fila[2].destino], ["Dr. 2", "Clínica · CRM 2-SP", "admin-medicos?aba=validacao&medico=2"]);
 igual("fila: médico, reembolso e chamado têm ref; repasse não", [
   fila.find((i) => i.chave === "medico-2")?.ref,
   re.ref,
   fila.find((i) => i.chave === "chamado-t1")?.ref,
   rr.ref ?? null,
 ], [{ tipo: "medico", id: "2" }, { tipo: "reembolso", id: "e1" }, { tipo: "chamado", id: "t1" }, null]);
-igual("fila: auditoria crítica humanizada", fila[2].titulo, "Login falhou repetido");
+igual("fila: auditoria crítica humanizada", fila[0].titulo, "Login falhou repetido");
 igual("fila: chamado abre a conversa", fila.find((i) => i.chave === "chamado-t1")!.destino, "suporte?chamado=t1");
 igual("humanizar mantém siglas", montarFila({ medicos: [], tickets: [], repasses: null, reembolsos: null, auditLogs: [{ ...logs[0], acao: "LGPD_COFRE_CONSULTADO" }] }, AGORA)[0].titulo, "LGPD cofre consultado");
 igual("fila: sem rotas ainda (null) não quebra", montarFila({ medicos: [], tickets: [], auditLogs: [], repasses: null, reembolsos: null }, AGORA), []);

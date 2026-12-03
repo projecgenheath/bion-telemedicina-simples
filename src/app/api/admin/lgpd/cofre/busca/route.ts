@@ -157,6 +157,11 @@ export async function POST(req: NextRequest) {
         `Motivo: ${motivo}. Resultados: ${ids.length}${ids.length ? ` (ids: ${ids.join(", ")})` : ""}.`,
     });
 
+    // registrarAudit engole erro e devolve null: sem registro, 503 e sem resultados.
+    if (!efeitos.audit) {
+      return Response.json({ erro: "Não foi possível registrar a auditoria; por isso o dado não foi exibido. Tente de novo.", codigo: "auditoria_indisponivel" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+
     return ok({ resultados, ...efeitos });
   } catch (erro) {
     return falha(erro);
