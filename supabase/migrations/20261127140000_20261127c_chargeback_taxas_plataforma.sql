@@ -42,7 +42,7 @@ ALTER TABLE public."Chargeback" ADD COLUMN IF NOT EXISTS "taxasPlataformaEm" TIM
 CREATE UNIQUE INDEX IF NOT EXISTS "Chargeback_taxasPlataformaReversalId_key"
   ON public."Chargeback" ("taxasPlataformaReversalId");
 CREATE INDEX IF NOT EXISTS "Chargeback_taxas_plataforma_debito_idx"
-  ON public."Chargeback" ("medicoId", "criadaEm")
+  ON public."Chargeback" ("medicoId", "criadoEm")
   WHERE "taxasPlataformaStatus" IN ('aguardando_desconto', 'falhou');
 
 DO $$ BEGIN
