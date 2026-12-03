@@ -5,7 +5,7 @@ import { CODIGO_ACEITE_TERMOS_PENDENTE, ERRO_ACEITE_TERMOS_PENDENTE } from "@/li
 import { useBion } from "@/lib/bion-store";
 import { diasDoAgendamento } from "@/components/bion/agendamento/horarios";
 import { agendaLivreDoMedico } from "../agenda-medico";
-import { abrirCheckoutStripe, situacaoCheckoutStripe, type SituacaoCheckout } from "../pagamento-stripe-cliente";
+import { situacaoCheckoutStripe, type SituacaoCheckout } from "../pagamento-stripe-cliente";
 import { useDiasBloqueados } from "../useDiasBloqueados";
 import type { Etapa } from "../chat-bion-types";
 
@@ -28,7 +28,7 @@ export type EscolhaAgendamento = {
 
 /** O que aconteceu ao tocar em pagar — a tela transforma em mensagem/aviso. */
 export type ResultadoAgendamento =
-  | { tipo: "checkout" }
+  | { tipo: "checkout"; consultaId: string }
   | { tipo: "sucesso"; consultaId: string; medico: string; especialidade: string; quando: string; texto: string; demonstracao?: boolean }
   | { tipo: "erro"; texto: string; voltarAoDia?: boolean; limpar?: boolean };
 
@@ -42,6 +42,8 @@ export function useAgendamentoPaciente() {
   const [etapa, setEtapa] = useState<Etapa>(null);
   const [escolha, setEscolha] = useState<EscolhaAgendamento>({});
   const [pagando, setPagando] = useState(false);
+  // Consulta reservada cujo cartão está aberto NESTA tela (checkout embutido, sem outra página).
+  const [pagamentoConsultaId, setPagamentoConsultaId] = useState<string | null>(null);
   // F10/G-14: o checkout Stripe está ligado NESTE ambiente? null = ainda
   // consultando; "incerto" = a consulta da flag falhou (não é "desligado").
   const [stripeAtivo, setStripeAtivo] = useState<SituacaoCheckout | null>(null);
@@ -129,19 +131,11 @@ export function useAgendamentoPaciente() {
       // Contrato delta: resposta contém APENAS a consulta criada (+ anamnese).
       aplicarDelta(json);
       // Só cartão: com o checkout Stripe ligado, a consulta nasce aguardando
-      // pagamento e o paciente vai para a página do Stripe (o webhook confirma).
+      // pagamento e o cartão abre nesta tela, embutido (o webhook confirma).
       if (json.pagarComCartao === true) {
-        const r = await abrirCheckoutStripe({ consultaId: json.consultaCriada });
-        if (r.url) {
-          window.location.assign(r.url);
-          return { tipo: "checkout" };
-        }
+        setPagamentoConsultaId(json.consultaCriada);
         reiniciar();
-        return {
-          tipo: "erro",
-          texto: `Reservei o horário, mas o pagamento não abriu: ${r.erro ?? "tente de novo"}. Você pode pagar em Minhas consultas.`,
-          limpar: true,
-        };
+        return { tipo: "checkout", consultaId: json.consultaCriada };
       }
       const quando = rotuloQuando(dia, hora);
       reiniciar();
@@ -197,6 +191,8 @@ export function useAgendamentoPaciente() {
     escolha,
     setEscolha,
     pagando,
+    pagamentoConsultaId,
+    setPagamentoConsultaId,
     stripeAtivo,
     medicosAtivos,
     medicoEscolhido,

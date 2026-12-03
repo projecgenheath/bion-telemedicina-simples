@@ -10,6 +10,7 @@ import { useVoltarFecha } from "../useVoltarFecha";
 import { Avatar } from "../inicio/TelaInicioPaciente";
 import { plural } from "../inicio/inicio-dados";
 import { MiniCalendario } from "./AgendaPecas";
+import { PagamentoReservado } from "./PagamentoReservado";
 import { PassosAgendamento, ResumoAgendamento } from "./AssistenteAgendamento";
 import {
   LETRAS_SEMANA,
@@ -137,7 +138,7 @@ export function TelaAgendaPaciente({
 
   const pagar = async () => {
     const r = await ag.pagarEAgendar("Agendamento pela agenda do app");
-    if (!r || r.tipo === "checkout") return;
+    if (!r || r.tipo === "checkout") return; // checkout: o cartão abre nesta tela (PagamentoReservado)
     if (r.tipo === "erro") {
       setAviso(r.texto);
       return;
@@ -375,6 +376,9 @@ export function TelaAgendaPaciente({
               <p role="alert" className="bp2-agp-aviso">
                 {aviso}
               </p>
+            ) : null}
+            {ag.pagamentoConsultaId ? (
+              <PagamentoReservado consultaId={ag.pagamentoConsultaId} onFechar={() => ag.setPagamentoConsultaId(null)} />
             ) : null}
             <div ref={resumoRef}>
               {escolha.hora && escolha.diaIso && medico ? (
