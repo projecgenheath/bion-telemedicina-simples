@@ -16,7 +16,6 @@ import {
   saudacao,
 } from "./tempo";
 import {
-  avisosRecebimento,
   estadoChamado,
   estadoConsulta,
   estadoMedico,
@@ -87,13 +86,6 @@ igual("repasse pago", estadoRepasse("pago").tom, "ok");
 igual("reembolso processado", estadoReembolso("processado").rotulo, "Devolvido");
 igual("severidade critical", estadoSeveridade("critical").rotulo, "Crítico");
 igual("humanizar vazio", humanizar(""), "—");
-igual("sem PIX", avisosRecebimento(null), [{ rotulo: "Sem chave PIX", tom: "critico" }]);
-igual(
-  "PIX com os dois avisos (CNPJ primeiro)",
-  avisosRecebimento({ chaveTrocadaRecente: true, cnpjDivergente: true }).map((e) => e.rotulo),
-  ["CNPJ divergente", "Chave trocada < 24 h"],
-);
-igual("PIX sem avisos", avisosRecebimento({ chaveTrocadaRecente: false, cnpjDivergente: false }), []);
 igual("mais urgente", maisUrgente(["ok", "atencao", "dinheiro"]), "atencao");
 igual("mais urgente vazio", maisUrgente([]), "neutro");
 

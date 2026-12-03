@@ -6,11 +6,19 @@
  */
 import { expect, mock, test } from "bun:test";
 
+/** Auditoria gravada (linha) ou falha (null — registrarAudit engole o erro). */
+let auditoriaGravada = true;
+
 mock.module("@/lib/server/auth", () => ({
   exigirPapel: async () => ({ id: "adm1", nome: "Admin", role: "ADMIN" }),
   registrarAudit: async () => ({}),
 }));
-mock.module("@/lib/server/dados", () => ({ aplicarSideEffects: async () => ({ notificacoes: [], audit: null }) }));
+mock.module("@/lib/server/dados", () => ({
+  aplicarSideEffects: async () => ({
+    notificacoes: [],
+    audit: auditoriaGravada ? { id: "a1", acao: "COFRE_CONSULTADO" } : null,
+  }),
+}));
 mock.module("@/lib/server/cofre", () => ({
   exigirChaveCofre: () => {},
   normalizarCpf: (s: string) => s.replace(/\D/g, ""),
@@ -53,4 +61,25 @@ test("histórico do cofre: só o rótulo do tipo, sem título original", async (
   const h = (j.resultados ?? j.dados?.resultados)[0].historico;
   expect(h.documentos[0]).toMatchObject({ id: "d1", tipo: "exame_solicitado", titulo: "Solicitação" });
   expect(h.exames[0]).toMatchObject({ id: "e1", titulo: "Exame" });
+});
+
+test("auditoria falhou: 503 sem nenhum dado do cofre", async () => {
+  auditoriaGravada = false;
+  try {
+    const r = await POST(
+      new Request("http://x/api/admin/lgpd/cofre/busca", {
+        method: "POST",
+        body: JSON.stringify({ cpf: "123.456.789-00", motivo: "Ofício 123/2026" }),
+      }) as never,
+    );
+    expect(r.status).toBe(503);
+    const texto = await r.text();
+    expect(JSON.parse(texto).codigo).toBe("auditoria_indisponivel");
+    expect(texto).not.toContain("Fulano");
+    expect(texto).not.toContain("12345678900");
+    expect(texto).not.toContain("resultados");
+    expect(texto).not.toContain("p1");
+  } finally {
+    auditoriaGravada = true;
+  }
 });

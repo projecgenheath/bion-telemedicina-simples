@@ -25,7 +25,7 @@ import { ChipEstado } from "../ui/ChipEstado";
 import { useCamadasAdmin } from "../AdminShell";
 import { useDadosAdmin } from "../dados";
 import { especialidades30d, resumoHoje, resumoMedicos, serieDiaria } from "../metricas";
-import { avisosRecebimento, estadoConsulta, type Estado } from "../rotulos";
+import { estadoConsulta } from "../rotulos";
 import { brl, dataLonga, hora, saudacao } from "../tempo";
 import { consultas30d, estadoMedicoAdmin, statusDe } from "../medicos/medicos";
 import "../admin.css";
@@ -33,12 +33,6 @@ import "../admin.css";
 /** Teto do bootstrap do admin (server/dados.ts: take 500 nas consultas). */
 const LIMITE_BOOTSTRAP = 500;
 const LIMITE_TABELA = 6;
-
-const AVISOS_PIX: Estado[] = [
-  { rotulo: "Sem chave PIX", tom: "critico" },
-  { rotulo: "CNPJ divergente", tom: "critico" },
-  { rotulo: "Chave trocada < 24 h", tom: "atencao" },
-];
 
 const iniciais = (nome: string) =>
   nome
@@ -106,26 +100,6 @@ export function CentroComando() {
   const chamadosAbertos = tickets.filter((t) => t.status !== "resolvido").length;
   const pacientesCadastrados = painelDados ? painelDados.pacientesCadastrados : usandoLoja ? pacientes.length : null;
   const pacientesAtivos = painelDados ? painelDados.pacientesAtivos : usandoLoja ? pacientes.filter((p) => p.status === "ativo").length : null;
-  // O servidor manda a contagem de todos os repasses; a lista da tela para em
-// 200, então contar só por ela esconderia chave/CNPJ com problema.
-  const avisosRepasse = (() => {
-    const doServidor = repasses.dados?.avisos;
-    if (doServidor) {
-      const out: Record<string, number> = {};
-      if (doServidor.semChave) out["Sem chave PIX"] = doServidor.semChave;
-      if (doServidor.cnpjDivergente) out["CNPJ divergente"] = doServidor.cnpjDivergente;
-      if (doServidor.chaveTrocadaRecente) out["Chave trocada < 24 h"] = doServidor.chaveTrocadaRecente;
-      return out;
-    }
-    return (repasses.dados?.repasses ?? []).reduce(
-      (acc, r) => {
-        for (const a of avisosRecebimento(r.recebimento)) acc[a.rotulo] = (acc[a.rotulo] ?? 0) + 1;
-        return acc;
-      },
-      {} as Record<string, number>,
-    );
-  })();
-
   const primeiroNome = (sessao.nome || "").split(" ").filter(Boolean)[0] ?? "";
   const maxSerie = Math.max(1, ...serie.map((s) => s.total));
   const totalSerie = serie.reduce((a, s) => a + s.total, 0);
@@ -377,13 +351,6 @@ export function CentroComando() {
             ? "Erro ao carregar"
             : `${repasses.dados?.total ?? 0} ${repasses.dados?.total === 1 ? "fechado aguardando" : "fechados aguardando"}`}
         </p>
-        {Object.keys(avisosRepasse).length > 0 ? (
-          <p className="mt-1.5 pl-[0.7rem] text-[11px] font-medium text-[#9a3f0a]">
-            {AVISOS_PIX.filter((a) => avisosRepasse[a.rotulo])
-              .map((a) => `${avisosRepasse[a.rotulo]} ${a.rotulo.toLowerCase()}`)
-              .join(" · ")}
-          </p>
-        ) : null}
         <span className="ba2-numero-grande mt-auto pt-3 !text-[1.65rem] lg:!text-[2rem]">
           {repasses.carregando ? "…" : repasses.erro ? "—" : brl(repasses.dados?.totalLiquidoCentavos ?? 0)}
         </span>

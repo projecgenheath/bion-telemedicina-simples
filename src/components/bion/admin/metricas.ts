@@ -5,7 +5,7 @@
  * "Hoje" é sempre o dia no fuso da clínica (America/Sao_Paulo).
  */
 import type { AuditLog, Consulta, Medico, TicketSuporte } from "@/lib/bion-tipos";
-import { avisosRecebimento, estadoChamado, estadoReembolso, estadoRepasse, humanizar, maisUrgente, pesoTom, type Estado, type Tom } from "./rotulos";
+import { estadoChamado, estadoReembolso, estadoRepasse, humanizar, maisUrgente, pesoTom, type Estado, type Tom } from "./rotulos";
 import { brl, competenciaCurta, mesmoDia, rotuloDia, hora, diasDeDiferenca } from "./tempo";
 
 const MIN = 60_000;
@@ -17,7 +17,6 @@ const horaComDia = (ts: number, agora: number) => (mesmoDia(ts, agora) ? hora(ts
 /* ------------------------------------------------------------------ */
 /* Formatos vindos das rotas do admin (só o que a tela usa)            */
 /* ------------------------------------------------------------------ */
-export type RecebimentoWire = { chaveTrocadaRecente?: boolean; cnpjDivergente?: boolean } | null;
 export type RepasseWire = {
   id: string;
   medicoId: string;
@@ -27,14 +26,11 @@ export type RepasseWire = {
   liquidoCentavos: number;
   itens: number;
   fechadoEm: string | null;
-  recebimento: RecebimentoWire;
 };
 export type RepassesResposta = {
   total: number;
   totalLiquidoCentavos: number;
   repasses: RepasseWire[];
-  /** Contagem sobre TODOS os repasses do filtro (a lista para em 200). */
-  avisos?: { semChave: number; cnpjDivergente: number; chaveTrocadaRecente: number };
 };
 export type ReembolsoWire = {
   id: string;
@@ -370,15 +366,14 @@ export function montarFila(
 
   for (const r of d.repasses ?? []) {
     if (r.status !== "fechado") continue;
-    const avisos = avisosRecebimento(r.recebimento);
     const ts = r.fechadoEm ? Date.parse(r.fechadoEm) : NaN;
     itens.push({
       chave: `repasse-${r.id}`,
       categoria: "repasse",
-      tom: avisos.length ? maisUrgente(avisos.map((a) => a.tom)) : "dinheiro",
+      tom: "dinheiro",
       titulo: `Repasse · ${r.medico}`,
       detalhe: `${competenciaCurta(r.competencia, agora)} · ${brl(r.liquidoCentavos)} · ${r.itens} ${r.itens === 1 ? "consulta" : "consultas"}`,
-      chips: [estadoRepasse(r.status), ...avisos],
+      chips: [estadoRepasse(r.status)],
       ts: Number.isFinite(ts) ? ts : undefined,
       destino: `admin-repasses?repasse=${encodeURIComponent(r.id)}`,
     });

@@ -9,7 +9,7 @@ import { SheetAdmin } from "../ui/SheetAdmin";
 import { ChipEstado } from "../ui/ChipEstado";
 import { EstadoErro, EstadoVazio, Esqueleto } from "../ui/Estados";
 import { AbasFicha, Avatar, ConfirmacaoDigitada } from "../ui/Formulario";
-import { avisosRecebimento, estadoConsulta, estadoRepasse, estadoSeveridade, humanizar } from "../rotulos";
+import { estadoConsulta, estadoRepasse, estadoSeveridade, humanizar } from "../rotulos";
 import { brl, competenciaCurta, dataLonga, hora as horaDe, relativo, rotuloDia } from "../tempo";
 import { useRecurso } from "../repasses/recurso";
 import { formatarDocumento } from "../repasses/formatos";
@@ -201,7 +201,7 @@ function Perfil({ medico: m, onArquivar }: { medico: Medico; onArquivar?: () => 
           </p>
         ))}
       </div>
-      <p className="text-xs ba-texto-2">CNPJ e chave PIX aparecem na aba Financeiro (vêm dos repasses).</p>
+      <p className="text-xs ba-texto-2">O CNPJ aparece na aba Financeiro (vem dos repasses).</p>
       {onArquivar ? (
         <section className="ba-card" data-tom="critico" data-denso="true" aria-label="Zona de cuidado">
           <p className="font-bold">Zona de cuidado</p>
@@ -317,7 +317,6 @@ function Financeiro({ medico: m, agora }: { medico: Medico; agora: number }) {
   if (r.erro && !r.dados) return <EstadoErro mensagem={r.erro} onTentar={r.recarregar} />;
   const repasses = r.dados?.repasses ?? [];
   const cnpj = repasses.find((x) => x.cnpj)?.cnpj ?? null;
-  const aberto = repasses.find((x) => x.status === "fechado");
   const aPagar = repasses.filter((x) => x.status === "fechado").reduce((s, x) => s + x.liquidoCentavos, 0);
   return (
     <div className="space-y-3">
@@ -330,20 +329,6 @@ function Financeiro({ medico: m, agora }: { medico: Medico; agora: number }) {
           <p className="ba-rotulo">CNPJ</p>
           <p className="font-bold tabular-nums break-words">{cnpj ? formatarDocumento(cnpj).replace("/", "/\u200b") : "não informado"}</p>
         </div>
-      </div>
-      <div className="ba-card" data-denso="true">
-        <p className="ba-rotulo">Chave PIX</p>
-        {aberto ? (
-          <div className="flex flex-wrap gap-1.5 mt-1">
-            {avisosRecebimento(aberto.recebimento).length ? (
-              avisosRecebimento(aberto.recebimento).map((a) => <ChipEstado key={a.rotulo} estado={a} />)
-            ) : (
-              <ChipEstado tom="ok">Cadastrada</ChipEstado>
-            )}
-          </div>
-        ) : (
-          <p className="text-sm ba-texto-2 mt-1">O estado da chave aparece quando houver repasse a pagar.</p>
-        )}
       </div>
       {repasses.length === 0 ? (
         <p className="text-sm ba-texto-2">Nenhum repasse fechado para este médico.</p>
