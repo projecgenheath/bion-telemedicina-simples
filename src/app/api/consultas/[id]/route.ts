@@ -26,7 +26,7 @@ import {
   ERRO_HORARIO_VEDADO,
   OPCOES_TX_TRAVA,
 } from "@/lib/server/bloqueio-agenda";
-import { criarCobranca, confirmarPagamento, falharPagamento } from "@/lib/server/pagamentos";
+import { falharPagamento } from "@/lib/server/pagamentos";
 import { expirarCheckoutDaConsultaCancelada } from "@/lib/server/cancelamento-checkout";
 import {ok, falha, lerCorpoJson, textoDoCorpo} from "@/lib/server/http";
 import { desfechoExistente, lerPresencas } from "@/lib/server/presenca-consulta";
@@ -505,15 +505,24 @@ export async function PATCH(
         }
         if (body.valor !== undefined) data.valor = parseValor(body.valor);
         if (body.pago !== undefined) {
+          // O admin não marca pagamento à mão: a confirmação vem só do gateway
+          // (webhook) ou do fluxo do paciente. Nada de "simulado" por aqui.
+          const cobranca = await db.pagamento.findUnique({ where: { consultaId: consulta.id }, select: { id: true, status: true } });
           if (body.pago) {
-            // Trilha de pagamento: admin confirma pela mesma rota do gateway.
-            // B-34: "cartao" — todos os demais fluxos declaram cartão; "pix"
-            // gerava inconsistência de relatório.
-            const cobranca = await criarCobranca(consulta.id, consulta.valor, "cartao");
-            const p = await confirmarPagamento(cobranca.id, "simulado");
-            if (p) data.pago = true;
+            if (!(consulta.pago && cobranca?.status === "confirmado")) {
+              return Response.json(
+                { erro: "O administrador não pode marcar uma consulta como paga manualmente. O pagamento só é confirmado pela cobrança (Stripe)." },
+                { status: 409 },
+              );
+            }
+            // Já paga e confirmada: nada a mudar.
           } else {
-            const cobranca = await db.pagamento.findUnique({ where: { consultaId: consulta.id } });
+            if (cobranca?.status === "confirmado") {
+              return Response.json(
+                { erro: "O pagamento desta consulta já está confirmado. Não dá para desmarcar como pago; use o reembolso." },
+                { status: 409 },
+              );
+            }
             if (cobranca) await falharPagamento(cobranca.id, "simulado");
             data.pago = false;
           }
