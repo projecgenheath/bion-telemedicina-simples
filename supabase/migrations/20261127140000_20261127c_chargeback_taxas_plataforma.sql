@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: ef14543a09d3cc6b69abb16fbb57003d47372b05)
 -- BION — Taxas do chargeback a cargo do médico no modo plataforma.
 -- Decisão do Alisson de 27/11 (alternativa B da cláusula 10.13): o médico
 -- arca com a taxa do cartão e a taxa de contestação; o valor contestado
@@ -24,9 +25,9 @@
 --    líquido no envio) e o status 'descontada' (líquido todo consumido pela
 --    dívida; nada a transferir). A fórmula do líquido NÃO muda.
 --
--- ⚠️ NÃO aplicada em produção. Aplicar só com ok do Alisson, ANTES do deploy
--- do código que usa estes campos (a 20261127b também segue não aplicada).
--- Aditiva e idempotente (IF NOT EXISTS / duplicate_object / DROP IF EXISTS).
+-- APLICADA em 03/12/2026, com ok do Alisson, depois do merge do #276.
+-- A 20261127b já estava aplicada. Aditiva e idempotente:
+-- IF NOT EXISTS / duplicate_object / DROP IF EXISTS.
 
 BEGIN;
 
@@ -42,7 +43,7 @@ ALTER TABLE public."Chargeback" ADD COLUMN IF NOT EXISTS "taxasPlataformaEm" TIM
 CREATE UNIQUE INDEX IF NOT EXISTS "Chargeback_taxasPlataformaReversalId_key"
   ON public."Chargeback" ("taxasPlataformaReversalId");
 CREATE INDEX IF NOT EXISTS "Chargeback_taxas_plataforma_debito_idx"
-  ON public."Chargeback" ("medicoId", "criadaEm")
+  ON public."Chargeback" ("medicoId", "criadoEm")
   WHERE "taxasPlataformaStatus" IN ('aguardando_desconto', 'falhou');
 
 DO $$ BEGIN
