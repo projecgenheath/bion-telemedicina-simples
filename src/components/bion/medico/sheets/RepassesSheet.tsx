@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Download, ExternalLink, Refre
 import type { ReembolsoWire, RetidoWire, TotaisWire, TransferenciaWire } from "@/lib/recebimento-modelo";
 import { fmtCentavos } from "../metricas";
 import { baixarCsvRepasse, csvDetalheRepasse, csvHistoricoRepasses, previaTemConteudo } from "../repasses-csv";
+import { csvRepassesPlataforma, nomeCsvRepassesPlataforma } from "../repasses-csv-plataforma";
 import {
   useRepasses,
   type ItemRepasseDetalhe,
@@ -302,6 +303,11 @@ function repasseParaPagar(lista: ListaRepasses): boolean {
   );
 }
 
+/** Modelo novo ligado? O servidor manda `modelo` e os blocos próprios. */
+function ehModeloPlataforma(lista: ListaRepasses): boolean {
+  return lista.modelo === "plataforma" || Boolean(lista.retido || lista.transferencias || lista.reembolsos || lista.totais);
+}
+
 /** Há dados do modelo anterior para mostrar? No contrato novo esses campos saem. */
 function temModeloAnterior(lista: ListaRepasses): boolean {
   return lista.modelo === "legado" || Boolean(lista.avisoModeloAnterior || lista.repasses?.length || lista.recebidoDiretoStripe);
@@ -395,6 +401,27 @@ export function RepassesSheet({
                 <TransferenciasBloco itens={lista.transferencias} />
               ) : null}
               {lista.reembolsos && lista.reembolsos.length > 0 ? <ReembolsosBloco itens={lista.reembolsos} /> : null}
+
+              {/* Exportação contábil do modelo novo (formato do Jurídico,
+                  02/12/2026): uma linha por transferência/reembolso/retido e
+                  5 totais. Gerada no cliente com o que a folha já carregou. */}
+              {ehModeloPlataforma(lista) ? (
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => baixarCsvRepasse(nomeCsvRepassesPlataforma(), csvRepassesPlataforma(lista))}
+                    className="w-full py-3 rounded-2xl border border-bion-ink/15 dark:border-white/15 text-sm font-bold inline-flex items-center justify-center gap-2"
+                  >
+                    <Download className="w-4 h-4" aria-hidden /> Exportar CSV (últimos 200 lançamentos)
+                  </button>
+                  <p className="text-xs text-bion-ink/70 dark:text-bion-paper/70 px-1">
+                    Extrato de controle para o seu contador, não é nota fiscal. O resumo acima e o arquivo podem divergir:
+                    o resumo inclui transferências pendentes e que falharam, e o arquivo separa o que foi enviado. As
+                    duas listas vêm limitadas aos 200 lançamentos mais recentes; por isso o arquivo não é o extrato
+                    completo.
+                  </p>
+                </div>
+              ) : null}
 
               {temModeloAnterior(lista) && !lista.temChavePix && repasseParaPagar(lista) ? (
                 <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 flex gap-3" role="status">
@@ -541,6 +568,9 @@ function TotaisPlataformaBloco({ dados }: { dados: TotaisWire }) {
       <LinhaValor rotulo="Taxa do cartão" valor={dados.taxasCentavos} sinal="−" />
       <LinhaValor rotulo="Multas (sua parte)" valor={dados.multasCentavos} sinal="+" />
       <LinhaValor rotulo="Reembolsos (sua parte)" valor={dados.reembolsosCentavos} sinal="−" />
+      {dados.descontoChargebackCentavos > 0 ? (
+        <LinhaValor rotulo="Desconto de chargeback" valor={dados.descontoChargebackCentavos} sinal="−" />
+      ) : null}
       <div className="border-t border-bion-ink/10 dark:border-white/10 pt-2 mt-2">
         <LinhaValor rotulo="Líquido (sua parte)" valor={dados.liquidoCentavos} destaque />
       </div>
@@ -644,11 +674,18 @@ function ReembolsosBloco({ itens }: { itens: ReembolsoWire[] }) {
       </div>
       <ul className="mt-2 space-y-1 text-sm">
         {itens.map((r) => (
-          <li key={`${r.consultaId}-${r.processadoEm}`} className="flex justify-between gap-2 tabular-nums">
+          <li key={`${r.consultaId}-${r.criadoEm}`} className="flex justify-between gap-2 tabular-nums">
             <span>
-              Reembolso · {fmtDataHora(r.processadoEm)}
+              Reembolso · {fmtDataHora(r.processadoEm ?? r.criadoEm)}
+              {!r.processadoEm ? " · aprovado, aguardando processamento" : ""}
               {r.taxaNaoDevolvidaCentavos > 0
                 ? ` · taxa do cartão não devolvida (${fmtCentavos(r.taxaNaoDevolvidaCentavos)})`
+                : ""}
+              {!r.processadoEm && r.previsaoDescontoCentavos > 0
+                ? ` · desconto previsto (${fmtCentavos(r.previsaoDescontoCentavos)}), não confirmado`
+                : ""}
+              {r.processadoEm && r.transferidaAoMedico && r.descontadoDoMedicoCentavos === 0
+                ? " · reversão não efetivada"
                 : ""}
             </span>
             <span>{fmtCentavos(r.valorCentavos)}</span>

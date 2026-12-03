@@ -6,10 +6,10 @@ import {
   TIPOS_EVENTO_DESFECHO,
   desfechoDaConsulta,
   liquidoDaConsulta,
-  liquidoComReembolso,
   reaisParaCentavos,
 } from "@/lib/server/financeiro";
 import { previaDoDia, recebidosDiretoNoStripe, totalRecebidoDireto } from "@/lib/server/repasse";
+import { parteReembolsoSobreMulta, valorReversaoProporcional } from "@/lib/stripe-checkout-logica";
 
 /**
  * GET /api/medico/repasses — SOMENTE LEITURA.
@@ -117,17 +117,27 @@ async function respostaPlataforma(medico: Medico) {
         },
         pagamento: {
           select: {
+            valor: true,
             stripeTaxaCentavos: true,
-            transferencias: { select: { id: true }, take: 1 },
+            // Todas as transferências do pagamento: a consulta define o
+            // "retido", e uma transferência de multa também pode ter sido
+            // revertida por um reembolso (reembolso que come a multa).
+            transferencias: {
+              select: { id: true, tipo: true, status: true, liquidoCentavos: true, multasCentavos: true },
+            },
             reembolsos: {
               select: {
                 id: true,
                 valorCentavos: true,
+                multaCentavos: true,
                 status: true,
                 motivo: true,
                 criadoEm: true,
                 processadoEm: true,
-                repasseAjuste: { select: { valorAplicadoCentavos: true } },
+                // Valor EXATO que o Stripe reverteu da transferência do
+                // médico (migração 20261127b). Fonte do "a cargo" quando
+                // existe; só o reembolso ainda não processado é projetado.
+                stripeReversalValorCentavos: true,
               },
               orderBy: { criadoEm: "desc" as const },
             },
@@ -153,6 +163,18 @@ async function respostaPlataforma(medico: Medico) {
         descontoChargebackCentavos: true,
         criadaEm: true,
         enviadaEm: true,
+        // Desfecho da consulta de origem para a coluna "Desfecho" do CSV.
+        // Multa de remarcação não tem consulta: fica null.
+        consulta: {
+          select: {
+            dataInicio: true,
+            status: true,
+            eventos: {
+              where: { tipo: { in: TIPOS_EVENTO_DESFECHO }, ...EVENTO_VIGENTE },
+              select: { tipo: true, motivo: true, dataAnterior: true },
+            },
+          },
+        },
       },
       orderBy: { criadaEm: "desc" as const },
       take: 200,
@@ -173,7 +195,11 @@ async function respostaPlataforma(medico: Medico) {
     valorCentavos: number;
     taxaNaoDevolvidaCentavos: number;
     descontadoDoMedicoCentavos: number;
+    previsaoDescontoCentavos: number;
+    transferidaAoMedico: boolean;
+    reversaoConfirmada: boolean;
     motivo: string;
+    criadoEm: string;
     processadoEm: string | null;
   }[] = [];
 
@@ -182,7 +208,13 @@ async function respostaPlataforma(medico: Medico) {
     const taxa = c.pagamento?.stripeTaxaCentavos ?? null;
     const v = liquidoDaConsulta(bruto, taxa);
     const rs = c.pagamento?.reembolsos ?? [];
-    const jaTransferido = (c.pagamento?.transferencias?.length ?? 0) > 0;
+    const transfers = c.pagamento?.transferencias ?? [];
+    // A transferência da consulta (qualquer status) tira a consulta do
+    // "retido": o dinheiro já é do médico. Só a de status `enviada`, porém,
+    // significa que ele RECEBEU; é ela que marca `transferidaAoMedico`.
+    const transfConsulta = transfers.find((t) => t.tipo === "consulta") ?? null;
+    const transfEnviada = transfConsulta?.status === "enviada" ? transfConsulta : null;
+    const jaTransferido = Boolean(transfConsulta);
     const jaReembolsado = rs.some((r) => ["aprovado", "processado"].includes(r.status));
     if (!jaTransferido && !jaReembolsado) {
       itens.push({
@@ -195,25 +227,76 @@ async function respostaPlataforma(medico: Medico) {
         desfecho: desfechoDaConsulta({ status: c.status, dataInicio: c.dataInicio, eventos: c.eventos }),
       });
     }
-    for (const r of rs) {
-      if (!["aprovado", "processado"].includes(r.status)) continue;
-      reembolsos.push({
-        consultaId: c.id,
-        valorCentavos: r.valorCentavos,
-        taxaNaoDevolvidaCentavos: c.pagamento?.stripeTaxaCentavos ?? 0,
-        descontadoDoMedicoCentavos: r.repasseAjuste?.valorAplicadoCentavos ?? 0,
+
+    // Base da proporção igual à da reversão no Stripe: o pagamento inteiro.
+    const baseCobranca = reaisParaCentavos(c.pagamento?.valor ?? c.valor);
+    // Transferência que a reversão do Stripe usa: a enviada do mesmo
+    // pagamento (consulta primeiro; senão a multa de cancelamento). O
+    // reembolso de cancelamento pode consumir a multa, caso que a regra
+    // "só transferência tipo consulta" deixaria de fora.
+    const transfReversao =
+      transfEnviada ??
+      transfers.find((t) => t.status === "enviada" && t.tipo === "multa_cancelamento") ??
+      null;
+    let jaRevertido = 0;
+    const aprovados = rs.filter((r) => ["aprovado", "processado"].includes(r.status));
+    for (const r of [...aprovados].reverse()) {
+      // Fonte do "a cargo do médico": só o valor que o Stripe EFETIVAMENTE
+    // reverteu (`stripeReversalValorCentavos`). Reembolso aprovado e ainda
+    // não processado gera apenas PREVISÃO, fora das colunas de dinheiro; se
+    // a reversão foi recusada (médico já sacou), o campo fica nulo e nada é
+    // descontado — o prejuízo é da plataforma, como na auditoria da Stripe.
+    const confirmado = r.stripeReversalValorCentavos;
+    const descontado = confirmado !== null ? Math.max(0, confirmado) : 0;
+    let previsaoDesconto = 0;
+    if (confirmado === null && !r.processadoEm && transfReversao) {
+      if (transfReversao.tipo === "multa_cancelamento") {
+        const multaTotal = r.multaCentavos > 0 ? r.multaCentavos : 2 * transfReversao.multasCentavos;
+        const valorSobre = parteReembolsoSobreMulta({
+          valorReembolsoCentavos: r.valorCentavos,
+          valorBaseCentavos: baseCobranca,
+          multaCentavos: multaTotal,
+        });
+        previsaoDesconto = valorReversaoProporcional({
+          liquidoCentavos: transfReversao.liquidoCentavos,
+          valorReembolsoCentavos: valorSobre,
+          valorBaseCentavos: multaTotal,
+          jaRevertidoCentavos: jaRevertido,
+        });
+      } else {
+        previsaoDesconto = valorReversaoProporcional({
+          liquidoCentavos: transfReversao.liquidoCentavos,
+          valorReembolsoCentavos: r.valorCentavos,
+          valorBaseCentavos: baseCobranca,
+          jaRevertidoCentavos: jaRevertido,
+        });
+      }
+    }
+    // Como a stripe.ts: o teto acumulado soma só o valor persistido.
+    jaRevertido += descontado;
+    reembolsos.push({
+      consultaId: c.id,
+      valorCentavos: r.valorCentavos,
+      taxaNaoDevolvidaCentavos: c.pagamento?.stripeTaxaCentavos ?? 0,
+      descontadoDoMedicoCentavos: descontado,
+      previsaoDescontoCentavos: previsaoDesconto,
+      transferidaAoMedico: Boolean(transfEnviada),
+      reversaoConfirmada: confirmado !== null,
         motivo: r.motivo,
+        criadoEm: r.criadoEm.toISOString(),
         processadoEm: r.processadoEm?.toISOString() ?? null,
       });
     }
   }
+  // Mais recente primeiro dentro do bloco (contrato do CSV, 02/12).
+  reembolsos.sort((a, b) => (b.processadoEm ?? b.criadoEm).localeCompare(a.processadoEm ?? a.criadoEm));
 
   const soma = (k: "brutoCentavos" | "comissaoCentavos" | "taxasCentavos" | "multasCentavos" | "liquidoCentavos") =>
     transferencias.reduce((s, t) => s + t[k], 0);
-  const reembolsosCentavos = reembolsos.reduce((s, r) => {
-    const c = consultas.find((x) => x.id === r.consultaId);
-    return s + liquidoComReembolso(reaisParaCentavos(c?.valor ?? 0), c?.pagamento?.stripeTaxaCentavos ?? null, r.valorCentavos).reembolsosCentavos;
-  }, 0);
+  // Desconta só a parte do médico que já foi ENVIADA a ele (reversão
+  // proporcional); nos reembolsos de consulta nunca transferida o valor é 0.
+  const reembolsosCentavos = reembolsos.reduce((s, r) => s + r.descontadoDoMedicoCentavos, 0);
+  const descontoChargebackCentavos = transferencias.reduce((s, t) => s + t.descontoChargebackCentavos, 0);
 
   return ok({
     modelo: "plataforma",
@@ -239,6 +322,14 @@ async function respostaPlataforma(medico: Medico) {
       criadaEm: t.criadaEm.toISOString(),
       enviadaEm: t.enviadaEm?.toISOString() ?? null,
       previsaoBanco: null,
+      desfecho: t.consulta
+        ? desfechoDaConsulta({
+            status: t.consulta.status,
+            dataInicio: t.consulta.dataInicio,
+            eventos: t.consulta.eventos,
+          })
+        : null,
+      consultaDataInicio: t.consulta?.dataInicio.toISOString() ?? null,
     })),
     reembolsos,
     totais: {
@@ -247,7 +338,10 @@ async function respostaPlataforma(medico: Medico) {
       taxasCentavos: soma("taxasCentavos"),
       multasCentavos: soma("multasCentavos"),
       reembolsosCentavos,
-      liquidoCentavos: soma("liquidoCentavos") - reembolsosCentavos,
+      // O líquido total também abate o desconto de chargeback; a tela já
+      // mostrava líquido − desconto, o total não (correção 2 do Jurídico).
+      descontoChargebackCentavos,
+      liquidoCentavos: soma("liquidoCentavos") - reembolsosCentavos - descontoChargebackCentavos,
     },
     aviso: "A BION fica com 10%. A taxa do cartão sai do médico, inclusive no reembolso. O depósito no banco segue o calendário da Stripe.",
   });

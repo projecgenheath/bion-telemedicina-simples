@@ -117,16 +117,42 @@ export type TransferenciaWire = {
   enviadaEm: string | null;
   /** Calendário da Stripe; `null` se ainda não enviada. */
   previsaoBanco: string | null;
+  /**
+   * Desfecho da consulta de origem (2026-12-02). `null` na multa de
+   * remarcação, que não tem consulta. Vem calculado do servidor com
+   * `desfechoDaConsulta`; a tela/CSV só exibe.
+   */
+  desfecho: DesfechoWire | null;
+  /** Início da consulta de origem (ISO); `null` na multa de remarcação. */
+  consultaDataInicio: string | null;
 };
 
 export type ReembolsoWire = {
   consultaId: string;
   valorCentavos: number;
   taxaNaoDevolvidaCentavos: number;
-  /** > 0 quando a taxa foi descontada de recebimento futuro. */
+  /**
+   * Parte do médico efetivamente revertida no Stripe
+   * (`Reembolso.stripeReversalValorCentavos`). Fica 0 quando o campo está
+   * nulo, inclusive se a reversão foi recusada: dinheiro que não voltou não
+   * pode ser descontado no extrato. Ver `previsaoDescontoCentavos`.
+   */
   descontadoDoMedicoCentavos: number;
+  /**
+   * Previsão da reversão para reembolso aprovado e ainda não processado.
+   * Só aparece na observação do CSV; nunca entra em coluna de valor nem em
+   * total, para o "Total líquido recebido" ser dinheiro que andou.
+   */
+  previsaoDescontoCentavos: number;
+  /** `true` quando existe transferência da consulta com status `enviada`. */
+  transferidaAoMedico: boolean;
+  /** `true` quando `stripeReversalValorCentavos` está gravado (valor real). */
+  reversaoConfirmada: boolean;
   motivo: string;
-  processadoEm: string;
+  /** Data de criação do pedido; a linha do CSV usa quando ainda não processado. */
+  criadoEm: string;
+  /** `null` enquanto aprovado e não processado. */
+  processadoEm: string | null;
 };
 
 export type TotaisWire = {
@@ -135,6 +161,8 @@ export type TotaisWire = {
   taxasCentavos: number;
   multasCentavos: number;
   reembolsosCentavos: number;
+  /** Soma de `TransferenciaMedico.descontoChargebackCentavos` (já abatida do líquido). */
+  descontoChargebackCentavos: number;
   liquidoCentavos: number;
 };
 
@@ -154,6 +182,7 @@ export const TOTAIS_ZERO: TotaisWire = {
   taxasCentavos: 0,
   multasCentavos: 0,
   reembolsosCentavos: 0,
+  descontoChargebackCentavos: 0,
   liquidoCentavos: 0,
 };
 
