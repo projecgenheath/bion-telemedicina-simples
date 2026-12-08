@@ -224,6 +224,12 @@ function Cabecalho({
   );
 }
 
+/* WhatsApp da BION para médicos interessados em atender — o mesmo número
+   citado na política de privacidade (18.5) e nos termos do médico. */
+const WHATSAPP_MEDICOS = `https://wa.me/5562993602088?text=${encodeURIComponent(
+  "Olá! Sou médico e quero atender na BION.",
+)}`;
+
 export function Landing() {
   const router = useRouter();
   const cronometro = useCronometro();
@@ -638,14 +644,15 @@ export function Landing() {
                     ))}
                   </ul>
                   <div className="mt-7 flex flex-wrap items-center gap-4">
-                    <button
-                      type="button"
-                      onClick={irParaEntrar}
+                    <a
+                      href={WHATSAPP_MEDICOS}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="bl-botao bl-botao-azul"
                     >
                       Quero atender na BION
                       <Seta />
-                    </button>
+                    </a>
                     <Link
                       href="/termos-medico"
                       className="bl-texto-2 text-[14px] underline decoration-[var(--bl-sublinhado)] underline-offset-4 hover:text-[var(--bl-azul-icone)]"
@@ -767,14 +774,15 @@ export function Landing() {
                       Sou paciente
                       <Seta />
                     </button>
-                    <button
-                      type="button"
-                      onClick={irParaEntrar}
+                    <a
+                      href={WHATSAPP_MEDICOS}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="bl-botao bl-botao-contorno"
                     >
                       <Stethoscope className="h-[18px] w-[18px]" aria-hidden />
                       Sou médico
-                    </button>
+                    </a>
                   </div>
                 </div>
               </div>
