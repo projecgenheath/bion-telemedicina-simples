@@ -126,6 +126,10 @@ model PerfilMedico {
   genero              String? // Feminino | Masculino | Outro | Prefiro não informar (CHECK no banco)
   telefone            String  @default("")
   cnpj                String  @default("") // 14 caracteres normalizados (numérico ou alfanumérico); "" = não informado
+  /// CPF do médico (cadastro público, dez/2026), "000.000.000-00"; "" = não informado.
+  cpf                 String  @default("")
+  /// RQE (Registro de Qualificação de Especialista), opcional.
+  rqe                 String  @default("")
 
   // 20261103f: índice ÚNICO parcial em stripeAccountId (NOT NULL e <> ''),
   // só no SQL (o Prisma não descreve índice parcial). Não adicionar @@unique
@@ -179,6 +183,14 @@ model PerfilPaciente {
   estadoCivil    String  @default("")
   comorbidades   String  @default("[]") // JSON string[]
   foto           String? // data URL (avatar do app do paciente)
+  /// Endereço do cadastro (dez/2026). Migração: supabase/migrations/20261208140000_20261208c_cadastro_completo.sql
+  cep            String  @default("") // "00000-000"
+  logradouro     String  @default("")
+  numero         String  @default("")
+  complemento    String  @default("")
+  bairro         String  @default("")
+  cidade         String  @default("")
+  uf             String  @default("") // sigla (GO, SP…)
 }
 
 // Histórico de medidas do paciente (app imersivo, seção 2).

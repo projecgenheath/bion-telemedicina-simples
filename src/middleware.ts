@@ -6,6 +6,9 @@ const COOKIE_SESSAO = "bion_sessao";
 const PUBLICOS: readonly string[] = [
   "/api/auth/login",
   "/api/auth/registro",
+  "/api/auth/registro-medico", // cadastro público do médico (nasce "pendente")
+  "/api/auth/provedores", // só diz se o login com Google está ligado
+  "/api/cep", // busca de CEP do cadastro (ViaCEP), com limite por IP
   "/api/auth/sessao",
   "/api/auth/logout",
   "/api/pagamentos/webhook",

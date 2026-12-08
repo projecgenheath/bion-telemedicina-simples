@@ -554,9 +554,15 @@ export async function carregarDados(usuario: UsuarioSessao) {
       // P2: admin não baixa agenda infinita no bootstrap
       ...(souAdmin ? { take: 500 } : {}),
     }),
-    // Diretório de médicos: paciente/médico só veem ativos; admin vê todos
+    // Diretório de médicos: paciente/médico só veem ativos; admin vê todos.
+    // O médico também recebe o PRÓPRIO perfil mesmo "pendente" (cadastro
+    // público em análise), para o app dele mostrar o aviso de aprovação.
     db.perfilMedico.findMany({
-      ...(souAdmin ? {} : { where: { status: "ativo" as const } }),
+      ...(souAdmin
+        ? {}
+        : souMedico
+          ? { where: { OR: [{ status: "ativo" as const }, { userId: usuario.id }] } }
+          : { where: { status: "ativo" as const } }),
       include: { user: { select: { id: true, nome: true } } },
     }),
     // P2: pacientes só no escopo do papel (admin=todos, médico=vinculados, paciente=[])

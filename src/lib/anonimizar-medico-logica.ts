@@ -123,6 +123,7 @@ export const DADOS_PERFIL_MEDICO_PSEUDONIMIZADO = {
   experiencia: "",
   telefone: "",
   cnpj: "",
+  cpf: "",
   dataNascimento: null,
   genero: null,
   status: "suspenso",

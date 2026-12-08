@@ -11,6 +11,9 @@ const config: CapacitorConfig = {
   appName: "BION",
   // Pasta mínima exigida pelo Capacitor; o app real é carregado de server.url.
   webDir: "cap-www",
+  // Marca do APK que sabe voltar do login com Google (br.com.bion.app://auth/callback,
+  // ver MainActivity e src/lib/cadastro/google.ts). Sem ela, o site esconde o botão.
+  appendUserAgent: "BionApp/oauth1",
   server: {
     url: APP_START_URL,
     androidScheme: "https",
