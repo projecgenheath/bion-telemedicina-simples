@@ -57,6 +57,24 @@ function gravarModelosLocal(chave: string, lista: string[]) {
   armazenamentoLocal.setItem(chave, JSON.stringify(lista));
 }
 
+/**
+ * Edição que ainda NÃO chegou à conta (sem rede). Marcada antes do envio e
+ * desmarcada só com o OK do servidor. Na próxima abertura, o que está no
+ * aparelho sobe em vez de ser trocado pelo valor antigo da conta — antes,
+ * um kit criado sem rede sumia quando a conta já tinha algum kit.
+ */
+type CampoAtalho = "modelosMensagem" | "bancoKits";
+const chavePendente = (medicoId: string, campo: CampoAtalho) => `bion-atalhos-pendente:${medicoId}:${campo}`;
+function marcarPendente(medicoId: string, campo: CampoAtalho, pendente: boolean) {
+  try {
+    if (pendente) window.localStorage.setItem(chavePendente(medicoId, campo), "1");
+    else window.localStorage.removeItem(chavePendente(medicoId, campo));
+  } catch {
+    /* sem storage */
+  }
+}
+const estaPendente = (medicoId: string, campo: CampoAtalho) => armazenamentoLocal.getItem(chavePendente(medicoId, campo)) === "1";
+
 type Conta = {
   modelosMensagem: unknown;
   bancoKits: unknown;
@@ -107,9 +125,13 @@ export function useModelosMensagemConta(medicoId: string | undefined) {
       }
       const servidor = normalizarModelosMensagem(conta.modelosMensagem);
       const local = lerModelosLocal(chave);
-      const decisao = mesclarCampoConta(servidor, local, (itens) => itens.length === 0);
+      const pendente = estaPendente(medicoId, "modelosMensagem");
+      const decisao = pendente
+        ? { valor: local, enviarLocal: true }
+        : mesclarCampoConta(servidor, local, (itens) => itens.length === 0);
       if (decisao.enviarLocal) {
         const enviou = await gravarConta({ modelosMensagem: local });
+        if (enviou && pendente && geracaoModelos === visto) marcarPendente(medicoId, "modelosMensagem", false);
         if (!vivo || geracaoModelos !== visto) return;
         setLista(local);
         setNaConta(enviou);
@@ -132,7 +154,10 @@ export function useModelosMensagemConta(medicoId: string | undefined) {
       geracaoModelos += 1;
       setLista(limpa);
       gravarModelosLocal(chave, limpa);
+      marcarPendente(medicoId, "modelosMensagem", true);
+      const minha = geracaoModelos;
       const enviou = await gravarConta({ modelosMensagem: limpa });
+      if (enviou && minha === geracaoModelos) marcarPendente(medicoId, "modelosMensagem", false);
       setNaConta(enviou);
       return enviou;
     },
@@ -171,9 +196,13 @@ export function useBancoKitsConta(medicoId: string) {
       }
       const servidor = normalizarBancoKits(conta.bancoKits);
       const local = lerBancoKits(armazenamentoLocal, medicoId);
-      const decisao = mesclarCampoConta(servidor, local, (b) => !bancoTemConteudo(b));
+      const pendente = estaPendente(medicoId, "bancoKits");
+      const decisao = pendente
+        ? { valor: local, enviarLocal: true }
+        : mesclarCampoConta(servidor, local, (b) => !bancoTemConteudo(b));
       if (decisao.enviarLocal) {
         const enviou = await gravarConta({ bancoKits: local });
+        if (enviou && pendente && geracaoKits === visto) marcarPendente(medicoId, "bancoKits", false);
         if (!vivo || geracaoKits !== visto) return;
         setBanco(local);
         setNaConta(enviou);
@@ -200,7 +229,10 @@ export function useBancoKitsConta(medicoId: string) {
       gravarBancoKits(armazenamentoLocal, medicoId, novo);
       setBanco(novo);
       window.dispatchEvent(new CustomEvent(EVENTO_KITS, { detail: medicoId }));
+      marcarPendente(medicoId, "bancoKits", true);
+      const minha = geracaoKits;
       const enviou = await gravarConta({ bancoKits: novo });
+      if (enviou && minha === geracaoKits) marcarPendente(medicoId, "bancoKits", false);
       setNaConta(enviou);
       return enviou;
     },

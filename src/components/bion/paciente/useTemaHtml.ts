@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { salvarPreferenciaConta } from "@/lib/preferencias-conta";
 
 /**
  * Tema REAL do app, lido da classe `dark` do <html> (é o que o SCRIPT_TEMA
@@ -28,9 +29,6 @@ export function useTemaHtml(): TemaPaciente {
 /** Aplica e salva o tema (mesma chave e valores dos outros perfis). */
 export function aplicarTema(novo: TemaPaciente) {
   document.documentElement.classList.toggle("dark", novo === "escuro");
-  try {
-    localStorage.setItem("bion-tema", novo);
-  } catch {
-    /* modo privado: o tema vale só nesta sessão */
-  }
+  // Cópia no aparelho + conta (o tema vale em qualquer aparelho logado).
+  void salvarPreferenciaConta("tema", novo);
 }

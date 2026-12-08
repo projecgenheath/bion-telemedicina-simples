@@ -1,7 +1,8 @@
 "use client";
 
 import { crmComRotulo } from "@/lib/medico-exibicao";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { EVENTO_PREFERENCIAS_CONTA, salvarPreferenciaConta } from "@/lib/preferencias-conta";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -165,23 +166,24 @@ export function PerfilMedicoPainel({
   const alternarTema = (novo: Tema) => {
     setTema(novo);
     document.documentElement.classList.toggle("dark", novo === "escuro");
-    try {
-      localStorage.setItem("bion-tema", novo);
-    } catch {
-      /* ignora */
-    }
+    void salvarPreferenciaConta("tema", novo);
   };
   const aplicarDensidade = (novo: Densidade) => {
     setDensidade(novo);
     const root = document.documentElement;
     root.classList.remove("densidade-compacta", "densidade-confortavel", "densidade-grande");
     root.classList.add(`densidade-${novo}`);
-    try {
-      localStorage.setItem("bion-densidade", novo);
-    } catch {
-      /* ignora */
-    }
+    void salvarPreferenciaConta("densidade", novo);
   };
+  // A conta pode trazer outro tema/densidade depois que a tela abriu.
+  useEffect(() => {
+    const aoMudar = () => {
+      setTema(lerTema());
+      setDensidade(lerDensidade());
+    };
+    window.addEventListener(EVENTO_PREFERENCIAS_CONTA, aoMudar);
+    return () => window.removeEventListener(EVENTO_PREFERENCIAS_CONTA, aoMudar);
+  }, []);
 
   const aoEscolherFoto = (arquivo: File) => {
     if (!medico || enviando) return;
