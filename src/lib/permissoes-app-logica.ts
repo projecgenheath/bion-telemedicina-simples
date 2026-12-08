@@ -92,3 +92,78 @@ export function ajudaIndisponivel(ambiente: Ambiente, item: Item): string | null
   if (ambiente === "app_android" || ambiente === "app_ios") return "Atualize o app BION para receber notificações.";
   return null;
 }
+
+/* ------------------------------------------------------------------ */
+/* Leitura confiável e mensagens (nada falha em silêncio)               */
+/* ------------------------------------------------------------------ */
+
+/** Resultado de um getUserMedia: nome do erro (DOMException.name) → o que isso significa. */
+export function estadoDeErroMidia(nome: string | undefined): Estado | "erro" {
+  switch (nome) {
+    case "NotAllowedError":
+    case "PermissionDeniedError":
+    case "SecurityError":
+      return "negada";
+    case "NotFoundError":
+    case "DevicesNotFoundError":
+    case "OverconstrainedError":
+      return "indisponivel";
+    default:
+      return "erro"; // NotReadableError (outro app usando), AbortError, desconhecido
+  }
+}
+
+/**
+ * Câmera/microfone na WebView: `permissions.query` quase sempre devolve "prompt",
+ * mesmo com a permissão do Android já dada (era o bug do "clico e nada acontece").
+ * Por isso combinamos: query concedida/negada de verdade > rótulos de dispositivo
+ * visíveis (só aparecem com permissão) > sucesso lembrado de um getUserMedia anterior.
+ */
+export function combinarEstadoMidia(o: { consulta: Estado; temRotulos: boolean; lembradoOk: boolean }): Estado {
+  // Resposta firme da Permissions API (concedida/negada/sem aparelho) vale; só "pendente" é duvidoso.
+  if (o.consulta !== "pendente") return o.consulta;
+  return o.temRotulos || o.lembradoOk ? "concedida" : "pendente";
+}
+
+export type Mensagem = { tipo: "ok" | "aviso" | "erro"; texto: string };
+
+/** Mensagem depois do clique em "Permitir acesso". Sempre devolve algo. */
+export function mensagemDoPedido(o: {
+  ambiente: Ambiente;
+  temPlugin: boolean;
+  itens: Item[];
+  estado: EstadoPermissoes;
+  erroNativo?: string | null;
+  erroMidia?: boolean;
+  semChavePush?: boolean;
+}): Mensagem {
+  const nome = (i: Item) => ROTULO_ITEM[i].toLowerCase();
+  const lista = (is: Item[]) => is.map(nome).join(", ").replace(/, ([^,]*)$/, " e $1");
+  const negadas = o.itens.filter((i) => o.estado[i] === "negada");
+  if (negadas.length) {
+    return { tipo: "erro", texto: `Bloqueado: ${lista(negadas)}. O sistema não pergunta de novo. ${ajudaNegada(o.ambiente)}` };
+  }
+  if (o.erroNativo) {
+    return { tipo: "erro", texto: `Não foi possível pedir a permissão (${o.erroNativo}). Feche e abra o app e tente de novo.` };
+  }
+  if (o.erroMidia) {
+    return { tipo: "erro", texto: "Não foi possível acessar a câmera ou o microfone agora. Feche outros apps que usam a câmera e tente de novo." };
+  }
+  const semAparelho = (["camera", "microfone"] as Item[]).filter((i) => o.itens.includes(i) && o.estado[i] === "indisponivel");
+  if (semAparelho.length) {
+    return { tipo: "aviso", texto: `Este aparelho não tem ${lista(semAparelho)} disponível.` };
+  }
+  const pendentes = o.itens.filter((i) => o.estado[i] === "pendente");
+  if (pendentes.length) {
+    return { tipo: "aviso", texto: `Ainda falta liberar ${lista(pendentes)}. Toque em "Permitir acesso" e escolha "Permitir" na janela do sistema.` };
+  }
+  const notifIndisp = o.itens.includes("notificacoes") && o.estado.notificacoes === "indisponivel";
+  if (notifIndisp) {
+    if ((o.ambiente === "app_android" || o.ambiente === "app_ios") && !o.temPlugin) {
+      return { tipo: "aviso", texto: "Câmera e microfone liberados. Para receber o aviso da consulta, atualize o app BION." };
+    }
+    if (o.semChavePush) return { tipo: "aviso", texto: "Câmera e microfone liberados. As notificações ainda não estão disponíveis neste momento." };
+    return { tipo: "aviso", texto: "Liberado, mas este navegador não permite notificações." };
+  }
+  return { tipo: "ok", texto: "Tudo liberado." };
+}
