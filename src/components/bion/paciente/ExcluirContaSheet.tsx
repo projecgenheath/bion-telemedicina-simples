@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useVoltarFecha } from "./useVoltarFecha";
 import { useFocoDialogo } from "./useFocoDialogo";
+import { useArrastarFechar } from "./useArrastarFechar";
 import {
   PALAVRA_CONFIRMACAO_EXCLUSAO,
   PRAZO_CONCLUSAO_PEDIDO_DIAS,
@@ -78,13 +79,15 @@ export function ExcluirContaSheet({ onFechar, onExcluida }: { onFechar: () => vo
   const ref = useRef<HTMLDivElement>(null);
   useVoltarFecha(true, fechar);
   useFocoDialogo(true, fechar, ref);
+  const painelRef = useRef<HTMLDivElement>(null);
+  useArrastarFechar(painelRef, fechar, () => !enviando);
 
   return (
     <div ref={ref} className="bpp-sheet-raiz bp2-sheet bp2-sheet-e5 bp2-v2 absolute inset-0 z-[80] flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="titulo-excluir-conta">
       <button type="button" className="absolute inset-0 bpp-sheet-veu" aria-label="Fechar" onClick={fechar} />
-      <div className="bpp-animar bpp-sheet-painel relative w-full max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl bpp-sheet border-t bpp-sheet-borda px-5 pt-3 pb-8 shadow-[0_-12px_40px_rgba(2,8,26,0.35)]">
-        <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bpp-sheet-alca" aria-hidden />
-        <h2 id="titulo-excluir-conta" className="text-lg font-bold bp2-perigo-t">Excluir minha conta</h2>
+      <div ref={painelRef} className="bpp-animar bpp-sheet-painel relative w-full max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl bpp-sheet border-t bpp-sheet-borda px-5 pt-3 pb-8 shadow-[0_-12px_40px_rgba(2,8,26,0.35)]">
+        <div data-arrastar className="-mx-5 -mt-3 mb-1 px-5 pt-3 pb-3 touch-none"><div className="mx-auto h-1.5 w-12 rounded-full bpp-sheet-alca" aria-hidden /></div>
+        <h2 data-arrastar id="titulo-excluir-conta" className="text-lg font-bold bp2-perigo-t">Excluir minha conta</h2>
 
         <div className="mt-4 rounded-2xl border bpp-sheet-borda bpp-sheet-cartao p-4 text-sm bpp-sheet-suave space-y-2">
           <p>

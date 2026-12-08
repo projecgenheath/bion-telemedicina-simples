@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useFocoDialogo } from "./useFocoDialogo";
+import { useArrastarFechar } from "./useArrastarFechar";
 import { aceitarConsentimentoIa, consultarEstadoIa, recusarIaGuardandoTermos } from "@/lib/bion-ia-cliente";
 import { VERSAO_PRIVACIDADE, VERSAO_TERMOS_PACIENTE } from "@/lib/aceite-termos";
 import { AVISO_TRIAGEM_SEM_IA, TEXTO_CAIXA_CONSENTIMENTO_IA, rotuloVersoes } from "@/lib/consentimento-ia";
@@ -171,6 +172,8 @@ export function ConsentimentoIA({ onAceito, onRecusar }: { onAceito: () => void;
     (descarteRef.current ?? onRecusar)();
   }, [onRecusar]);
   useFocoDialogo(true, descartar, ref);
+  const painelRef = useRef<HTMLDivElement>(null);
+  useArrastarFechar(painelRef, descartar);
   return (
     <div
       ref={ref}
@@ -181,8 +184,8 @@ export function ConsentimentoIA({ onAceito, onRecusar }: { onAceito: () => void;
       aria-describedby="texto-consentimento-ia"
     >
       <button type="button" className="absolute inset-0 bpp-sheet-veu" aria-label="Usar o app sem a IA" onClick={descartar} />
-      <div className="bpp-sheet-painel relative w-full max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl bpp-sheet border-t bpp-sheet-borda px-5 pt-3 pb-8 shadow-[0_-12px_40px_rgba(2,8,26,0.35)]">
-        <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bpp-sheet-alca" aria-hidden />
+      <div ref={painelRef} className="bpp-sheet-painel relative w-full max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl bpp-sheet border-t bpp-sheet-borda px-5 pt-3 pb-8 shadow-[0_-12px_40px_rgba(2,8,26,0.35)]">
+        <div data-arrastar className="-mx-5 -mt-3 mb-1 px-5 pt-3 pb-3 touch-none"><div className="mx-auto h-1.5 w-12 rounded-full bpp-sheet-alca" aria-hidden /></div>
         <h2 id="titulo-consentimento-ia" className="text-lg font-bold inline-flex items-center gap-2">
           <ShieldAlert className="w-5 h-5" aria-hidden /> Quer ativar a BION IA?
         </h2>

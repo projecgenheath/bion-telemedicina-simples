@@ -7,6 +7,7 @@ import {ok, falha, lerCorpoJson} from "@/lib/server/http";
 import { erroGradeVedada, horariosVedadosDaGrade } from "@/lib/server/bloqueio-agenda";
 import { gerarSenhaTemporaria, sufixoAleatorio } from "@/lib/server/senha-temporaria";
 import { emailNorm, isErro } from "@/lib/server/validar";
+import { lerDiasAtendimentoDoCorpo } from "@/lib/dias-atendimento";
 
 /** Cadastro de médico pela administração. Auditoria gerada PELO SERVIDOR. */
 export async function POST(req: NextRequest) {
@@ -90,11 +91,12 @@ export async function POST(req: NextRequest) {
     }
     // Dias de atendimento e pausas: mesma validação do PATCH (dias 0–6;
     // pausas com inicio < fim e sem sobreposição no mesmo dia).
-    if (
-      body.diasAtendimento !== undefined &&
-      (!Array.isArray(body.diasAtendimento) || body.diasAtendimento.some((d) => typeof d !== "number" || d < 0 || d > 6))
-    ) {
-      return Response.json({ erro: "diasAtendimento deve ser um array de números de 0 (Dom) a 6 (Sáb)." }, { status: 400 });
+    if (body.diasAtendimento !== undefined) {
+      const lido = lerDiasAtendimentoDoCorpo(body.diasAtendimento);
+      if (!lido.ok) {
+        return Response.json({ erro: "diasAtendimento deve ser um array de números de 0 (Dom) a 6 (Sáb)." }, { status: 400 });
+      }
+      body.diasAtendimento = lido.dias;
     }
     if (body.pausasSemanais !== undefined) {
       const erroPausas = validarPausas(body.pausasSemanais);

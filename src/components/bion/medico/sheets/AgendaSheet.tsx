@@ -39,6 +39,7 @@ import { AgendaDoDia } from "./AgendaDoDia";
 import { avisarDadosMedicoAlterados } from "../useDadosMedico";
 import type { Confirmar } from "./useConfirmarSalvamento";
 import { chaveGradeLocal, salvarPreferenciaConta } from "@/lib/preferencias-conta";
+import { normalizarDiasAtendimento } from "@/lib/dias-atendimento";
 
 /** Mesmas regras do servidor para o bloqueio em intervalo (bloqueio-agenda.ts). */
 const HORIZONTE_PERIODO_DIAS = 365;
@@ -512,7 +513,7 @@ export function AgendaSheet({
     atualizarMedico(medico.id, {
       horariosDisponiveis: gradeEditada.padrao,
       horariosPorDia: gradeEditada.dias,
-      diasAtendimento: Array.from(diasSemana).sort((a, b) => a - b),
+      diasAtendimento: normalizarDiasAtendimento(Array.from(diasSemana)),
       pausasSemanais: pausas,
     });
     // Só fecha com a confirmação real (delta do servidor). Sem confirmação
@@ -569,6 +570,7 @@ export function AgendaSheet({
     <SheetMedico
       aberto={aberto}
       onFechar={fechar}
+      podeFecharArrastando={() => !cancelandoDia && !salvando}
       titulo="Minha agenda"
       subtitulo="Defina quando você atende e bloqueie dias quando precisar."
       largura="md:max-w-[720px]"

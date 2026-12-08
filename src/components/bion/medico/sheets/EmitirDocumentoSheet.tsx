@@ -478,6 +478,7 @@ export function EmitirDocumentoSheet({
     <SheetMedico
       aberto
       onFechar={emitindo ? () => {} : onFechar}
+      podeFecharArrastando={() => !emitindo}
       titulo={base ? "Renovar receita" : "Emitir para o paciente"}
       subtitulo={`Paciente: ${pacienteNome}`}
     >

@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useFocoDialogo } from "./useFocoDialogo";
+import { useArrastarFechar } from "./useArrastarFechar";
 
 /**
  * Aviso de consentimento mostrado ANTES de cada envio de laudo à BION IA.
@@ -21,6 +22,8 @@ export function ConsentimentoLaudoIA({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useFocoDialogo(true, onCancelar, ref);
+  const painelRef = useRef<HTMLDivElement>(null);
+  useArrastarFechar(painelRef, onCancelar);
 
   return (
     <div
@@ -32,9 +35,9 @@ export function ConsentimentoLaudoIA({
       aria-describedby="texto-consentimento-laudo"
     >
       <button type="button" className="absolute inset-0 bpp-sheet-veu" aria-label="Cancelar envio" onClick={onCancelar} />
-      <div className="bpp-animar bpp-sheet-painel relative w-full max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl bpp-sheet border-t bpp-sheet-borda px-5 pt-3 pb-8 shadow-[0_-12px_40px_rgba(2,8,26,0.35)]">
-        <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bpp-sheet-alca" aria-hidden />
-        <h2 id="titulo-consentimento-laudo" className="text-lg font-bold inline-flex items-center gap-2">
+      <div ref={painelRef} className="bpp-animar bpp-sheet-painel relative w-full max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl bpp-sheet border-t bpp-sheet-borda px-5 pt-3 pb-8 shadow-[0_-12px_40px_rgba(2,8,26,0.35)]">
+        <div data-arrastar className="-mx-5 -mt-3 mb-1 px-5 pt-3 pb-3 touch-none"><div className="mx-auto h-1.5 w-12 rounded-full bpp-sheet-alca" aria-hidden /></div>
+        <h2 data-arrastar id="titulo-consentimento-laudo" className="text-lg font-bold inline-flex items-center gap-2">
           <ShieldAlert className="w-5 h-5" aria-hidden /> Antes de enviar o laudo
         </h2>
         <p className="text-sm bpp-sheet-suave mt-1 break-all">Arquivo: {nomeArquivo}</p>
