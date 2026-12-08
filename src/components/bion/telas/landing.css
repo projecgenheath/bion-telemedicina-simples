@@ -1,0 +1,158 @@
+/* ==================================================================== */
+/* Página inicial (rota /) — redesign dez/2026, pedido do Alisson.       */
+/* Mesmo visual do app novo: Início do paciente (paciente-v2.css,       */
+/* .bp2-*), barra de baixo com o "+" azul, sala de vídeo (.bpc) e a     */
+/* agenda do médico (bm-cfg-*). A página fica sempre no tema escuro     */
+/* (.dark no invólucro), com os tokens do paciente: fundo #0E1013,      */
+/* cartões #181B20, azul #76A1F3 (texto #242424 sobre ele, 5,9:1),      */
+/* pastéis #D0E1F5 / #FADBCA / #E4DFF5 e Poppins (--bp2-fonte).          */
+/* Só vale dentro de .bl-raiz; nada muda nas outras telas.              */
+/* ==================================================================== */
+.bl-raiz {
+  min-height: 100dvh;
+  background: var(--bp2-fundo);
+  color: var(--bp2-texto);
+  -webkit-font-smoothing: antialiased;
+}
+.bl-raiz .bp2-v2 svg.lucide { stroke-width: 1.6; }
+.bl-raiz a:focus-visible,
+.bl-raiz button:focus-visible,
+.bl-raiz summary:focus-visible { outline: 2px solid #9dbcf7; outline-offset: 3px; }
+.bl-largura { width: 100%; max-width: 72rem; margin-inline: auto; padding-inline: 1rem; }
+@media (min-width: 768px) { .bl-largura { padding-inline: 1.5rem; } }
+
+/* ---------------- topo ---------------- */
+.bl-topo {
+  position: sticky; top: 0; z-index: 40;
+  padding-top: env(safe-area-inset-top);
+  background: rgba(14, 16, 19, 0.86);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.25s ease;
+}
+.bl-topo[data-rolou="sim"] { border-bottom-color: var(--bp2-divisor); }
+.bl-topo-link { color: var(--bp2-texto-2); font-size: 14px; padding: 0.5rem 0.85rem; border-radius: 999px; transition: background-color 0.18s, color 0.18s; }
+.bl-topo-link:hover { color: var(--bp2-texto); background: var(--bp2-cartao); }
+
+/* ---------------- botões ---------------- */
+.bl-botao {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+  height: 3rem; padding: 0 0.45rem 0 1.35rem; border-radius: 999px;
+  font-size: 15px; font-weight: 500; white-space: nowrap;
+  transition: background-color 0.18s ease, transform 0.12s ease, border-color 0.18s ease;
+}
+.bl-botao:active { transform: scale(0.97); }
+.bl-botao-azul { background: #76a1f3; color: #242424; }
+.bl-hero-acoes .bl-botao { flex: 1 1 auto; }
+.bl-hero-acoes .bl-botao-azul { justify-content: space-between; }
+@media (min-width: 640px) { .bl-hero-acoes .bl-botao { flex: 0 0 auto; } }
+.bl-botao-azul:hover { background: #8fb3f6; }
+.bl-botao-borda { border: 1px solid rgba(255, 255, 255, 0.16); color: var(--bp2-texto); padding: 0 1.35rem; }
+.bl-botao-borda:hover { background: var(--bp2-cartao); border-color: rgba(255, 255, 255, 0.28); }
+.bl-botao-escuro { background: #242424; color: #ffffff; }
+.bl-botao-escuro:hover { background: #343434; }
+.bl-botao-contorno { border: 1px solid rgba(36, 36, 36, 0.35); color: #242424; padding: 0 1.35rem; }
+.bl-botao-contorno:hover { background: rgba(36, 36, 36, 0.08); }
+.bl-botao-pequeno { height: 2.5rem; font-size: 14px; padding: 0 0.35rem 0 1.05rem; }
+/* bolinha da seta dentro do botão (mesma .bp2-seta do Início) */
+.bl-bolinha { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 999px; background: #242424; color: #fff; transition: transform 0.2s ease; }
+.bl-botao-pequeno .bl-bolinha { width: 1.85rem; height: 1.85rem; }
+.bl-botao-escuro .bl-bolinha { background: #76a1f3; color: #242424; }
+.bl-botao:hover .bl-bolinha { transform: rotate(45deg); }
+
+/* ---------------- títulos ---------------- */
+.bl-etiqueta {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  height: 2rem; padding: 0 0.85rem; border-radius: 999px;
+  background: var(--bp2-cartao); border: 1px solid var(--bp2-borda);
+  font-size: 12px; color: var(--bp2-texto-2);
+}
+.bl-titulo { font-size: 2.05rem; line-height: 1.12; letter-spacing: -0.02em; font-weight: 300; }
+.bl-titulo b { font-weight: 400; color: var(--bp2-texto); }
+.bl-titulo span { color: var(--bp2-saudacao); }
+@media (min-width: 768px) { .bl-titulo { font-size: 2.6rem; } }
+.bl-hero-titulo { font-size: 2.15rem; line-height: 1.1; letter-spacing: -0.025em; font-weight: 300; }
+@media (min-width: 768px) { .bl-hero-titulo { font-size: 3.2rem; } }
+@media (min-width: 1280px) { .bl-hero-titulo { font-size: 3.45rem; } }
+.bl-texto-2 { color: var(--bp2-texto-2); }
+
+/* ---------------- cartões ---------------- */
+.bl-cartao { background: var(--bp2-cartao); border: 1px solid var(--bp2-borda); border-radius: 1.5rem; }
+.bl-icone { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: #23324a; color: #c9dafb; flex-shrink: 0; }
+.bl-icone-p { width: 2.25rem; height: 2.25rem; }
+/* cartões pastel do Início (Mensagens/Documentos) usados no "Como funciona" */
+.bl-raiz .bp2-cor { min-height: 13.5rem; padding: 1.15rem 1.15rem 1.2rem; }
+.bl-raiz .bp2-cor .bp2-cor-texto { font-size: 14px; line-height: 1.45; }
+.bl-raiz .bp2-cor .bp2-cor-titulo { font-size: 12px; }
+.bl-raiz .bp2-numero-grande { font-size: 3rem; }
+
+/* ---------------- números do topo (bp2-numeros) ---------------- */
+/* Igual ao cartão do celular em todas as larguras (no app, a tela larga solta os números no fundo). */
+.bl-raiz .bp2-numeros { background: var(--bp2-cartao); border: 1px solid var(--bp2-borda); border-radius: 1.25rem; padding: 0.95rem 0.25rem; }
+.bl-raiz .bp2-numero { padding: 0 0.85rem; flex-direction: column-reverse; justify-content: flex-end; gap: 0.4rem; }
+.bl-raiz .bp2-numero-rotulo { font-size: 11px; }
+.bl-raiz .bp2-numero-valor { font-size: 1.6rem; white-space: nowrap; }
+@media (min-width: 768px) { .bl-raiz .bp2-numero { padding: 0 1.15rem; } .bl-raiz .bp2-numero-valor { font-size: 2rem; } .bl-raiz .bp2-numero-rotulo { font-size: 12px; } }
+
+/* ---------------- faixa de diferenciais ---------------- */
+.bl-faixa { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; padding: 0.15rem 1rem; margin: 0 -1rem; scroll-snap-type: x proximity; }
+.bl-faixa::-webkit-scrollbar { display: none; }
+.bl-faixa li { flex: 0 0 auto; scroll-snap-align: start; display: inline-flex; align-items: center; gap: 0.45rem; height: 2.4rem; padding: 0 0.95rem; border-radius: 999px; background: var(--bp2-cartao); border: 1px solid var(--bp2-borda); font-size: 13px; color: var(--bp2-texto-2); }
+@media (min-width: 1024px) { .bl-faixa { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; } }
+
+/* ---------------- mockup da sala de vídeo (padrão .bpc escuro) ---------------- */
+.bl-sala { position: relative; overflow: hidden; border-radius: 1.75rem; aspect-ratio: 4 / 5; border: 1px solid rgba(255, 255, 255, 0.08);
+  background: radial-gradient(115% 85% at 50% 32%, #3a2a78 0%, #24185a 50%, #140c35 100%); color: #f4f1fd; }
+@media (min-width: 640px) { .bl-sala { aspect-ratio: 4 / 4.2; } }
+.bl-sala-vidro { background: rgba(26, 16, 64, 0.78); border: 1px solid rgba(255, 255, 255, 0.12); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.bl-sala-pilula { position: absolute; top: 0.9rem; left: 0.9rem; right: 0.9rem; display: flex; align-items: center; gap: 0.7rem; padding: 0.45rem 0.9rem 0.45rem 0.45rem; border-radius: 999px; }
+.bl-sala-avatar { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 999px; background: #2c1f63; color: #c4b5fd; font-size: 14px; font-weight: 500; flex-shrink: 0; }
+.bl-sala-centro { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 4rem; }
+.bl-sala-medico { display: grid; place-items: center; width: 6.5rem; height: 6.5rem; border-radius: 999px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); color: #c4b5fd; }
+.bl-sala-mini { position: absolute; right: 0.9rem; bottom: 5rem; width: 5rem; height: 6.6rem; border-radius: 14px; overflow: hidden; display: grid; place-items: center;
+  background: linear-gradient(160deg, #23324a, #181b20); border: 1px solid rgba(255, 255, 255, 0.14); }
+.bl-sala-mini span { position: absolute; left: 0.4rem; bottom: 0.4rem; font-size: 10px; padding: 0.1rem 0.45rem; border-radius: 999px; background: rgba(0, 0, 0, 0.45); }
+.bl-sala-doca { position: absolute; left: 50%; bottom: 0.9rem; transform: translateX(-50%); display: flex; gap: 0.55rem; padding: 0.45rem; border-radius: 999px; }
+.bl-sala-botao { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #f4f1fd; }
+.bl-sala-botao-fim { background: #e5242a; color: #fff; }
+.bl-ponto-vivo { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: #6fd38a; box-shadow: 0 0 0 0 rgba(111, 211, 138, 0.6); animation: bl-pulso 2s ease-out infinite; }
+@keyframes bl-pulso { 0% { box-shadow: 0 0 0 0 rgba(111, 211, 138, 0.55); } 70% { box-shadow: 0 0 0 0.5rem rgba(111, 211, 138, 0); } 100% { box-shadow: 0 0 0 0 rgba(111, 211, 138, 0); } }
+
+/* ---------------- conversa (balões do paciente-v2) ---------------- */
+.bl-balao { max-width: 84%; padding: 0.6rem 0.9rem; font-size: 13px; line-height: 1.4; border-radius: 1.1rem; }
+.bl-balao-pac { margin-left: auto; background: #23324a; color: #e6eefc; border-bottom-right-radius: 0.35rem; }
+.bl-balao-med { margin-right: auto; background: #76a1f3; color: #242424; border-bottom-left-radius: 0.35rem; }
+
+/* ---------------- agenda do médico (padrão bm-cfg escuro) ---------------- */
+.bl-cfg-linha { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.8rem; border-radius: 0.9rem; background: #22272e; }
+.bl-cfg-hora { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--bp2-texto); width: 2.9rem; flex-shrink: 0; }
+.bl-cfg-chip { font-size: 11px; padding: 0.15rem 0.55rem; border-radius: 999px; background: #23324a; color: #cfe0ff; }
+.bl-barras { display: flex; align-items: flex-end; gap: 6px; height: 6.5rem; }
+.bl-barras span { flex: 1; border-radius: 6px 6px 3px 3px; background: #23324a; }
+.bl-barras span:last-child { background: #76a1f3; }
+
+/* ---------------- dúvidas ---------------- */
+.bl-duvida summary { list-style: none; cursor: pointer; }
+.bl-duvida summary::-webkit-details-marker { display: none; }
+.bl-duvida .bl-duvida-seta { transition: transform 0.2s ease; }
+.bl-duvida[open] .bl-duvida-seta { transform: rotate(45deg); }
+
+/* ---------------- chamada final ---------------- */
+.bl-final { background: #76a1f3; color: #242424; border-radius: 2rem; }
+.bl-final .bl-final-2 { color: #3a3a3a; }
+
+/* ---------------- barra de baixo (bp2-barra) ---------------- */
+.bl-raiz .bp2-barra-mais { text-decoration: none; }
+.bl-espaco-barra { height: calc(62px + env(safe-area-inset-bottom) + 1rem); }
+@media (min-width: 1024px) { .bl-espaco-barra { display: none; } }
+
+/* entrada suave, só no carregamento */
+@media (prefers-reduced-motion: no-preference) {
+  .bl-entra { animation: bl-subir 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .bl-entra-1 { animation-delay: 0.06s; }
+  .bl-entra-2 { animation-delay: 0.12s; }
+  .bl-entra-3 { animation-delay: 0.18s; }
+  @keyframes bl-subir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) { .bl-ponto-vivo { animation: none; } }

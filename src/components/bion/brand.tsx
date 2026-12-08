@@ -6,7 +6,11 @@ const TAMANHOS = {
   lg: "h-28 w-28",
 } as const;
 
-/** Marca oficial: círculo #24058D com o wordmark BION. Claro no fundo claro, escuro no fundo escuro. */
+/**
+ * Marca oficial (dez/2026): círculo com "BION" em pontos de cruz. Traço preto
+ * no fundo claro (/logo.svg) e branco no fundo escuro (/logo-escuro.svg),
+ * trocados pelo tema (.dark).
+ */
 export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   return (
     <span

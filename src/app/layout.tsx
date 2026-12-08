@@ -9,7 +9,12 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
+// Base das URLs absolutas (imagem de compartilhamento). Sem NEXT_PUBLIC_APP_URL
+// usa o domínio público do app (o mesmo do capacitor.config.ts).
+const URL_BASE = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://bion-telemedicina-simples.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(URL_BASE),
   title: "BION — Consulta médica por vídeo, sem sair de casa",
   description:
     "Agende, entre na sala e faça sua consulta por vídeo, sem sair de casa. Seu histórico de consultas em um só lugar.",
@@ -18,10 +23,12 @@ export const metadata: Metadata = {
   // /favicon.ico (que não existe) e cada página registrava um 404 no console.
   icons: {
     icon: [
-      { url: "/logo.svg", type: "image/svg+xml" },
+      // Logo novo (dez/2026): círculo com "BION" em pontos de cruz, sobre disco
+      // branco para aparecer em aba clara e escura.
+      { url: "/icone.svg", type: "image/svg+xml" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
-    apple: "/icons/icon-192.png",
+    apple: "/apple-touch-icon.png",
   },
   openGraph: {
     title: "BION — Consulta médica por vídeo, sem sair de casa",
@@ -29,6 +36,11 @@ export const metadata: Metadata = {
       "Agende sua consulta, fale com o médico por vídeo e receba suas orientações pelo app.",
     type: "website",
     locale: "pt_BR",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "BION — telemedicina simples, humana e segura" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/og-image.png"],
   },
 };
 
