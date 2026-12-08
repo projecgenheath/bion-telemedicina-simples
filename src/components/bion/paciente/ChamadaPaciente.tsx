@@ -17,7 +17,7 @@ import { useCamerasDisponiveis } from "@/components/bion/chamada/useCamerasDispo
 import { PedidosMedicao } from "./PedidosMedicao";
 import { EsperaMedicoPainel } from "./EsperaMedicoPainel";
 import { useRecarregarEstado } from "./useRemarcacaoComMulta";
-import { ModalBion } from "@/components/bion/ModalBion";
+import { BotaoRodape, CartaoAgenda, FolhaConsulta, RodapeFolha, classesAgenda } from "@/components/bion/consulta/agenda-ui";
 import { poppinsPaciente } from "./inicio/fonte-paciente";
 import "@/components/bion/chamada/chamada-paciente.css";
 
@@ -41,7 +41,7 @@ export function ChamadaPaciente({
   if (sala.tele.naoEncontrada) return <ConsultaNaoEncontrada role="paciente" />;
   // M16: 401/402/403 no polling — o motor parou; a tela mostra a orientação
   // (sessão expirada/pagamento) em vez de "o médico vai entrar em instantes".
-  if (sala.tele.erroSala) return <ErroSalaFatal erro={sala.tele.erroSala} onVoltar={onEnd} />;
+  if (sala.tele.erroSala) return <ErroSalaFatal erro={sala.tele.erroSala} onVoltar={onEnd} lado="paciente" />;
   return <TelaChamadaPaciente sala={sala} onEnd={onEnd} />;
 }
 
@@ -301,40 +301,35 @@ export function TelaChamadaPaciente({
       {/* Sair pede confirmação (como o médico já tem modal de escolha): o toque
           acidental não derruba a chamada — o médico vê "Paciente saiu" e pode
           ficar esperando o retorno. */}
-      <ModalBion
+      <FolhaConsulta
+        lado="paciente"
         aberto={confirmarSair}
         onFechar={() => setConfirmarSair(false)}
         titulo="Sair da chamada?"
-        largura="max-w-sm"
-        className="bpc-modal"
-        overlay="bg-[#0e0820]/55 backdrop-blur-sm"
+        subtitulo="A consulta continua aberta enquanto durar."
       >
-        <div className="bpc-cartao">
-          <div className="bpc-cartao-icone" aria-hidden>
-            <Phone className="bpc-fone-desligar" />
-          </div>
-          <h2>Sair da chamada?</h2>
-          <p>
-            O médico verá que você saiu da chamada e pode ficar esperando o seu retorno. A consulta continua
-            aberta e você pode voltar enquanto ela durar.
-          </p>
-          <div className="bpc-cartao-acoes">
-            <button type="button" onClick={() => setConfirmarSair(false)} className="bpc-acao bpc-acao-secundaria">
-              Continuar na chamada
-            </button>
+        <CartaoAgenda
+          id="sala-sair"
+          icone={Phone}
+          titulo="Você pode voltar"
+          subtitulo="O médico verá que você saiu da chamada e pode ficar esperando o seu retorno. A consulta continua aberta e você pode voltar enquanto ela durar."
+        />
+        <RodapeFolha>
+          <div className="grid gap-2">
+            <BotaoRodape onClick={() => setConfirmarSair(false)}>Continuar na chamada</BotaoRodape>
             <button
               type="button"
               onClick={() => {
                 setConfirmarSair(false);
                 sala.sairDaSala();
               }}
-              className="bpc-acao bpc-acao-sair"
+              className="bm-cfg-botao-sec w-full justify-center !text-[var(--cfg-erro)]"
             >
               Sair da chamada
             </button>
           </div>
-        </div>
-      </ModalBion>
+        </RodapeFolha>
+      </FolhaConsulta>
       <FolhaMensagens aberta={mensagensAbertas} onFechar={fecharMensagens} contraparteNome={sala.contraparteNome}>
         <ConsultaPainelLateral
           role="paciente"
@@ -382,7 +377,7 @@ function FolhaMensagens({
         <DialogPrimitive.Overlay className="bpc-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className={`bpc-folha ${poppinsPaciente.variable} data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom lg:data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom lg:data-[state=closed]:slide-out-to-right`}
+          className={`bpc-folha bm-sheet ${classesAgenda("paciente")} data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom lg:data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom lg:data-[state=closed]:slide-out-to-right`}
         >
           <span aria-hidden className="bpc-folha-alca" />
           <div className="bpc-folha-topo">
@@ -410,16 +405,12 @@ function ForaDaJanela916({
   onVoltar: () => void;
 }) {
   return (
-    <div className={`bpp-chamada bpc bpc-fora ${poppinsPaciente.variable}`}>
-      <div role="status" aria-live="polite" className="bpc-cartao">
-        <div className="bpc-cartao-icone" aria-hidden>
-          <Clock />
-        </div>
-        <h2>{textos.titulo}</h2>
-        <p>{textos.detalhe}</p>
-        <button type="button" onClick={onVoltar} className="bpc-acao bpc-acao-principal mt-5 w-full">
-          <ArrowLeft aria-hidden /> Voltar
-        </button>
+    <div className={`bpp-chamada bpc bpc-fora ${classesAgenda("paciente", true)} ${poppinsPaciente.variable}`}>
+      <div role="status" aria-live="polite" className="w-full max-w-[24rem] space-y-3">
+        <CartaoAgenda id="sala-fora" icone={Clock} titulo={textos.titulo} subtitulo={textos.detalhe} />
+        <BotaoRodape onClick={onVoltar}>
+          <ArrowLeft className="h-4 w-4" aria-hidden /> Voltar
+        </BotaoRodape>
       </div>
     </div>
   );

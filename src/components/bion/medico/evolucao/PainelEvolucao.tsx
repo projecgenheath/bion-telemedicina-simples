@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ClipboardList, X, Check, Ruler, Download, ChevronDown, ChevronRight, Bookmark, Trash2 } from "lucide-react";
+import { ClipboardList, X, Check, Ruler, Download, ChevronDown, ChevronRight, Bookmark, Trash2, FileText, FlaskConical, NotebookPen, Pill, User } from "lucide-react";
+import { AbasAgenda, CartaoAgenda, classesAgenda } from "@/components/bion/consulta/agenda-ui";
 import { useBion } from "@/lib/bion-store";
 import { gerarDocumentoPDF } from "@/lib/receita-pdf";
 import { BotaoDitado } from "@/components/bion/BotaoDitado";
@@ -534,15 +535,15 @@ export function PainelEvolucao({
         </button>
       ) : null}
       <aside
-        className={`fixed inset-y-0 right-0 z-50 w-full max-w-md bg-card text-foreground border-l shadow-2xl flex flex-col transition-transform duration-300 ${aberto ? "translate-x-0" : "translate-x-full"}`}
+        className={`${classesAgenda("medico", true)} fixed inset-y-0 right-0 z-50 w-full max-w-md shadow-2xl flex flex-col transition-transform duration-300 ${aberto ? "translate-x-0" : "translate-x-full"}`}
         aria-hidden={!aberto}
         inert={!aberto}
         aria-label="Evolução"
       >
-        <header className="flex items-center justify-between px-4 py-3 border-b">
-          <div>
-            <div className="font-bold">Evolução {estado?.paciente.nome ? `— ${estado.paciente.nome}` : ""}</div>
-            <div className="text-xs opacity-70 flex items-center gap-2">
+        <header className="flex items-start justify-between gap-3 px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-3">
+          <div className="min-w-0">
+            <h2 className="text-[20px] font-medium leading-tight">Evolução {estado?.paciente.nome ? `— ${estado.paciente.nome}` : ""}</h2>
+            <div className="bm-cfg-texto-2 !text-sm mt-0.5 flex items-center gap-2">
               {concluida ? "Concluída" : erroCarga ? "Não carregou" : salvo === "salvando" ? "Salvando…" : salvo === "erro" ? "Não salvou" : "Rascunho salvo"}
               {salvo === "erro" && !concluida ? (
                 // Antes o texto dizia "tente de novo" sem nenhuma ação: o
@@ -554,33 +555,34 @@ export function PainelEvolucao({
                     if (timer.current) clearTimeout(timer.current);
                     void salvar(textos, cid);
                   }}
-                  className="underline font-bold"
+                  className="bm-cfg-link !min-h-[32px] !px-1"
                 >
                   Tentar de novo
                 </button>
               ) : null}
             </div>
           </div>
-          <button type="button" onClick={onFechar} aria-label="Fechar evolução"><X className="w-5 h-5" /></button>
+          <button
+            type="button"
+            onClick={onFechar}
+            aria-label="Fechar evolução"
+            className="shrink-0 w-10 h-10 rounded-full inline-flex items-center justify-center bg-bion-ink/8 dark:bg-white/10"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </header>
-        <nav className="flex gap-1 overflow-x-auto px-2 py-2 border-b text-sm">
-          {ABAS.map((a) => (
-            <button key={a.id} type="button" onClick={() => setAba(a.id)}
-              className={`px-3 py-1 rounded-full whitespace-nowrap ${aba === a.id ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
-              {a.rotulo}
-            </button>
-          ))}
-        </nav>
+        <div className="px-5">
+          <AbasAgenda abas={ABAS} ativa={aba} onTrocar={setAba} rotulo="Seções da evolução" idBase="evolucao" />
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-3 text-sm" role="tabpanel" id={`evolucao-painel-${aba}`} aria-labelledby={`evolucao-aba-${aba}`}>
         {!concluida ? (
-          <div className="border-b px-4 py-2 space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-bold flex items-center gap-1">
-                <Bookmark className="w-3.5 h-3.5" /> Modelos
-              </span>
+          <CartaoAgenda id="evolucao-modelos" icone={Bookmark} titulo="Modelos" subtitulo="Atalhos com o texto das suas seções.">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 value={modeloSel}
                 onChange={(e) => setModeloSel(e.target.value)}
-                className="rounded-full border bg-background px-2 py-1 max-w-[180px]"
+                className="bp-entrada bm-cfg-campo border flex-1 min-w-[140px]"
                 aria-label="Modelo salvo"
               >
                 <option value="">Selecione…</option>
@@ -589,46 +591,47 @@ export function PainelEvolucao({
                 ))}
               </select>
               <button type="button" onClick={aplicarModeloSelecionado} disabled={!modeloSel || !podeMexerModelos}
-                className="px-3 py-1 rounded-full border font-bold disabled:opacity-50">
+                className="bm-cfg-botao-sec">
                 Aplicar
               </button>
               <button type="button" onClick={() => void excluirModeloSelecionado()} disabled={!modeloSel || enviandoModelo}
-                className="p-1.5 rounded-full border disabled:opacity-50" aria-label="Excluir modelo selecionado">
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-              <button type="button" onClick={() => setSalvandoModelo((v) => !v)} disabled={!podeMexerModelos}
-                className="px-3 py-1 rounded-full border disabled:opacity-50">
-                Salvar atual como modelo
+                className="bm-cfg-remover disabled:opacity-50" aria-label="Excluir modelo selecionado">
+                <Trash2 className="w-4 h-4" />
               </button>
             </div>
+            <button type="button" onClick={() => setSalvandoModelo((v) => !v)} disabled={!podeMexerModelos}
+              className="bm-cfg-link !px-0">
+              Salvar atual como modelo
+            </button>
             {salvandoModelo ? (
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
                 <input
                   value={nomeModelo}
                   onChange={(e) => setNomeModelo(e.target.value)}
                   maxLength={60}
                   placeholder="Nome do modelo (ex.: IVAS — retorno)"
-                  className="flex-1 rounded-full border bg-background px-3 py-1"
+                  className="bp-entrada bm-cfg-campo border flex-1 min-w-[160px]"
                   aria-label="Nome do modelo"
                 />
                 <button type="button" onClick={() => void salvarComoModelo()} disabled={enviandoModelo}
-                  className="px-3 py-1 rounded-full bg-primary text-primary-foreground font-bold disabled:opacity-50">
+                  className="bp-acao bm-cfg-salvar !min-h-[44px] px-4 text-sm disabled:opacity-50">
                   {enviandoModelo ? "Salvando…" : "Salvar"}
                 </button>
                 <button type="button" onClick={() => { setSalvandoModelo(false); setNomeModelo(""); }}
-                  className="px-3 py-1 rounded-full border">
+                  className="bm-cfg-botao-sec">
                   Cancelar
                 </button>
               </div>
             ) : null}
-            <p className="text-[11px] opacity-75">
+            <p className="bm-cfg-nota">
               Modelos são atalhos com o texto das suas seções e ficam salvos na sua conta BION — abrem em qualquer aparelho em que você entrar.
               {modelosNaConta ? "" : " Sem conexão com a conta agora: o que você salvar pode não subir."}
             </p>
           </div>
+          </CartaoAgenda>
         ) : null}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 text-sm">
           {estado && aba === "dados" ? (
+            <CartaoAgenda id="evolucao-dados" icone={User} titulo="Dados do paciente">
             <div className="space-y-2">
               <div>Peso: {estado.paciente.peso ?? "—"} · Altura: {estado.paciente.altura ?? "—"}</div>
               <div>Alergias: {estado.paciente.alergias.join(", ") || "nenhuma"}</div>
@@ -637,7 +640,7 @@ export function PainelEvolucao({
                   ("peso 80 · pressao 120/80") não dizia quando foi
                   medido — valor sem data não orienta conduta. */}
               <div className="space-y-1">
-                <div className="text-xs font-bold uppercase tracking-wide opacity-70">Últimas medições</div>
+                <div className="bm-cfg-rotulo">Últimas medições</div>
                 {estado.medicoes.slice(0, 8).map((m) => (
                   <div key={m.id} className="flex items-baseline justify-between gap-2 text-xs">
                     <span>
@@ -662,32 +665,34 @@ export function PainelEvolucao({
               {!concluida ? (
                 <div className="flex flex-wrap gap-2">
                   {[["peso"], ["altura"], ["pressao"], ["peso", "altura", "pressao"]].map((t) => (
-                    <button key={t.join()} type="button" onClick={() => void pedirMedicao(t)} className="px-3 py-1 rounded-full border flex items-center gap-1">
-                      <Ruler className="w-3 h-3" /> Pedir {t.length > 1 ? "todas" : t[0] === "pressao" ? "pressão" : t[0]}
+                    <button key={t.join()} type="button" onClick={() => void pedirMedicao(t)} className="bm-cfg-chip !text-[13px]">
+                      <Ruler className="w-3.5 h-3.5" aria-hidden /> Pedir {t.length > 1 ? "todas" : t[0] === "pressao" ? "pressão" : t[0]}
                     </button>
                   ))}
                 </div>
               ) : null}
               {estado.pedidosMedicao.filter((p) => p.status === "pendente").map((p) => (
-                <div key={p.id} className="flex items-center justify-between text-xs bg-muted rounded-xl px-3 py-2">
+                <div key={p.id} className="bm-cfg-faixa text-xs">
                   <span>Aguardando paciente: {p.tipos.map((t) => ROTULO_MEDICAO[t]?.rotulo ?? t).join(", ")}</span>
-                  {!concluida ? <button type="button" onClick={() => void cancelarPedido(p.id)} className="underline">cancelar</button> : null}
+                  {!concluida ? <button type="button" onClick={() => void cancelarPedido(p.id)} className="bm-cfg-link !min-h-[32px]">cancelar</button> : null}
                 </div>
               ))}
             </div>
+            </CartaoAgenda>
           ) : null}
           {estado && aba === "exames" ? (
-            <div className="space-y-2">
+            <CartaoAgenda id="evolucao-exames" icone={FlaskConical} titulo="Exames do paciente" subtitulo="Toque para ver os valores do laudo.">
+            <div className="space-y-1.5">
               {estado.exames.map((e) => {
                 const itens = itensValidos(e.itens);
                 const aberto = examesAbertos.has(e.id);
                 return (
-                  <div key={e.id} className="rounded-2xl border p-3">
+                  <div key={e.id} className="rounded-[14px] bg-[var(--cfg-linha)] px-3 py-2.5">
                     <button
                       type="button"
                       onClick={() => alternarExame(e.id)}
                       aria-expanded={aberto}
-                      className="w-full flex items-center justify-between gap-2 text-left"
+                      className="w-full min-h-[40px] flex items-center justify-between gap-2 text-left"
                     >
                       <span className="text-xs font-semibold">
                         {e.titulo} — {new Date(e.dataColeta).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
@@ -724,11 +729,13 @@ export function PainelEvolucao({
                   </div>
                 );
               })}
-              {estado.exames.length === 0 ? <div className="text-xs opacity-70">Nenhum exame.</div> : null}
+              {estado.exames.length === 0 ? <div className="bm-cfg-texto-2">Nenhum exame.</div> : null}
             </div>
+            </CartaoAgenda>
           ) : null}
           {estado && aba === "documentos" ? (
-            <div className="space-y-2">
+            <CartaoAgenda id="evolucao-documentos" icone={FileText} titulo="Documentos anteriores" subtitulo="Receitas, atestados e pedidos do paciente.">
+            <div className="space-y-1.5">
               {/* Documentos que a API já devolvia e o painel descartava
                   (o tipo Estado nem declarava o campo): receitas,
                   atestados e pedidos anteriores consultáveis DURANTE a
@@ -736,7 +743,7 @@ export function PainelEvolucao({
               {estado.documentos.map((d) => {
                 const completo = documentoCompletoPorId.get(d.id);
                 return (
-                  <div key={d.id} className="rounded-2xl border p-3 space-y-1">
+                  <div key={d.id} className="rounded-[14px] bg-[var(--cfg-linha)] px-3 py-2.5 space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-xs font-semibold">
                         {ROTULO_TIPO_DOC[d.tipo] ?? d.tipo} — {d.titulo}
@@ -745,7 +752,7 @@ export function PainelEvolucao({
                         <button
                           type="button"
                           onClick={() => baixarDocumento(d.id)}
-                          className="flex items-center gap-1 text-xs font-bold underline shrink-0"
+                          className="bm-cfg-botao-sec !min-h-[36px] !px-3 !text-xs shrink-0"
                           aria-label={`Baixar PDF de ${d.titulo}`}
                         >
                           <Download className="w-3.5 h-3.5" /> PDF
@@ -768,23 +775,27 @@ export function PainelEvolucao({
                 );
               })}
               {estado.documentos.length === 0 ? (
-                <div className="text-xs opacity-70">Nenhum documento anterior.</div>
+                <div className="bm-cfg-texto-2">Nenhum documento anterior.</div>
               ) : null}
             </div>
+            </CartaoAgenda>
           ) : null}
           {estado && aba === "medicamentos" ? (
-            <ul className="text-xs space-y-1">
-              {estado.medicamentosEmUso.map((m) => <li key={m.id}>{m.nome}{m.dose ? ` ${m.dose}` : ""}{m.controlado ? " (controlado)" : ""}</li>)}
-              {estado.medicamentosEmUso.length === 0 ? <li className="opacity-70">Nenhum medicamento em uso.</li> : null}
+            <CartaoAgenda id="evolucao-medicamentos" icone={Pill} titulo="Medicamentos em uso">
+            <ul className="grid gap-1.5">
+              {estado.medicamentosEmUso.map((m) => <li key={m.id} className="rounded-[14px] bg-[var(--cfg-linha)] px-3 py-2.5">{m.nome}{m.dose ? ` ${m.dose}` : ""}{m.controlado ? " (controlado)" : ""}</li>)}
+              {estado.medicamentosEmUso.length === 0 ? <li className="bm-cfg-texto-2">Nenhum medicamento em uso.</li> : null}
             </ul>
+            </CartaoAgenda>
           ) : null}
           {aba !== "historico" && aba !== "documentos" ? (
-            <>
-              {podeEditar ? (
-                <div className="flex justify-end">
-                  <BotaoDitado onTexto={anexarDitado} rotuloParado="Ditar" />
-                </div>
-              ) : null}
+            <CartaoAgenda
+              id="evolucao-texto"
+              icone={NotebookPen}
+              titulo={`Anotações de ${ABAS.find((a) => a.id === aba)?.rotulo.toLowerCase()}`}
+              acao={podeEditar ? <BotaoDitado onTexto={anexarDitado} rotuloParado="Ditar" className="!min-h-[40px] !px-3" /> : undefined}
+            >
+            <div className="space-y-2">
               <textarea
                 value={textos[aba]}
                 onChange={(e) => editar(aba, e.target.value)}
@@ -792,14 +803,15 @@ export function PainelEvolucao({
                 rows={8}
                 maxLength={8000}
                 placeholder={`Anotações de ${ABAS.find((a) => a.id === aba)?.rotulo.toLowerCase()}`}
-                className="w-full rounded-2xl border bg-background p-3"
+                className="bp-entrada bm-cfg-campo w-full border"
               />
-            </>
-          ) : null}
-          {aba === "conduta" ? (
-            <CampoCidBusca valor={cid} onChange={editarCid} readOnly={!podeEditar} maxLength={20}
-              placeholder="CID-10 — digite o código ou o diagnóstico" ariaLabel="CID-10"
-              className="w-full rounded-2xl border bg-background p-3" />
+              {aba === "conduta" ? (
+                <CampoCidBusca valor={cid} onChange={editarCid} readOnly={!podeEditar} maxLength={20}
+                  placeholder="CID-10 — digite o código ou o diagnóstico" ariaLabel="CID-10"
+                  className="bp-entrada bm-cfg-campo w-full border" />
+              ) : null}
+            </div>
+            </CartaoAgenda>
           ) : null}
           {estado && aba === "historico" ? (
             <div className="space-y-2">
@@ -817,7 +829,7 @@ export function PainelEvolucao({
                       <button
                         type="button"
                         onClick={() => usarBaseHistorico(h)}
-                        className="mt-2 px-3 py-1 rounded-full border text-xs font-bold"
+                        className="mt-2 bm-cfg-botao-sec !min-h-[40px] !text-xs"
                       >
                         Usar conduta e CID como base
                       </button>
@@ -825,23 +837,23 @@ export function PainelEvolucao({
                   }
                 />
               ))}
-              {estado.historico.length === 0 ? <div className="text-xs opacity-70">Sem outras consultas.</div> : null}
+              {estado.historico.length === 0 ? <div className="bm-cfg-vazio bm-cfg-texto-2">Sem outras consultas.</div> : null}
             </div>
           ) : null}
         </div>
         {!concluida ? (
-          <footer className="p-4 border-t">
+          <footer className="px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-[var(--cfg-borda)] bg-[var(--cfg-fundo)]">
             {erroCarga ? (
-              <p className="text-xs text-center opacity-70 mb-2">
+              <p className="bm-cfg-texto-2 text-xs text-center mb-2">
                 A evolução não carregou —{" "}
-                <button type="button" onClick={() => void carregar()} className="underline font-bold">
+                <button type="button" onClick={() => void carregar()} className="bm-cfg-link !min-h-[32px] !px-0">
                   tentar carregar de novo
                 </button>{" "}
                 antes de concluir.
               </p>
             ) : null}
             <button type="button" onClick={() => void concluir()} disabled={concluindo || erroCarga}
-              className="w-full rounded-full bg-primary text-primary-foreground py-3 font-bold flex items-center justify-center gap-2 disabled:opacity-50">
+              className="bp-acao bm-cfg-salvar w-full text-sm disabled:opacity-50">
               <Check className="w-4 h-4" /> {concluindo ? "Concluindo…" : "Concluir evolução"}
             </button>
           </footer>

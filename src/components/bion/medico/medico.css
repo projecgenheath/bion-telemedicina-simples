@@ -1574,7 +1574,8 @@ html:not(.dark) .bm-app .bm2-agenda-fora, html:not(.dark) .bm-app .bm2-agenda-mi
 /* Contraste: #2F62C4/branco 5,9:1 · #646B73/branco 5,4:1 ·              */
 /* #646B73/#EFF3F4 4,8:1 · escuro #A9B0BA ≥ 6,8:1.                         */
 /* ==================================================================== */
-.bm-sheet.bm-cfg {
+.bm-sheet.bm-cfg,
+.bm-cfg.bm-cfg-tela {
   --cfg-fundo: #eff3f4;
   --cfg-cartao: #ffffff;
   --cfg-linha: #f6f8f9;
@@ -1591,7 +1592,8 @@ html:not(.dark) .bm-app .bm2-agenda-fora, html:not(.dark) .bm-app .bm2-agenda-mi
   --cfg-aviso-texto: #7a4100;
   background: var(--cfg-fundo);
 }
-.dark .bm-sheet.bm-cfg {
+.dark .bm-sheet.bm-cfg,
+.dark .bm-cfg.bm-cfg-tela {
   --cfg-fundo: #121418;
   --cfg-cartao: #1b1f25;
   --cfg-linha: #22272e;
