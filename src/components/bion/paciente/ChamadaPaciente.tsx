@@ -100,7 +100,7 @@ function textoEspera(t: SalaConsulta["tele"]): { titulo: string; detalhe?: strin
     return { titulo: "O médico saiu da chamada", detalhe: "A sala continua aberta. Ele pode voltar em instantes.", animar: true };
   }
   // Conectado, mas o médico não manda mídia (sem câmera/microfone): não é "conectando".
-  if (conectadoSemMidiaRemota(t)) return { ...textoSemMidiaRemota("paciente"), animar: false };
+  if (conectadoSemMidiaRemota(t)) return { ...textoSemMidiaRemota("paciente"), animar: false, online: true };
   if (t.status === "conectando-p2p" || t.outroOnline) {
     return { titulo: "Conectando com o médico…", detalhe: "Só um instante.", animar: true, online: true };
   }
