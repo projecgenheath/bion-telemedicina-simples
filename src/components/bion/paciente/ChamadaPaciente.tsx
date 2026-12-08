@@ -4,7 +4,7 @@ import { tipoDaConsulta } from "./tipo-atendimento-ui";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ArrowLeft, Clock, MonitorUp, MonitorX, WifiOff, X } from "lucide-react";
-import { textoForaDaJanela } from "@/lib/teleconsulta-logica";
+import { conectadoSemMidiaRemota, textoForaDaJanela, textoSemMidiaRemota } from "@/lib/teleconsulta-logica";
 import { ConsultaNaoEncontrada, ErroSalaFatal } from "@/components/bion/consulta/SalaConsultaTela";
 import { ConsultaPainelLateral } from "@/components/bion/consulta/PainelLateral";
 import { AlertaMidia } from "@/components/bion/consulta/AlertaMidia";
@@ -95,6 +95,8 @@ function textoEspera(t: SalaConsulta["tele"]): { titulo: string; detalhe?: strin
   if (t.outroSaiu) {
     return { titulo: "O médico saiu da chamada", detalhe: "A sala continua aberta. Ele pode voltar em instantes.", animar: true };
   }
+  // Conectado, mas o médico não manda mídia (sem câmera/microfone): não é "conectando".
+  if (conectadoSemMidiaRemota(t)) return { ...textoSemMidiaRemota("paciente"), animar: false };
   if (t.status === "conectando-p2p" || t.outroOnline) {
     return { titulo: "Conectando com o médico…", detalhe: "Só um instante.", animar: true };
   }

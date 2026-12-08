@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 import { CameraOff, WifiOff } from "lucide-react";
 import { AlertaMidia } from "@/components/bion/consulta/AlertaMidia";
+import { conectadoSemMidiaRemota, textoSemMidiaRemota } from "@/lib/teleconsulta-logica";
 
 type StatusSala = string;
 
@@ -78,6 +79,8 @@ export function ConsultaAreaVideo({
                   ? "Chamada encerrada"
                   : outroSaiu
                     ? `${quemSaiu}. A sala continua aberta para a volta.`
+                    : conectadoSemMidiaRemota({ status: statusSala, remotoPronto, outroSaiu })
+                    ? `${textoSemMidiaRemota(role === "medico" ? "medico" : "paciente").titulo}. A chamada está conectada.`
                     : statusSala === "conectando-p2p"
                     ? "Negociando conexão segura…"
                     : outroOnline
