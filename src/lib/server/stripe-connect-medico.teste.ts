@@ -41,6 +41,9 @@ const criadas: { params: Record<string, unknown>; chave?: string; id?: string }[
 type ContaFake = { charges_enabled: boolean; payouts_enabled: boolean; details_submitted: boolean; requirements?: { disabled_reason: string | null; currently_due: string[] }; metadata?: Record<string, string> };
 const contasStripe: Record<string, ContaFake> = {};
 let retrieves = 0;
+/** Quando true, o fake accounts.list responde por páginas (Promise) em vez de async iterator. */
+let listarPorPagina = false;
+const paginasPedidas: (string | null)[] = [];
 const links: Record<string, unknown>[] = [];
 const fake = {
   accounts: {
@@ -70,8 +73,22 @@ const fake = {
       contasStripe[id] = { charges_enabled: false, payouts_enabled: false, details_submitted: false, metadata: (params.metadata as Record<string, string> | undefined) ?? {} };
       return { id, ...contasStripe[id] };
     },
-    list: async function* () {
-      for (const [id, c] of Object.entries(contasStripe)) yield { id, ...c };
+    // Como o stripe-node: accounts.list depende de `this` (lá, this._makeRequest).
+    // Chamado solto (sem bind) lança o mesmo TypeError visto em produção.
+    _contas: contasStripe,
+    list(this: { _contas?: typeof contasStripe } | undefined, params?: { limit?: number; starting_after?: string }) {
+      if (!this || !this._contas) throw new TypeError("Cannot read properties of undefined (reading '_makeRequest')");
+      const todas = Object.entries(this._contas).map(([id, c]) => ({ id, ...c }));
+      if (listarPorPagina) {
+        paginasPedidas.push(params?.starting_after ?? null);
+        // Resposta paginada (Promise), 1 conta por página: exercita o laço de paginação.
+        const inicio = params?.starting_after ? todas.findIndex((a) => a.id === params.starting_after) + 1 : 0;
+        const data = todas.slice(inicio, inicio + 1);
+        return Promise.resolve({ data, has_more: inicio + data.length < todas.length });
+      }
+      return (async function* () {
+        for (const a of todas) yield a;
+      })();
     },
     retrieve: async (id: string) => {
       retrieves++;
@@ -343,4 +360,35 @@ test("StripeIdempotencyError sem conta na metadata: 409 stripe_tente_novamente",
   const body = await res.json();
   expect(body.codigo).toBe("stripe_tente_novamente");
   expect(String(body.erro).toLowerCase()).toContain("alguns minutos");
+});
+
+test("accounts.list do stripe-node depende de this: busca por metadata funciona (auto-paginação) sem _makeRequest undefined", async () => {
+  contasStripe.acct_m10 = {
+    charges_enabled: true,
+    payouts_enabled: true,
+    details_submitted: true,
+    metadata: { perfilMedicoId: "pf-m10", medicoId: "m10", plataforma: "bion" },
+  };
+  const achada = await h.buscarContaPorMetadata(fake as never, { perfilMedicoId: "pf-m10", medicoId: "m10" });
+  expect(achada?.id).toBe("acct_m10");
+});
+
+test("accounts.list depende de this: paginação por páginas (Promise) acha a conta na 2ª página", async () => {
+  for (const k of Object.keys(contasStripe)) delete contasStripe[k];
+  contasStripe.acct_outra = { charges_enabled: false, payouts_enabled: false, details_submitted: false, metadata: {} };
+  contasStripe.acct_m11 = {
+    charges_enabled: false,
+    payouts_enabled: false,
+    details_submitted: false,
+    metadata: { perfilMedicoId: "pf-m11", medicoId: "m11", plataforma: "bion" },
+  };
+  listarPorPagina = true;
+  try {
+    paginasPedidas.length = 0;
+    const achada = await h.buscarContaPorMetadata(fake as never, { perfilMedicoId: "pf-m11", medicoId: "m11" });
+    expect(achada?.id).toBe("acct_m11");
+    expect(paginasPedidas).toEqual([null, "acct_outra"]);
+  } finally {
+    listarPorPagina = false;
+  }
 });
