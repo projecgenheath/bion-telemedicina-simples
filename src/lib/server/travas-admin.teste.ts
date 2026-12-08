@@ -43,8 +43,14 @@ const estado = estadoTravas({
 });
 igual("estado teste", estado, {
   classeChave: "teste",
-  cobrancaLiveBloqueada: false,
+  classeChavePublica: "ausente",
+  modoStripe: "teste",
+  bloqueiosChaves: [],
+  avisosChaves: [],
   stripeLigado: true,
+  connectLigado: false,
+  webhookConfigurado: false,
+  webhookConnectConfigurado: false,
   modoCobranca: "padrao_plataforma",
   cronSecretConfigurado: true,
   comprovanteConfigurado: true,
@@ -54,11 +60,15 @@ verdade("não devolve a chave", !texto.includes(segredo) && !texto.includes("sk_
 verdade("não devolve o cron", !texto.includes(cron));
 verdade("não devolve a service role", !texto.includes(papel));
 
-igual(
-  "live bloqueia mesmo com stripe desligado",
-  estadoTravas({ STRIPE_SECRET_KEY: "sk_live_x", BION_PAGAMENTO_STRIPE: "false" }).cobrancaLiveBloqueada,
-  true,
-);
+// Live não é mais bloqueado: só a mistura de chaves.
+const live = estadoTravas({ STRIPE_SECRET_KEY: "sk_live_segredo_x", STRIPE_PUBLISHABLE_KEY: "pk_live_y", STRIPE_WEBHOOK_SECRET: "whsec_z", STRIPE_MOEDA: "brl" });
+igual("live coerente: modo live, sem bloqueio", [live.modoStripe, live.bloqueiosChaves.length, live.avisosChaves.length], ["live", 0, 0]);
+verdade("live não devolve a chave", !JSON.stringify(live).includes("sk_live") && !JSON.stringify(live).includes("pk_live") && !JSON.stringify(live).includes("whsec"));
+const misturado = estadoTravas({ STRIPE_SECRET_KEY: "sk_live_x", STRIPE_PUBLISHABLE_KEY: "pk_test_y", STRIPE_WEBHOOK_SECRET: "whsec_z" });
+igual("sk_live + pk_test bloqueia", misturado.bloqueiosChaves.length, 1);
+igual("live com moeda usd bloqueia", estadoTravas({ STRIPE_SECRET_KEY: "sk_live_x", STRIPE_MOEDA: "usd", STRIPE_WEBHOOK_SECRET: "w" }).bloqueiosChaves.length, 1);
+igual("live sem webhook avisa", estadoTravas({ STRIPE_SECRET_KEY: "sk_live_x" }).avisosChaves.length, 1);
+igual("connect ligado", estadoTravas({ STRIPE_CONNECT: "true" }).connectLigado, true);
 igual("modo desconhecido", estadoTravas({ STRIPE_MODO_COBRANCA: "pix" }).modoCobranca, "nao_reconhecido");
 igual("modo direta", estadoTravas({ STRIPE_MODO_COBRANCA: "Direta" }).modoCobranca, "direta");
 igual("sem stripe ligado", estadoTravas({ BION_PAGAMENTO_STRIPE: "true" }).stripeLigado, false);

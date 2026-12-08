@@ -3,6 +3,7 @@
  * Rodar: bun src/lib/stripe-checkout-logica.teste.ts
  */
 import { readFileSync } from "fs";
+import { chavesStripeBloqueadas } from "./stripe-modo";
 import {
   descritorSufixo,
   acaoDoEvento,
@@ -17,7 +18,6 @@ import {
   respostaIndisponivel,
   tipoPorGatewayRef,
   type PagamentoAvulso,
-  bloqueioChaveLive,
   chaveIdempotencia,
   metodosCheckout,
   divisaoConnect,
@@ -112,16 +112,13 @@ igual("não mistura com excluded_payment_method_types", "excluded_payment_method
 igual("PaymentIntent da sessão sem payment_method_types", "payment_method_types" in p.payment_intent_data, false);
 
 // modo de cobrança
-igual("live + plataforma bloqueia", bloqueioChaveLive("plataforma", "sk_live_x"), true);
-igual("teste + plataforma passa", bloqueioChaveLive("plataforma", "sk_test_x"), false);
-igual("live + direta bloqueia (até o Alisson liberar)", bloqueioChaveLive("direta", "sk_live_x"), true);
-igual("live + destino bloqueia", bloqueioChaveLive("destino", "sk_live_x"), true);
-igual("teste + direta passa", bloqueioChaveLive("direta", "sk_test_x"), false);
-igual("restrita live (rk_live_) bloqueia", bloqueioChaveLive("direta", "rk_live_x"), true);
-igual("restrita live na plataforma bloqueia", bloqueioChaveLive("plataforma", " rk_live_x"), true);
-igual("restrita de teste não bloqueia", bloqueioChaveLive("direta", "rk_test_x"), false);
-igual("live com espaços bloqueia", bloqueioChaveLive("direta", "  sk_live_x "), true);
-igual("sem chave passa (rota já recusa pela flag)", bloqueioChaveLive("plataforma", undefined), false);
+// Teste ou live vem das variáveis; só a mistura bloqueia (a trava de toda chave live saiu em 12/2026).
+igual("live coerente não bloqueia", chavesStripeBloqueadas({ STRIPE_SECRET_KEY: "sk_live_x", STRIPE_PUBLISHABLE_KEY: "pk_live_y" }), false);
+igual("restrita live coerente não bloqueia", chavesStripeBloqueadas({ STRIPE_SECRET_KEY: " rk_live_x" }), false);
+igual("teste não bloqueia", chavesStripeBloqueadas({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_PUBLISHABLE_KEY: "pk_test_y" }), false);
+igual("sk_live + pk_test bloqueia", chavesStripeBloqueadas({ STRIPE_SECRET_KEY: "sk_live_x", STRIPE_PUBLISHABLE_KEY: "pk_test_y" }), true);
+igual("sk_test + pk_live bloqueia", chavesStripeBloqueadas({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_PUBLISHABLE_KEY: "pk_live_y" }), true);
+igual("sem chave passa (rota já recusa pela flag)", chavesStripeBloqueadas({}), false);
 const cx = { contaMedico: "acct_123", taxaPlataformaCentavos: 1500 };
 igual("plataforma sem divisão", divisaoConnect({ modo: "plataforma", connect: cx, valorCentavos: 15000 }), {});
 igual("destino", divisaoConnect({ modo: "destino", connect: cx, valorCentavos: 15000 }), {
@@ -184,7 +181,8 @@ const sucesso = readFileSync(new URL("../components/bion/paciente/StatusPagament
 igual("checkout não confirma pagamento", /confirmarPagamento/.test(checkout), false);
 igual("checkout lê valor do banco, não do body", /body\.(valor|amount)/.test(checkout), false);
 igual("checkout exige aceite", checkout.includes("aceiteVigentePendente"), true);
-igual("checkout recusa live (qualquer modo) com 503", /bloqueioChaveLive\(modo\)[\s\S]*?pagamento_indisponivel[\s\S]*?status: 503/.test(checkout), true);
+igual("checkout recusa chaves misturadas com 503 antes de criar a sessão", /conferirChavesStripe\(\)[\s\S]*?bloqueios\.length[\s\S]*?pagamento_indisponivel[\s\S]*?status: 503[\s\S]*?criarSessao\(/.test(checkout), true);
+igual("checkout não tem mais a trava de toda chave live", checkout.includes("bloqueioChaveLive"), false);
 igual("checkout sem pix", /"pix"/.test(checkout), false);
 igual("checkout reusa o modo do Admin", checkout.includes("stripeConnectAtivo() ? modoCobrancaStripe()"), true);
 igual("checkout atrás da flag", checkout.includes("stripeAtivo()"), true);

@@ -183,19 +183,20 @@ test("rotas: GET status, POST cria (idempotente), link, retorno; só médico", a
   expect(semLogin.headers.get("location")).toBe("https://app.test/entrar");
 });
 
-test("trava sk_live_: helper e rotas recusam com 503 + código; nada é criado", async () => {
+test("chaves misturadas (sk_live + pk_test): helper e rotas recusam com 503 + código; nada é criado", async () => {
   const antes = criadas.length;
   perfis.push(novo("m3"));
-  await expect(h.garantirContaMedico({ id: "m3" }, { chave: "sk_live_x" })).rejects.toMatchObject({ status: 503, codigo: h.CODIGO_CHAVE_LIVE });
-  await expect(h.garantirContaMedico({ id: "m3" }, { chave: "rk_live_x" })).rejects.toMatchObject({ status: 503, codigo: h.CODIGO_CHAVE_LIVE });
-  await expect(h.linkOnboardingMedico({ id: "m1" }, "https://app.test", { chave: "sk_live_x" })).rejects.toMatchObject({ codigo: h.CODIGO_CHAVE_LIVE });
-  sessao = { id: "m3", email: "m3@t.local", role: "MEDICO" };
-  process.env.STRIPE_SECRET_KEY = "sk_live_fake";
+  process.env.STRIPE_PUBLISHABLE_KEY = "pk_test_fake";
   try {
+    await expect(h.garantirContaMedico({ id: "m3" }, { chave: "sk_live_x" })).rejects.toMatchObject({ status: 503, codigo: h.CODIGO_CHAVES_STRIPE });
+    await expect(h.garantirContaMedico({ id: "m3" }, { chave: "rk_live_x" })).rejects.toMatchObject({ status: 503, codigo: h.CODIGO_CHAVES_STRIPE });
+    await expect(h.linkOnboardingMedico({ id: "m1" }, "https://app.test", { chave: "sk_live_x" })).rejects.toMatchObject({ codigo: h.CODIGO_CHAVES_STRIPE });
+    sessao = { id: "m3", email: "m3@t.local", role: "MEDICO" };
+    process.env.STRIPE_SECRET_KEY = "sk_live_fake";
     const conta = await import("@/app/api/medico/stripe/conta/route");
     const r = await conta.POST();
     expect(r.status).toBe(503);
-    expect((await r.json()).codigo).toBe("stripe_chave_live_bloqueada");
+    expect((await r.json()).codigo).toBe("stripe_chaves_inconsistentes");
     const { NextRequest } = await import("next/server");
     const link = await import("@/app/api/medico/stripe/conta/link/route");
     const l = await link.POST(new NextRequest("https://app.test/x", { method: "POST" }));
@@ -206,8 +207,95 @@ test("trava sk_live_: helper e rotas recusam com 503 + código; nada é criado",
     expect(rr.headers.get("location")).toBe("https://app.test/painel?painel=perfil&stripe=indisponivel");
   } finally {
     process.env.STRIPE_SECRET_KEY = "sk_test_fake";
+    delete process.env.STRIPE_PUBLISHABLE_KEY;
   }
   expect(criadas.length).toBe(antes);
+});
+
+test("chave live coerente: o onboarding funciona (a trava antiga saiu)", async () => {
+  perfis.push(novo("lv7"));
+  process.env.STRIPE_PUBLISHABLE_KEY = "pk_live_fake";
+  try {
+    const r = await h.linkOnboardingMedico({ id: "lv7", email: "lv7@t.local" }, "https://bion.test", { chave: "sk_live_x" });
+    expect(r?.url).toMatch(/^https:\/\/connect\.stripe\.test\/acct_/);
+    expect(links.at(-1)?.return_url).toBe("https://bion.test/api/medico/stripe/conta/retorno");
+    expect(links.at(-1)?.refresh_url).toBe("https://bion.test/api/medico/stripe/conta/retorno?refresh=1");
+  } finally {
+    delete process.env.STRIPE_PUBLISHABLE_KEY;
+  }
+});
+
+test("live exige https nas URLs do onboarding", async () => {
+  expect(h.baseOnboardingValida("http://bion.test", { STRIPE_SECRET_KEY: "sk_live_x" })).toBe(false);
+  expect(h.baseOnboardingValida("https://bion.test", { STRIPE_SECRET_KEY: "sk_live_x" })).toBe(true);
+  expect(h.baseOnboardingValida("http://localhost:3000", { STRIPE_SECRET_KEY: "sk_test_x" })).toBe(true);
+  const antes = process.env.STRIPE_SECRET_KEY;
+  process.env.STRIPE_SECRET_KEY = "sk_live_x";
+  try {
+    await expect(h.linkOnboardingMedico({ id: "lv7" }, "http://bion.test")).rejects.toMatchObject({ status: 503 });
+  } finally {
+    process.env.STRIPE_SECRET_KEY = antes;
+  }
+});
+
+test("conta gravada de outro modo (teste → live): desvincula e cria a do modo atual", async () => {
+  const p = novo("lv8");
+  p.stripeAccountId = "acct_de_teste";
+  p.stripeChargesEnabled = true;
+  perfis.push(p);
+  const original = fake.accounts.retrieve;
+  fake.accounts.retrieve = async (id: string) => {
+    if (id === "acct_de_teste") {
+      throw Object.assign(new Error("No such account: 'acct_de_teste'; a similar object exists in test mode, but a live mode key was used to make this request."), { code: "resource_missing", statusCode: 404 });
+    }
+    return original(id);
+  };
+  try {
+    const r = await h.garantirContaMedico({ id: "lv8" });
+    expect(r.criada).toBe(true);
+    expect(p.stripeAccountId).not.toBe("acct_de_teste");
+    expect(p.stripeAccountId).toMatch(/^acct_\d+$/);
+  } finally {
+    fake.accounts.retrieve = original;
+  }
+});
+
+test("retorno com conta de outro modo: desvincula e volta 'pendente' sem erro", async () => {
+  const p = novo("lv9");
+  p.stripeAccountId = "acct_sumiu";
+  perfis.push(p);
+  const original = fake.accounts.retrieve;
+  fake.accounts.retrieve = async () => { throw Object.assign(new Error("No such account"), { code: "resource_missing" }); };
+  try {
+    const s = await h.sincronizarContaMedico("lv9");
+    expect(s.conta).toBeNull();
+    expect(p.stripeAccountId).toBeNull();
+  } finally {
+    fake.accounts.retrieve = original;
+  }
+});
+
+test("erro qualquer no retrieve (rede): NÃO desvincula a conta", async () => {
+  const p = novo("lv10");
+  p.stripeAccountId = "acct_ok";
+  perfis.push(p);
+  const original = fake.accounts.retrieve;
+  fake.accounts.retrieve = async () => { throw Object.assign(new Error("timeout"), { type: "StripeConnectionError" }); };
+  try {
+    await expect(h.garantirContaMedico({ id: "lv10" })).rejects.toThrow("timeout");
+    expect(p.stripeAccountId).toBe("acct_ok");
+  } finally {
+    fake.accounts.retrieve = original;
+  }
+});
+
+test("account.application.deauthorized: perfil fica não cobrável, id mantido", async () => {
+  const p = novo("lv11");
+  Object.assign(p, { stripeAccountId: "acct_desc", stripeChargesEnabled: true, stripePayoutsEnabled: true });
+  perfis.push(p);
+  expect(await h.marcarContaDesconectada("acct_desc")).toBe(true);
+  expect([p.stripeAccountId, p.stripeChargesEnabled, p.stripePayoutsEnabled]).toEqual(["acct_desc", false, false]);
+  expect(await h.marcarContaDesconectada("acct_ninguem")).toBe(false);
 });
 
 test("refresh=1 sem conta NÃO cria conta; volta com stripe=sem_conta", async () => {
@@ -254,18 +342,18 @@ test("webhook account.updated fora de ordem: relê a conta no Stripe (estado atu
   expect(retrieves).toBe(antes + 1);
 });
 
-test("ChaveLiveBloqueadaError lançada dentro do stripe() vira 503 stripe_chave_live_bloqueada", async () => {
+test("ChavesStripeBloqueadasError lançada dentro do stripe() vira 503 stripe_chaves_inconsistentes", async () => {
   perfis.push(novo("m6"));
   sessao = { id: "m6", email: "m6@t.local", role: "MEDICO" };
   const original = fake.accounts.create;
   fake.accounts.create = async () => {
-    throw Object.assign(new Error("Chave Stripe live bloqueada"), { name: "ChaveLiveBloqueadaError", codigo: "chave_live_bloqueada" });
+    throw Object.assign(new Error("Chaves do Stripe recusadas"), { name: "ChavesStripeBloqueadasError", codigo: "chaves_stripe_bloqueadas" });
   };
   try {
     const conta = await import("@/app/api/medico/stripe/conta/route");
     const r = await conta.POST();
     expect(r.status).toBe(503);
-    expect((await r.json()).codigo).toBe("stripe_chave_live_bloqueada");
+    expect((await r.json()).codigo).toBe("stripe_chaves_inconsistentes");
     const { NextRequest } = await import("next/server");
     const link = await import("@/app/api/medico/stripe/conta/link/route");
     expect((await link.POST(new NextRequest("https://app.test/x", { method: "POST" }))).status).toBe(503);

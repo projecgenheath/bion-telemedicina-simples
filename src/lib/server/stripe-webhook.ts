@@ -11,7 +11,8 @@ import { cancelarRenovacaoPagamentoFalhou, confirmarPagamentoRenovacao } from "@
 import { gatewayCheckout } from "@/lib/server/gateway-pagamento";
 import { cobrarTaxasChargebackPlataforma, devolverFeeChargeback, registrarDisputaStripe, transferirFalhaBion } from "@/lib/server/chargeback";
 import { liberarEvento, reivindicarEvento, registrarEventoReembolsoStripe, stripe } from "@/lib/server/stripe";
-import { acaoDoEvento, bloqueioChaveLive, moedaCheckout, moedaConfere, multaDaSessao, referenciaConfere, valorConfere } from "@/lib/stripe-checkout-logica";
+import { chavesStripeBloqueadas, eventoDoModoCerto } from "@/lib/stripe-modo";
+import { acaoDoEvento, moedaCheckout, moedaConfere, multaDaSessao, referenciaConfere, valorConfere } from "@/lib/stripe-checkout-logica";
 
 /**
  * Webhook do Stripe (checkout do paciente).
@@ -58,11 +59,12 @@ export async function receberWebhookStripe(
   if (!segredos.length || !process.env.STRIPE_SECRET_KEY?.trim()) {
     return Response.json({ erro: "Webhook do Stripe não configurado neste ambiente." }, { status: 503 });
   }
-  // Chave live bloqueada: falha alto ANTES de reivindicar o evento (nada fica
-  // marcado como processado; o Stripe reentrega quando a chave for de teste).
-  if (bloqueioChaveLive("plataforma")) {
-    console.error("[stripe webhook] chave live bloqueada; evento recusado");
-    return Response.json({ erro: "Chave Stripe live bloqueada.", codigo: "chave_live_bloqueada" }, { status: 503 });
+  // Chaves misturadas (ex.: sk_live com pk_test): falha alto ANTES de
+  // reivindicar o evento (nada fica marcado como processado; o Stripe
+  // reentrega por até 3 dias depois que as variáveis forem corrigidas).
+  if (chavesStripeBloqueadas()) {
+    console.error("[stripe webhook] chaves do Stripe misturadas; evento recusado");
+    return Response.json({ erro: "Chaves do Stripe inconsistentes.", codigo: "chaves_stripe_bloqueadas" }, { status: 503 });
   }
   const corpo = await req.text();
   const assinatura = req.headers.get("stripe-signature") ?? "";
@@ -76,6 +78,17 @@ export async function receberWebhookStripe(
     }
   }
   if (!evento) return Response.json({ erro: "Assinatura inválida." }, { status: 400 });
+
+  // Evento de OUTRO modo (teste × live) com assinatura válida: ignorado SEM
+  // processar e sem reivindicar, para nunca confirmar pagamento de teste em
+  // produção (nem o contrário). Casos: whsec do endpoint de teste com sk_live
+  // (erro de configuração, fica no log) e o endpoint Connect live, que o
+  // Stripe também usa para eventos de teste das contas conectadas. Responde
+  // 200 para o Stripe não desativar o endpoint por falhas repetidas.
+  if (!eventoDoModoCerto(evento.livemode)) {
+    console.error("[stripe webhook] evento de outro modo ignorado", evento.type, "livemode=", evento.livemode);
+    return Response.json({ ok: true, ignorado: "evento_outro_modo" });
+  }
 
   // Idempotência contra concorrência: reivindica o evento ANTES de processar
   // (StripeEvento, id único — stripe.ts do Admin). Já reivindicado → 200.

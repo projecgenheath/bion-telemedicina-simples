@@ -523,12 +523,12 @@ export async function transferirFalhaBion(
   deps: { d?: DbTransfer; s?: StripeTransfer; moeda?: string; agora?: Date } = {},
 ): Promise<ResultadoTransferencia> {
   const d = deps.d ?? (db as unknown as DbTransfer);
-  // Chave live barrada ANTES de qualquer leitura/escrita (invariante do teste
-  // chave-live-dinheiro: zero acessos ao banco). A fábrica stripe() em si só
+  // Chaves do Stripe misturadas barradas ANTES de qualquer leitura/escrita
+  // (invariante do teste chave-live-dinheiro: zero acessos ao banco). A fábrica stripe() em si só
   // roda quando a transferência vai ser tentada: chargeback sem cobrança
   // direta ou aguardando desfecho devolve motivo sem exigir STRIPE_SECRET_KEY
   // (a marcação da falha da BION funciona sem chave; antes isto virava 502).
-  if (!deps.s) (await import("@/lib/server/stripe")).exigirChaveNaoLive();
+  if (!deps.s) (await import("@/lib/server/stripe")).exigirChavesCoerentes();
   type Preparo = { fim: ResultadoTransferencia } | { cb: CbTransfer; valor: number; s: StripeTransfer };
   const preparo = await d.$transaction(async (tx): Promise<Preparo> => {
     await travarChargeback(tx, chargebackId);
@@ -634,7 +634,7 @@ export async function devolverFeeChargeback(
   deps: { d?: DbFee; s?: StripeFee; agora?: Date } = {},
 ): Promise<ResultadoFee> {
   const d = deps.d ?? (db as unknown as DbFee);
-  // Fábrica guardada ANTES de gravar qualquer coisa (chave live lança aqui).
+  // Fábrica guardada ANTES de gravar qualquer coisa (chaves misturadas lançam aqui).
   const s = deps.s ?? ((await import("@/lib/server/stripe")).stripe() as unknown as StripeFee);
   type Preparo = { fim: ResultadoFee } | { cb: CbFee };
   const preparo = await d.$transaction(async (tx): Promise<Preparo> => {
@@ -776,9 +776,9 @@ export async function cobrarTaxasChargebackPlataforma(
   deps: { d?: DbTaxas; s?: StripeTaxas; agora?: Date; audit?: typeof registrarAudit } = {},
 ): Promise<ResultadoTaxasPlataforma> {
   const d = deps.d ?? (db as unknown as DbTaxas);
-  // Chave live barrada ANTES de qualquer leitura/escrita (invariante do teste
-  // chave-live-dinheiro: zero acessos ao banco).
-  if (!deps.s) (await import("@/lib/server/stripe")).exigirChaveNaoLive();
+  // Chaves do Stripe misturadas barradas ANTES de qualquer leitura/escrita
+  // (invariante do teste chave-live-dinheiro: zero acessos ao banco).
+  if (!deps.s) (await import("@/lib/server/stripe")).exigirChavesCoerentes();
   type Preparo =
     | { fim: ResultadoTaxasPlataforma }
     | { cb: CbTaxas; divida: number; valor: number; transferId: string; s: StripeTaxas }
