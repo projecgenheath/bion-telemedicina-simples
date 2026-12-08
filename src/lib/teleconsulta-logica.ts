@@ -471,6 +471,27 @@ export type PrazosMidia = { tentativaMs: number; totalMs: number; negociarSemMid
 export const AVISO_SEM_MIDIA =
   "Não foi possível acessar câmera e microfone. Você continua recebendo o vídeo e o áudio do outro participante; verifique as permissões de câmera e microfone.";
 
+/**
+ * Conexão P2P de pé (`status === "conectado"`) mas SEM nenhuma mídia chegando
+ * do outro lado (`remotoPronto` só vira true quando o RTCPeerConnection
+ * dispara `ontrack`, e um participante sem câmera/microfone entra recvonly e
+ * não envia track nenhuma). Nesse caso a tela não pode ficar em "Conectando…"
+ * nem "conectando mídia…": a chamada JÁ está conectada, o outro só não manda
+ * imagem/som. Se ele ligar a câmera depois (replaceTrack + renegociação), o
+ * `ontrack` dispara, `remotoPronto` vira true e o vídeo aparece.
+ */
+export function conectadoSemMidiaRemota(p: { status: string; remotoPronto: boolean; outroSaiu?: boolean }): boolean {
+  return p.status === "conectado" && !p.remotoPronto && !p.outroSaiu;
+}
+
+/** Texto da tela quando `conectadoSemMidiaRemota`: quem está sem câmera é a contraparte de `papel`. */
+export function textoSemMidiaRemota(papel: "medico" | "paciente"): { titulo: string; detalhe: string } {
+  return {
+    titulo: papel === "paciente" ? "O médico está sem câmera" : "O paciente está sem câmera",
+    detalhe: "A chamada está conectada, mas não está chegando imagem nem som de lá.",
+  };
+}
+
 export type ResultadoComPrazo<T> = { tipo: "ok"; valor: T } | { tipo: "erro"; erro: unknown } | { tipo: "prazo" };
 
 /**

@@ -58,6 +58,11 @@ export type VideoChamada916Props = {
   espera: { titulo: string; detalhe?: string; animar?: boolean; online?: boolean };
   /** Topo e barra visíveis (auto-ocultar de useAtalhosChamada). */
   overlaysVisiveis?: boolean;
+  /**
+   * Conectado, mas o médico não manda mídia (PR #286: `conectadoSemMidiaRemota`).
+   * Mostra o estado "O médico está sem câmera" mesmo com `remotoPronto` false.
+   */
+  semMidiaRemota?: boolean;
   /** Painel de mensagens aberto (no computador o palco abre espaço à direita). */
   painelAberto?: boolean;
   /** Handlers do contêiner (toque mostra/oculta). */
@@ -90,6 +95,7 @@ export function VideoChamada916({
   reconectando = false,
   selo,
   espera,
+  semMidiaRemota = false,
   overlaysVisiveis = true,
   painelAberto = false,
   handlers,
@@ -152,7 +158,7 @@ export function VideoChamada916({
             detalhe={espera.detalhe}
             animar={espera.animar ?? true}
             online={espera.online ?? false}
-            camDesligadaDoOutro={remotoPronto && !remotoComVideo}
+            camDesligadaDoOutro={semMidiaRemota || (remotoPronto && !remotoComVideo)}
           />
         ) : null}
 
@@ -311,10 +317,10 @@ function Espera({
         {camDesligadaDoOutro ? (
           <>
             <p className="bpc-espera-estado">
-              <span aria-hidden className="bpc-ponto bpc-ponto-on" />
+              <span aria-hidden className={`bpc-ponto ${online ? "bpc-ponto-on" : ""}`} />
               O médico está sem câmera
             </p>
-            <p className="bpc-espera-detalhe">A chamada está conectada: vocês continuam se ouvindo.</p>
+            <p className="bpc-espera-detalhe">{detalhe || "A chamada está conectada, mas não está chegando imagem nem som de lá."}</p>
           </>
         ) : (
           <>

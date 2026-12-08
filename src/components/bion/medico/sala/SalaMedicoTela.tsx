@@ -31,7 +31,7 @@ import {
   VideoOff,
   WifiOff,
 } from "lucide-react";
-import { textoForaDaJanela } from "@/lib/teleconsulta-logica";
+import { conectadoSemMidiaRemota, textoForaDaJanela, textoSemMidiaRemota } from "@/lib/teleconsulta-logica";
 import { AlertaMidia } from "@/components/bion/consulta/AlertaMidia";
 import { ConsultaPainelLateral } from "@/components/bion/consulta/PainelLateral";
 import { ModalBion } from "@/components/bion/ModalBion";
@@ -239,6 +239,8 @@ function AreaVideoMedico({
       ? "Chamada encerrada"
       : outroSaiu
         ? "Paciente saiu da chamada. A sala continua aberta para a volta."
+        : conectadoSemMidiaRemota({ status: statusSala, remotoPronto, outroSaiu })
+          ? `${textoSemMidiaRemota("medico").titulo}. A chamada está conectada.`
         : statusSala === "conectando-p2p"
           ? "Negociando conexão segura…"
           : outroOnline
