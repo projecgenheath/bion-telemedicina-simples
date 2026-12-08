@@ -187,8 +187,8 @@ export function chaveIdempotencia(consultaId: string, valorCentavos: number, ses
 /*  direta:    cobrança direta na conta do médico (header Stripe-Account) +   */
 /*             application_fee_amount; o webhook recebe event.account.        */
 /*  STRIPE_MODO_COBRANCA; destino/direta só valem com STRIPE_CONNECT=true.    */
-/*  Produção: o modo RECOMENDADO é "direta". Chave live BLOQUEADA em TODOS    */
-/*  os modos até o Alisson liberar (Jurídico; ver bloqueioChaveLive).         */
+/*  Teste ou live vem só das variáveis (src/lib/stripe-modo.ts); chaves      */
+/*  misturadas são recusadas (chavesStripeBloqueadas).                        */
 /*   A comissão vem de   */
 /*  taxaPlataformaConnectCentavos (financeiro.ts) — nunca calculada aqui.     */
 /* ------------------------------------------------------------------------- */
@@ -197,16 +197,10 @@ export function chaveIdempotencia(consultaId: string, valorCentavos: number, ses
 export type { ModoCobranca };
 
 /**
- * Exigência jurídica (03/11): NENHUMA cobrança com chave live, em qualquer
- * modo (plataforma, direta ou destino), até o Alisson liberar explicitamente.
- * Faltam o CNPJ, o RT e a conta Stripe live brasileira. true = recusar.
- * `modo` fica na assinatura só para a auditoria/chamada; não muda o resultado.
+ * A trava que recusava toda chave live (exigência de 03/11) saiu em 12/2026,
+ * com a conta live BR do Alisson ativada. A cobrança só é recusada quando as
+ * chaves estão misturadas: ver chavesStripeBloqueadas em src/lib/stripe-modo.ts.
  */
-export function bloqueioChaveLive(modo: ModoCobranca, chave: string | undefined = process.env.STRIPE_SECRET_KEY): boolean {
-  void modo;
-  const c = (chave ?? "").trim();
-  return c.startsWith("sk_live_") || c.startsWith("rk_live_");
-}
 
 /** Dados do Connect (só nos modos destino/direta). */
 export type DadosConnect = { contaMedico: string; taxaPlataformaCentavos: number };

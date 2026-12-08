@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { exigirPapel } from "@/lib/server/auth";
-import { ehChaveLiveBloqueada, linkOnboardingMedico, sincronizarContaMedico } from "@/lib/server/stripe-connect-medico";
+import { ehChavesStripeBloqueadas, linkOnboardingMedico, sincronizarContaMedico } from "@/lib/server/stripe-connect-medico";
 
 /**
  * GET /api/medico/stripe/conta/retorno — return_url/refresh_url do Account
  * Link. return: relê a conta no Stripe, grava o status e volta ao perfil do
  * médico. refresh=1 (link expirado): gera um link novo SÓ se a conta já
- * existe (nunca cria; sem conta → stripe=sem_conta). Chave live → stripe=indisponivel.
+ * existe (nunca cria; sem conta → stripe=sem_conta). Chaves do Stripe misturadas → stripe=indisponivel.
  * Sem sessão de médico: vai para o login.
  */
 export async function GET(req: NextRequest) {
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     const s = await sincronizarContaMedico(medico.id);
     return voltar(s.pronta ? "ok" : "pendente");
   } catch (e) {
-    if (ehChaveLiveBloqueada(e)) return voltar("indisponivel");
+    if (ehChavesStripeBloqueadas(e)) return voltar("indisponivel");
     console.error("[stripe-conta-retorno]", e instanceof Error ? e.message : e);
     return voltar("erro");
   }

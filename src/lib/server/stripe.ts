@@ -1,10 +1,11 @@
 import Stripe from "stripe";
 import { db } from "@/lib/db";
 import { registrarAudit } from "@/lib/server/auth";
-import { bloqueioChaveLive, parteReembolsoSobreMulta, valorReversaoProporcional } from "@/lib/stripe-checkout-logica";
+import { parteReembolsoSobreMulta, valorReversaoProporcional } from "@/lib/stripe-checkout-logica";
+import { conferirChavesStripe, type ConferenciaChaves } from "@/lib/stripe-modo";
 
 /**
- * Base do Stripe (modo teste). Dono: Admin. Migração 20261028a.
+ * Base do Stripe (teste ou live, pelo prefixo de STRIPE_SECRET_KEY). Dono: Admin. Migração 20261028a.
  *
  * - Cliente lazy via STRIPE_SECRET_KEY (nada é criado no import).
  * - STRIPE_CONNECT (padrão off): só com "1"/"true" a cobrança usa conta
@@ -25,29 +26,49 @@ let cliente: Stripe | null = null;
 let chaveDoCliente: string | null = null;
 
 /**
- * Chave live (sk_live_ / rk_live_) bloqueada em QUALQUER movimento de dinheiro
- * (checkout, reembolso, transferência, refund da application fee, leitura)
- * até o Alisson liberar (Jurídico: faltam CNPJ, RT e conta Stripe live BR).
- * Lançado por stripe() ANTES de qualquer requisição.
+ * Chaves do Stripe recusadas: mistura de modos (ex.: sk_live com pk_test),
+ * prefixo desconhecido ou moeda diferente de BRL em live
+ * (conferirChavesStripe, src/lib/stripe-modo.ts). Lançado por stripe() ANTES
+ * de qualquer requisição. A mensagem nunca traz o valor de uma chave.
+ *
+ * Histórico: até 12/2026 esta classe era ChaveLiveBloqueadaError e recusava
+ * TODA chave live. A trava saiu a pedido do Alisson (conta live BR ativada);
+ * agora o modo vem só das variáveis de ambiente.
  */
-export class ChaveLiveBloqueadaError extends Error {
-  readonly codigo = "chave_live_bloqueada" as const;
-  constructor() {
-    super("Chave Stripe live bloqueada: o app só funciona em modo teste até o Alisson liberar.");
-    this.name = "ChaveLiveBloqueadaError";
+export class ChavesStripeBloqueadasError extends Error {
+  readonly codigo = "chaves_stripe_bloqueadas" as const;
+  readonly motivos: string[];
+  constructor(motivos: string[]) {
+    super(`Chaves do Stripe recusadas (${motivos.join(", ") || "configuração"}). Confira as variáveis na Vercel.`);
+    this.name = "ChavesStripeBloqueadasError";
+    this.motivos = motivos;
   }
 }
 
-/** Lança ChaveLiveBloqueadaError se a chave for live. Use em todo cliente Stripe. */
-export function exigirChaveNaoLive(chave: string | undefined = process.env.STRIPE_SECRET_KEY): void {
-  if (bloqueioChaveLive("plataforma", chave)) throw new ChaveLiveBloqueadaError();
+let avisouLive = false;
+
+/**
+ * Lança ChavesStripeBloqueadasError se as variáveis do Stripe estiverem
+ * misturadas. Em live, avisa no log uma vez por instância (sem a chave).
+ */
+export function exigirChavesCoerentes(env: Record<string, string | undefined> = process.env): ConferenciaChaves {
+  const c = conferirChavesStripe(env);
+  if (c.bloqueios.length) {
+    console.error("[stripe] chaves recusadas:", c.bloqueios.map((b) => b.codigo).join(", "));
+    throw new ChavesStripeBloqueadasError(c.bloqueios.map((b) => b.codigo));
+  }
+  if (c.modo === "live" && !avisouLive) {
+    avisouLive = true;
+    console.warn("[stripe] MODO LIVE: cobranças, reembolsos e transferências são reais.", c.avisos.map((a) => a.codigo).join(", "));
+  }
+  return c;
 }
 
-/** Única fábrica do cliente Stripe do app. Confere a chave a cada chamada. */
+/** Única fábrica do cliente Stripe do app. Confere as chaves a cada chamada. */
 export function stripe(): Stripe {
   const chave = process.env.STRIPE_SECRET_KEY?.trim();
   if (!chave) throw new Error("STRIPE_SECRET_KEY não configurada.");
-  exigirChaveNaoLive(chave);
+  exigirChavesCoerentes();
   if (cliente && chaveDoCliente === chave) return cliente;
   cliente = new Stripe(chave);
   chaveDoCliente = chave;
