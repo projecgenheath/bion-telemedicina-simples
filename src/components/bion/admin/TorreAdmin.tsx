@@ -22,6 +22,7 @@ import {
 import { useBion } from "@/lib/bion-store";
 import { PATH_TO_VIEW, urlDa, type View } from "@/lib/rotas";
 import { AdminShell, ID_FILA, type GrupoNavAdmin } from "./AdminShell";
+import { PermissoesApp } from "@/components/bion/PermissoesApp";
 import { ContaPainel } from "./comando/ContaPainel";
 import { FilaPainel } from "./comando/FilaPainel";
 import { ProvedorDadosAdmin, useDadosAdmin } from "./dados";
@@ -174,6 +175,7 @@ function TorreInterna({ children }: { children: ReactNode }) {
       buscar={buscar}
       modulo={comando ? undefined : { titulo: info?.rotulo ?? "Página", icone: info?.icone, onVoltar: () => router.push("/painel") }}
     >
+      {comando ? <PermissoesApp role={sessao.role} usuarioId={sessao.id} className="mx-4 mt-4 lg:mx-7" /> : null}
       {redesenhada ? children : <div className="ba-folha">{children}</div>}
     </AdminShell>
   );

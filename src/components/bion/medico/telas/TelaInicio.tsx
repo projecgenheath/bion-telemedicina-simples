@@ -18,7 +18,7 @@ import {
 import { useRouter } from "next/navigation";
 import { SinoTopo } from "../TopoMedico";
 import { PainelEvolucao } from "../evolucao/PainelEvolucao";
-import { AvisoAtivarToque } from "@/components/bion/AvisoAtivarToque";
+import { PermissoesApp } from "@/components/bion/PermissoesApp";
 import { ContagemRegressiva } from "../ContagemRegressiva";
 import { chavePaciente, iniciais, reservaVigente, salaAberta, saudacao, textoReservaPendente, type PacienteDoMedico } from "../metricas";
 import { normalizarTipoAtendimento, ROTULO_TIPO } from "@/lib/atendimento-tipo";
@@ -668,7 +668,7 @@ export function TelaInicio({
       <div className="bm2-conteudo mx-auto w-full">
         {topo}
 
-        <AvisoAtivarToque role={sessao.role} usuarioId={sessao.id} className="relative mt-4" />
+        <PermissoesApp role={sessao.role} usuarioId={sessao.id} className="relative mt-4" />
 
         <div className="bm2-cabecalho flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between bm-animar bm-animar-d1">
           <h1 id="bm-t1-titulo" className="bm2-saudacao">
