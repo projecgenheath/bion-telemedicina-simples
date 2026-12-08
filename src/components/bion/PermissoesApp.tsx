@@ -8,12 +8,14 @@ import {
   chaveDispensaPermissoes,
   deveMostrarCartao,
   itensDoPapel,
+  mensagemDoPedido,
   ROTULO_ITEM,
   type Ambiente,
+  type Mensagem,
   type EstadoPermissoes,
   type Item,
 } from "@/lib/permissoes-app-logica";
-import { abrirAjustesApp, ambienteAtual, chavePublica, lerPermissoes, pedirPermissoes } from "@/lib/permissoes-app";
+import { abrirAjustesApp, ambienteAtual, chavePublica, lerPermissoes, pedirPermissoes, pluginNativo } from "@/lib/permissoes-app";
 import { sincronizarPush, suportePush } from "@/lib/push-cliente";
 
 /**
@@ -34,6 +36,7 @@ export function PermissoesApp({ role, usuarioId, className = "" }: { role: strin
   const [chave, setChave] = useState<string | null>(null);
   const [dispensadoEm, setDispensadoEm] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const itens = itensDoPapel(role);
   const chaveItens = itens.join(",");
 
@@ -59,7 +62,8 @@ export function PermissoesApp({ role, usuarioId, className = "" }: { role: strin
     };
   }, [chaveItens, usuarioId]);
 
-  if (!estado || !deveMostrarCartao({ role, estado, dispensadoEm, agora: Date.now() })) return null;
+  // Depois de um clique o cartão fica na tela com o resultado, mesmo que tudo tenha sido liberado.
+  if (!estado || (!mensagem && !deveMostrarCartao({ role, estado, dispensadoEm, agora: Date.now() }))) return null;
 
   const acao = acaoPrincipal(role, estado);
   const temNegada = itens.some((i) => estado[i] === "negada");
@@ -69,25 +73,42 @@ export function PermissoesApp({ role, usuarioId, className = "" }: { role: strin
   })();
 
   const dispensar = () => {
+    setMensagem(null);
     const agora = String(Date.now());
     try {
       localStorage.setItem(chaveDispensaPermissoes(usuarioId), agora);
     } catch {}
     setDispensadoEm(agora);
   };
-  const executar = async () => {
+  const abrirAjustes = async () => {
     setOcupado(true);
     try {
-      if (acao === "ajustes") {
-        const abriu = await abrirAjustesApp();
-        if (!abriu) return; // web: só a orientação na tela
-      } else {
-        setEstado(await pedirPermissoes(itens, { usuarioId, chaveVapid: chave }));
-      }
+      const abriu = await abrirAjustesApp();
+      setMensagem(abriu ? null : { tipo: "erro", texto: `Não deu para abrir os ajustes daqui. ${ajudaNegada(ambiente)}${ambiente !== "web" ? " Atualize o app BION para ter o botão de ajustes." : ""}` });
     } finally {
       setOcupado(false);
     }
   };
+  const executar = async () => {
+    setOcupado(true);
+    setMensagem(null);
+    try {
+      if (acao === "ajustes") {
+        await abrirAjustes();
+        return;
+      }
+      const r = await pedirPermissoes(itens, { usuarioId, chaveVapid: chave });
+      setEstado(r.estado);
+      setMensagem(mensagemDoPedido({ ambiente, temPlugin: r.temPlugin, itens, estado: r.estado, erroNativo: r.erroNativo, erroMidia: r.erroMidia, semChavePush: r.semChavePush }));
+    } catch (e) {
+      // Nada falha em silêncio.
+      setMensagem({ tipo: "erro", texto: `Não foi possível pedir as permissões (${(e as { message?: string } | null)?.message?.slice(0, 80) ?? "erro"}). Tente de novo.` });
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const podeAbrirAjustes = pluginNativo() !== null;
+  const botaoAjustes = ambiente !== "web" && (acao === "ajustes" || mensagem?.tipo === "erro");
 
   return (
     <div role="region" aria-label="Permissões do app"
@@ -127,14 +148,35 @@ export function PermissoesApp({ role, usuarioId, className = "" }: { role: strin
         })}
       </ul>
 
-      {temNegada ? <p className="mt-2 text-xs opacity-75">{ajudaNegada(ambiente)}</p> : null}
+      {temNegada && !mensagem ? <p className="mt-2 text-xs opacity-75">{ajudaNegada(ambiente)}{ambiente !== "web" && !pluginNativo() ? " Atualize o app BION para ter o botão que abre os ajustes." : ""}</p> : null}
 
-      {acao === "pedir" || (acao === "ajustes" && ambiente !== "web") ? (
-        <button type="button" onClick={executar} disabled={ocupado}
-          className="mt-3 rounded-full bg-bion-ink px-4 py-2 text-sm font-bold text-bion-paper disabled:opacity-60 dark:bg-bion-paper dark:text-bion-ink">
-          {ocupado ? "Aguarde…" : acao === "pedir" ? "Permitir acesso" : "Abrir ajustes do app"}
-        </button>
+      {mensagem ? (
+        <p role={mensagem.tipo === "erro" ? "alert" : "status"}
+          className={`mt-3 rounded-xl px-3 py-2 text-sm font-medium ${mensagem.tipo === "ok" ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300" : mensagem.tipo === "erro" ? "bg-red-500/10 text-red-800 dark:text-red-300" : "bg-amber-500/10 text-amber-900 dark:text-amber-200"}`}>
+          {mensagem.texto}
+        </p>
       ) : null}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {acao === "pedir" ? (
+          <button type="button" onClick={executar} disabled={ocupado}
+            className="rounded-full bg-bion-ink px-4 py-2 text-sm font-bold text-bion-paper disabled:opacity-60 dark:bg-bion-paper dark:text-bion-ink">
+            {ocupado ? "Aguarde…" : "Permitir acesso"}
+          </button>
+        ) : null}
+        {botaoAjustes && podeAbrirAjustes ? (
+          <button type="button" onClick={abrirAjustes} disabled={ocupado}
+            className="rounded-full border border-bion-ink/30 px-4 py-2 text-sm font-bold disabled:opacity-60 dark:border-bion-paper/40">
+            Abrir ajustes do app
+          </button>
+        ) : null}
+        {mensagem && acao === null ? (
+          <button type="button" onClick={dispensar}
+            className="rounded-full border border-bion-ink/30 px-4 py-2 text-sm font-bold dark:border-bion-paper/40">
+            Fechar
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
