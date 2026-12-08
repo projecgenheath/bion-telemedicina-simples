@@ -158,3 +158,4 @@ src/lib/server/transferencia-medico.teste.ts
 src/lib/server/travas-admin.teste.ts
 src/lib/server/vencer-escolha-correcao.teste.ts
 src/lib/server/verificacao-documento.teste.ts
+src/lib/teleconsulta-sem-midia-remota.teste.ts
