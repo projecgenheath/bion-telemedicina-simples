@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { registrarAudit } from "@/lib/server/auth";
 import { ajustarDescontoChargeback } from "@/lib/server/chargeback";
 import { modoCobrancaStripe, paymentIntentDoGatewayRef, stripe, stripeConnectAtivo } from "@/lib/server/stripe";
-import { moedaCheckout, bloqueioChaveLive, stripeAtivo } from "@/lib/stripe-checkout-logica";
+import { moedaCheckout, stripeAtivo } from "@/lib/stripe-checkout-logica";
+import { chavesStripeBloqueadas } from "@/lib/stripe-modo";
 
 /**
  * Envio da TransferenciaMedico ao Stripe (modelo de 21/11/2026). Dono: Admin.
@@ -29,9 +30,9 @@ import { moedaCheckout, bloqueioChaveLive, stripeAtivo } from "@/lib/stripe-chec
  *   (ajustarDescontoChargeback); líquido todo consumido = status "descontada",
  *   sem transferência no Stripe.
  *
- * Chave live: a fábrica `stripe()` lança ChaveLiveBloqueadaError; aqui o erro é
- * convertido em "não enviado" para o cron não quebrar. Nada é enviado com
- * chave live enquanto a trava existir.
+ * Chaves misturadas: a fábrica `stripe()` lança ChavesStripeBloqueadasError e
+ * transferenciaAtiva() já devolve false. Com chave live coerente, as
+ * transferências são reais (BR: sempre com source_transaction).
  */
 
 type Env = Record<string, string | undefined>;
@@ -42,7 +43,7 @@ export function transferenciaAtiva(env: Env = process.env): boolean {
     stripeConnectAtivo(env.STRIPE_CONNECT) &&
     modoCobrancaStripe(env.STRIPE_MODO_COBRANCA) === "plataforma" &&
     env.BION_PAGAMENTO_RETIDO === "1" &&
-    !bloqueioChaveLive("plataforma", env.STRIPE_SECRET_KEY)
+    !chavesStripeBloqueadas(env)
   );
 }
 
@@ -165,7 +166,7 @@ export async function enviarTransferencia(
   try {
     s = deps.s ?? (stripe() as unknown as StripeTransferencia);
   } catch (e) {
-    // Chave live bloqueada ou Stripe não configurado: não envia e não quebra o cron.
+    // Chaves do Stripe misturadas ou não configuradas: não envia e não quebra o cron.
     return { enviado: false, motivo: mensagem(e) };
   }
 

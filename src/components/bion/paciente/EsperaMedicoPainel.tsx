@@ -180,8 +180,8 @@ export function EsperaMedicoPainel({
           ? { titulo: "Acesso negado", detalhe: "A conta que está aberta não participa desta consulta. Confira se você entrou com a conta certa." }
           : { titulo: "Sua sessão expirou", detalhe: "A espera parou de atualizar porque o seu acesso venceu. Entre de novo no app para continuar." };
     return (
-      <div className="bpp-animar absolute inset-0 z-40 grid place-items-center bg-bion-night/80 p-6 text-white backdrop-blur-sm">
-        <section aria-labelledby="titulo-espera-medico" className="flex w-full max-w-xs flex-col items-center text-center">
+      <div className="bpp-animar bpc-veu text-white">
+        <section aria-labelledby="titulo-espera-medico" className="flex w-full max-w-sm flex-col items-center rounded-[1.75rem] bg-[#1a1040]/95 p-6 text-center shadow-[0_24px_60px_rgba(14,8,32,0.4)] ring-1 ring-white/10">
           <Cabecalho refTitulo={tituloRef} icone={<ShieldAlert className="size-7" aria-hidden />} titulo={textos.titulo}>
             {textos.detalhe}
           </Cabecalho>
@@ -494,8 +494,8 @@ export function EsperaMedicoPainel({
   }
 
   return (
-    <div className="absolute inset-0 z-40 grid place-items-center bg-bion-night/80 p-6 text-white backdrop-blur-sm">
-      <section aria-labelledby="titulo-espera-medico" className="flex w-full max-w-xs flex-col items-center text-center">
+    <div className="bpc-veu text-white">
+      <section aria-labelledby="titulo-espera-medico" className="flex w-full max-w-sm flex-col items-center rounded-[1.75rem] bg-[#1a1040]/95 p-6 text-center shadow-[0_24px_60px_rgba(14,8,32,0.4)] ring-1 ring-white/10">
         {conteudo}
         {erro ? (
           <p role="alert" className="mt-3 rounded-xl bg-red-500/20 px-3 py-2 text-sm text-red-50">
@@ -520,8 +520,8 @@ function Cabecalho({
 }) {
   return (
     <>
-      <div className="grid size-16 place-items-center rounded-full border border-white/25 bg-white/10">{icone}</div>
-      <h2 id="titulo-espera-medico" ref={refTitulo} tabIndex={-1} className="mt-4 text-xl font-semibold outline-none">
+      <div className="grid size-14 place-items-center rounded-full bg-[#c4b5fd]/15 text-[#ddd6fe]">{icone}</div>
+      <h2 id="titulo-espera-medico" ref={refTitulo} tabIndex={-1} className="mt-4 text-lg font-semibold outline-none">
         {titulo}
       </h2>
       <p className="mt-1.5 text-sm leading-relaxed text-white/75">{children}</p>

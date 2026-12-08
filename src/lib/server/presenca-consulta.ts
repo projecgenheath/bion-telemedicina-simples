@@ -5,7 +5,7 @@ import { quandoClinica } from "@/lib/server/fuso";
 import { aplicarFalhaTecnica, prazoReembolsoAutomatico, registrarEvento } from "@/lib/server/financeiro";
 import { REEMBOLSO_MANUAL_PRAZO_DIAS } from "@/lib/server/dados";
 import { SALA_FECHA_DEPOIS_MIN } from "@/lib/janela-sala";
-import { medicoEsperouAteOLimite, SINAL_PARADO_MS, type PresencaRegra } from "@/components/bion/medico/metricas";
+import { medicoEsperouAteOLimite, pacienteEsteveNaSala, SINAL_PARADO_MS, type PresencaRegra } from "@/components/bion/medico/metricas";
 
 /* ------------------------------------------------------------------ */
 /* Falta do paciente / falha técnica detectadas pela PRESENÇA na sala.  */
@@ -344,6 +344,19 @@ export async function lerPresencas(c: { id: string; medicoId: string; pacienteId
     return l ? { entrouEm: l.entrouEm?.getTime() ?? null, ultimoPing: l.ultimoPing.getTime() } : null;
   };
   return { medico: de(c.medicoId), paciente: de(c.pacienteId) };
+}
+
+/**
+ * O paciente esteve na sala DEPOIS do horário marcado? Mesma regra do concluir
+ * do PATCH /api/consultas/[id] (pacienteEsteveNaSala sobre PresencaSala): sem
+ * ping do paciente em/depois de `dataInicio`, a consulta não pode ser dada como
+ * realizada (consulta futura nunca passa). Usada por
+ * POST /api/medico/consultas/[id]/evolucao/concluir antes de concluir a consulta
+ * e gerar a transferência.
+ */
+export async function pacienteEsteveNaSalaDaConsulta(c: { id: string; medicoId: string; pacienteId: string; dataInicio: Date }): Promise<boolean> {
+  const { paciente } = await lerPresencas(c);
+  return pacienteEsteveNaSala(c.dataInicio.getTime(), paciente);
 }
 
 /**

@@ -105,6 +105,14 @@ export const DADOS_PERFIL_PSEUDONIMIZADO = {
   profissao: "",
   estadoCivil: "",
   foto: null,
+  // Endereço do cadastro completo (20261208c): identificador direto, sai todo.
+  cep: "",
+  logradouro: "",
+  numero: "",
+  complemento: "",
+  bairro: "",
+  cidade: "",
+  uf: "",
 } as const;
 
 function erroStatus(msg: string, status: number): Error & { status?: number } {
@@ -1076,7 +1084,8 @@ export async function anonimizarMedicoCompleto(medicoId: string, motivo = ""): P
 
   const pm = medico.perfilMedico;
   const dr = medico.dadosRecebimento;
-  const cpfTitular = dr && dr.titularTipo === "pf" ? dr.titularDocumento : "";
+  // CPF do próprio cadastro (20261208c) ou, sem ele, o do titular PF do PIX.
+  const cpfTitular = pm?.cpf || (dr && dr.titularTipo === "pf" ? dr.titularDocumento : "");
   const registroCofre = jaEstavaAnonimizado
     ? null
     : {

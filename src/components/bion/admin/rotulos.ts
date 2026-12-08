@@ -16,7 +16,7 @@ export function humanizar(valor: string | null | undefined): string {
   return frase.replace(SIGLAS, (m) => m.toUpperCase());
 }
 /** Siglas que continuam em maiúsculas ao humanizar códigos (ex.: LGPD_COFRE_CONSULTADO). */
-const SIGLAS = /\b(lgpd|crm|pix|cnpj|cpf|llm|pdf|csv|ia|id)\b/gi;
+const SIGLAS = /\b(lgpd|crm|cnpj|cpf|llm|pdf|csv|ia|id)\b/gi;
 
 function buscar<T extends string>(mapa: Record<T, Estado>, valor: string | null | undefined): Estado {
   const e = (mapa as Record<string, Estado>)[String(valor ?? "")];
@@ -71,15 +71,6 @@ const SEVERIDADE: Record<AuditSeveridade, Estado> = {
   critical: { rotulo: "Crítico", tom: "critico" },
 };
 export const estadoSeveridade = (s: string | null | undefined) => buscar(SEVERIDADE, s);
-
-/** Avisos dos dados de recebimento (PIX) vindos de /api/admin/repasses. */
-export function avisosRecebimento(r: { chaveTrocadaRecente?: boolean; cnpjDivergente?: boolean } | null | undefined): Estado[] {
-  if (!r) return [{ rotulo: "Sem chave PIX", tom: "critico" }];
-  const out: Estado[] = [];
-  if (r.cnpjDivergente) out.push({ rotulo: "CNPJ divergente", tom: "critico" });
-  if (r.chaveTrocadaRecente) out.push({ rotulo: "Chave trocada < 24 h", tom: "atencao" });
-  return out;
-}
 
 /** Ordem de urgência para filas: crítico → atenção → dinheiro → sinal → ok → neutro. */
 const PESO: Record<Tom, number> = { critico: 0, atencao: 1, dinheiro: 2, sinal: 3, ok: 4, neutro: 5 };

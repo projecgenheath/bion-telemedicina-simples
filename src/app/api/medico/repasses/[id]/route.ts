@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { exigirPapel } from "@/lib/server/auth";
 import { ok, falha } from "@/lib/server/http";
-import { mascararChavePix } from "@/lib/server/recebimento";
 import { supabaseServiceRoleKey } from "@/lib/supabase/env";
 import { urlAssinadaDocumento } from "@/lib/supabase/storage";
 
@@ -11,8 +10,8 @@ type Ctx = { params: Promise<{ id: string }> };
 /**
  * GET /api/medico/repasses/[id] — detalhe do repasse do PRÓPRIO médico.
  * 404 se não existir ou for de outro. Privacidade: só o NOME do paciente;
- * sem CPF, contato, chave do item, reembolsoId. Chave PIX usada (se pago)
- * chega MASCARADA. Comprovante: URL assinada curta (10 min) quando o
+ * sem CPF, contato, chave do item, reembolsoId, sem dados de PIX
+ * (o médico não vê mais PIX; as colunas seguem no banco). Comprovante: URL assinada curta (10 min) quando o
  * storage estiver configurado; senão omitido.
  */
 export async function GET(_req: NextRequest, ctx: Ctx) {
@@ -60,14 +59,6 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
         fechadoEm: r.fechadoEm?.toISOString() ?? null,
         pagoEm: r.pagoEm?.toISOString() ?? null,
         comprovanteUrl,
-        pixUsado:
-          r.status === "pago" && r.pixTipo && r.pixChave
-            ? {
-                pixTipo: r.pixTipo,
-                chaveMascarada: mascararChavePix(r.pixTipo, r.pixChave),
-                titularNome: r.pixTitularNome,
-              }
-            : null,
         itens: r.itens.map((i) => ({
           tipo: i.tipo,
           // Item 'renovacao' (só mensagem) não tem consulta: usa o pedido.

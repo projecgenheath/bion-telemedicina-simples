@@ -22,6 +22,7 @@ import {
 import { useBion } from "@/lib/bion-store";
 import { PATH_TO_VIEW, urlDa, type View } from "@/lib/rotas";
 import { AdminShell, ID_FILA, type GrupoNavAdmin } from "./AdminShell";
+import { PermissoesApp } from "@/components/bion/PermissoesApp";
 import { ContaPainel } from "./comando/ContaPainel";
 import { FilaPainel } from "./comando/FilaPainel";
 import { ProvedorDadosAdmin, useDadosAdmin } from "./dados";
@@ -115,7 +116,7 @@ function TorreInterna({ children }: { children: ReactNode }) {
     {
       rotulo: "Dinheiro",
       itens: [
-        { id: "admin-repasses", rotulo: "Repasses", icone: Wallet, selo: repasses.dados?.total || undefined, palavras: "pix pagar dinheiro" },
+        { id: "admin-repasses", rotulo: "Repasses", icone: Wallet, selo: repasses.dados?.total || undefined, palavras: "stripe pagar dinheiro" },
         { id: "relatorios", rotulo: "Relatórios", icone: FileChartColumn, palavras: "pdf csv indicadores exportar" },
       ],
     },
@@ -131,7 +132,7 @@ function TorreInterna({ children }: { children: ReactNode }) {
         { id: "auditoria", rotulo: "Auditoria", icone: FileSearch, selo: criticos24h || undefined, tomSelo: "critico", palavras: "logs trilha eventos csv pdf" },
         { id: "llm-monitor", rotulo: "Monitor LLM", icone: Gauge, palavras: "ia bion modelo latencia" },
         { id: "privacidade", rotulo: "Privacidade & LGPD", icone: Shield, palavras: "lgpd cofre anonimizar consentimentos titular" },
-        { id: "travas", rotulo: "Travas", icone: Lock, palavras: "cron cobranca stripe live trava segredo comprovante" },
+        { id: "travas", rotulo: "Travas", icone: Lock, palavras: "cron cobranca stripe live trava segredo" },
         { id: "mensagens", rotulo: "Mensagens", icone: MessageSquare, selo: naoLidasMensagens || undefined, palavras: "conversas chat" },
         { id: "notificacoes", rotulo: "Notificações", icone: Bell, selo: naoLidas || undefined, palavras: "avisos alertas" },
         { id: "ajuda", rotulo: "Ajuda", icone: CircleHelp, palavras: "faq duvidas" },
@@ -174,6 +175,7 @@ function TorreInterna({ children }: { children: ReactNode }) {
       buscar={buscar}
       modulo={comando ? undefined : { titulo: info?.rotulo ?? "Página", icone: info?.icone, onVoltar: () => router.push("/painel") }}
     >
+      {comando ? <PermissoesApp role={sessao.role} usuarioId={sessao.id} className="mx-4 mt-4 lg:mx-7" /> : null}
       {redesenhada ? children : <div className="ba-folha">{children}</div>}
     </AdminShell>
   );

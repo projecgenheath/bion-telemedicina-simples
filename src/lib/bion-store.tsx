@@ -1,6 +1,7 @@
 "use client";
 
 import { inscricaoAtual, limparSyncPush } from "@/lib/push-cliente";
+import { esquecerContaPreferencias } from "@/lib/preferencias-conta";
 import {
   createContext,
   useCallback,
@@ -82,7 +83,6 @@ export type {
   TicketSuporte,
 } from "./bion-tipos";
 import { normalizarTipoAtendimento } from "./bion-tipos";
-import type { AceiteTermosPayload } from "./aceite-termos";
 import { limparRecusaTermos, mensagemRecusa } from "./aceite-termos";
 import { resolverFeito } from "./lembrete-ciclo";
 
@@ -509,6 +509,10 @@ type RespostaAuth = {
 
 type RespostaSenha = { ok: boolean; erro?: string };
 
+/** Resposta do cadastro completo (paciente, médico ou fim do cadastro com Google). */
+export type RespostaCadastro = RespostaAuth & { erro?: string; campo?: string };
+export type RotaCadastro = "/api/auth/registro" | "/api/auth/registro-medico" | "/api/auth/completar-cadastro";
+
 type Store = {
   sessao: Sessao;
   autenticado: boolean;
@@ -522,7 +526,8 @@ type Store = {
   precisaTrocarSenha: boolean;
   trocarSenha: (senhaAtual: string, novaSenha: string) => Promise<RespostaSenha>;
   entrar: (email: string, senha: string) => Promise<RespostaAuth>;
-  registrar: (nome: string, email: string, senha: string, aceiteTermos: AceiteTermosPayload) => Promise<RespostaAuth>;
+  /** Cadastro completo: devolve erro e campo do servidor (sem toast) para a tela marcar o campo. */
+  cadastrar: (rota: RotaCadastro, corpo: Record<string, unknown>) => Promise<RespostaCadastro>;
   sair: () => Promise<void>;
   medicoes: Medicao[];
   exames: ExameLab[];
@@ -856,27 +861,43 @@ export function BionProvider({ children }: { children: ReactNode }) {
     [aplicar],
   );
 
-  const registrar = useCallback(
-    async (nome: string, email: string, senha: string, aceiteTermos: AceiteTermosPayload): Promise<RespostaAuth> => {
-      // /api/auth/registro responde 201 com { erro, precisaConfirmarEmail: true }
-      // quando o provedor exige confirmacao. 201 e "ok" para api(), mas NAO e
-      // um EstadoFresco: aplicar(dados) leria usuario.id de undefined.
-      const dados = await api<EstadoFresco | { erro?: unknown; precisaConfirmarEmail?: boolean }>("/api/auth/registro", {
-        method: "POST",
-        body: JSON.stringify({ nome, email, senha, aceiteTermos }),
-      });
-      if (!dados) return { ok: false };
-      if ("precisaConfirmarEmail" in dados && dados.precisaConfirmarEmail) {
-        return {
-          ok: false,
-          precisaConfirmarEmail: true,
-          mensagem: "Conta criada. Confirme seu e-mail e faça login para entrar.",
-        };
+  const cadastrar = useCallback(
+    async (rota: RotaCadastro, corpo: Record<string, unknown>): Promise<RespostaCadastro> => {
+      try {
+        const res = await fetch(rota, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(corpo),
+        });
+        const json = (await res.json().catch(() => null)) as
+          | (EstadoFresco & { erro?: unknown; campo?: unknown; precisaConfirmarEmail?: boolean })
+          | null;
+        if (json && json.precisaConfirmarEmail) {
+          return {
+            ok: false,
+            precisaConfirmarEmail: true,
+            mensagem: "Conta criada! Enviamos um link para o seu e-mail: confirme para entrar.",
+          };
+        }
+        if (!res.ok || !json || !json.usuario) {
+          return {
+            ok: false,
+            erro:
+              typeof json?.erro === "string"
+                ? json.erro
+                : res.status === 429
+                  ? "Muitas tentativas. Aguarde alguns minutos e tente de novo."
+                  : "Não foi possível concluir o cadastro. Tente novamente.",
+            campo: typeof json?.campo === "string" ? json.campo : undefined,
+          };
+        }
+        aplicar(json);
+        setErroCarga(false);
+        setAutenticado(true);
+        return { ok: true, role: json.usuario.role.toLowerCase() as Sessao["role"] };
+      } catch {
+        return { ok: false, erro: "Falha de conexão com o servidor." };
       }
-      aplicar(dados as EstadoFresco);
-      setErroCarga(false);
-      setAutenticado(true);
-      return { ok: true, role: (dados as EstadoFresco).usuario.role.toLowerCase() as Sessao["role"] };
     },
     [aplicar],
   );
@@ -897,6 +918,7 @@ export function BionProvider({ children }: { children: ReactNode }) {
     }
     await inscricao?.unsubscribe().catch(() => false);
     limparSyncPush();
+    esquecerContaPreferencias();
     setErroCarga(false);
     setAutenticado(false);
     setPrecisaTrocarSenha(false);
@@ -1815,7 +1837,7 @@ export function BionProvider({ children }: { children: ReactNode }) {
       precisaTrocarSenha,
       trocarSenha,
       entrar,
-      registrar,
+      cadastrar,
       sair,
       consultas,
       arquivos,
@@ -1870,7 +1892,7 @@ export function BionProvider({ children }: { children: ReactNode }) {
       atualizarConsulta,
     }),
     [
-      sessao, autenticado, carregando, erroCarga, tentarNovamenteCarga, precisaTrocarSenha, trocarSenha, entrar, registrar, sair,
+      sessao, autenticado, carregando, erroCarga, tentarNovamenteCarga, precisaTrocarSenha, trocarSenha, entrar, cadastrar, sair,
       consultas, arquivos, notificacoes, notificacoesVisiveis, documentos, medicos,
       tickets, lembretes, pacientePerfil, documentosVisiveis,
       mensagens, suporte, enviarMensagem, marcarConversaLida,

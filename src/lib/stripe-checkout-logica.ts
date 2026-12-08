@@ -5,6 +5,7 @@
 
 import type Stripe from "stripe";
 import type { ModoCobranca } from "@/lib/server/stripe";
+import { chavePublicaBruta, classeChavePublica, modoStripe } from "@/lib/stripe-modo";
 
 type Env = Record<string, string | undefined>;
 
@@ -187,8 +188,8 @@ export function chaveIdempotencia(consultaId: string, valorCentavos: number, ses
 /*  direta:    cobrança direta na conta do médico (header Stripe-Account) +   */
 /*             application_fee_amount; o webhook recebe event.account.        */
 /*  STRIPE_MODO_COBRANCA; destino/direta só valem com STRIPE_CONNECT=true.    */
-/*  Produção: o modo RECOMENDADO é "direta". Chave live BLOQUEADA em TODOS    */
-/*  os modos até o Alisson liberar (Jurídico; ver bloqueioChaveLive).         */
+/*  Teste ou live vem só das variáveis (src/lib/stripe-modo.ts); chaves      */
+/*  misturadas são recusadas (chavesStripeBloqueadas).                        */
 /*   A comissão vem de   */
 /*  taxaPlataformaConnectCentavos (financeiro.ts) — nunca calculada aqui.     */
 /* ------------------------------------------------------------------------- */
@@ -197,25 +198,23 @@ export function chaveIdempotencia(consultaId: string, valorCentavos: number, ses
 export type { ModoCobranca };
 
 /**
- * Exigência jurídica (03/11): NENHUMA cobrança com chave live, em qualquer
- * modo (plataforma, direta ou destino), até o Alisson liberar explicitamente.
- * Faltam o CNPJ, o RT e a conta Stripe live brasileira. true = recusar.
- * `modo` fica na assinatura só para a auditoria/chamada; não muda o resultado.
+ * A trava que recusava toda chave live (exigência de 03/11) saiu em 12/2026,
+ * com a conta live BR do Alisson ativada. A cobrança só é recusada quando as
+ * chaves estão misturadas: ver chavesStripeBloqueadas em src/lib/stripe-modo.ts.
  */
-export function bloqueioChaveLive(modo: ModoCobranca, chave: string | undefined = process.env.STRIPE_SECRET_KEY): boolean {
-  void modo;
-  const c = (chave ?? "").trim();
-  return c.startsWith("sk_live_") || c.startsWith("rk_live_");
-}
 
 /**
- * Chave pública do cartão para o formulário dentro do app (pk_test_).
- * pk_live_ fica de fora, como a chave secreta live. Nunca é a chave secreta.
- * Sem ela, a tela avisa e nada é cobrado — o paciente não vai para outra página.
+ * Chave pública do cartão para o formulário dentro do app. Tem de ser do
+ * MESMO modo da chave secreta: pk_test_ com sk_test_/rk_test_, pk_live_ com
+ * sk_live_/rk_live_ (ver src/lib/stripe-modo.ts). Nunca é a chave secreta.
+ * Sem ela (ou com modos misturados), a tela avisa e nada é cobrado — o
+ * paciente não vai para outra página.
  */
 export function chavePublicaCartao(env: Env = process.env): string | null {
-  const k = (env.STRIPE_PUBLISHABLE_KEY ?? env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "").trim();
-  if (!/^pk_test_[A-Za-z0-9]+$/.test(k)) return null;
+  const k = chavePublicaBruta(env);
+  if (!/^pk_(test|live)_[A-Za-z0-9]+$/.test(k)) return null;
+  const modo = modoStripe(env);
+  if (!modo || classeChavePublica(k) !== modo) return null;
   return k;
 }
 

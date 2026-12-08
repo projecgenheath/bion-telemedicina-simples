@@ -14,12 +14,18 @@ export function SheetMedico({
   onFechar,
   titulo,
   subtitulo,
+  largura = "md:max-w-[430px]",
+  className = "",
   children,
 }: {
   aberto: boolean;
   onFechar: () => void;
   titulo: string;
   subtitulo?: string;
+  /** Largura no computador (padrão: a da moldura do app, 430 px). */
+  largura?: string;
+  /** Classes extras na folha (ex.: fundo cinza com cartões brancos). */
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -30,10 +36,10 @@ export function SheetMedico({
       descricao={subtitulo}
       sheet
       sheetAte="md"
-      largura="md:max-w-[430px]"
+      largura={largura}
       overlay="bg-black/70 bm-sheet-fundo"
     >
-      <div className={`bm-sheet ${poppins.variable} max-h-[88dvh] overflow-y-auto bp-coluna px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]`}>
+      <div className={`bm-sheet ${className} ${poppins.variable} max-h-[88dvh] overflow-y-auto bp-coluna px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]`}>
         <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-bion-ink/20 dark:bg-white/25 md:hidden" aria-hidden />
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="min-w-0">

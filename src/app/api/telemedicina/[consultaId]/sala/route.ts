@@ -3,10 +3,13 @@ import { db } from "@/lib/db";
 import { exigirSessao, registrarAudit } from "@/lib/server/auth";
 import { evolucaoPendenteDoMedico, garantirEvolucao, respostaEvolucaoPendente } from "@/lib/server/evolucao";
 import {ok, falha, lerCorpoJson} from "@/lib/server/http";
+import { medicoEstaAtivo } from "@/lib/server/medico-ativo";
+import { ERRO_MEDICO_INDISPONIVEL } from "@/lib/anonimizar-medico-logica";
 import { topicoSala } from "@/lib/server/sala-canal";
 import { broadcastCanal } from "@/lib/supabase/broadcast";
 import { entradaAposSinal, limparSala, verificarPresencaConsultaSemFalhar } from "@/lib/server/presenca-consulta";
 import { estadoJanelaSala, janelaSala, SALA_ABRE_ANTES_MIN, SALA_FECHA_DEPOIS_MIN } from "@/lib/janela-sala";
+import { controleDuplicado } from "@/lib/teleconsulta-logica";
 
 /**
  * Sinalização WebRTC da sala de teleconsulta (vídeo P2P).
@@ -102,6 +105,11 @@ async function carregarConsultaAutorizada(consultaId: string, usuarioId: string,
   if (!consulta) throw erroHttp(404, "Consulta não encontrada.");
   if (consulta.pacienteId !== usuarioId && consulta.medicoId !== usuarioId) {
     throw erroHttp(403, "Acesso negado: você não participa desta consulta.");
+  }
+  // Médico com conta inativa (User ou PerfilMedico) não atende: nem heartbeat
+  // nem sinais. O modo espiar (leitura da pré-sala do paciente) não grava nada.
+  if (!comNomes && consulta.medicoId === usuarioId && !(await medicoEstaAtivo(usuarioId))) {
+    throw erroHttp(403, ERRO_MEDICO_INDISPONIVEL);
   }
   return consulta as typeof consulta & { paciente?: { nome: string }; medico?: { nome: string } };
 }
@@ -428,23 +436,24 @@ export async function POST(
         payload = JSON.stringify({ acao: "saiu", s: typeof c.s === "string" ? c.s : undefined, motivo: "botao" });
       }
 
-      // B9 — dedup por (consulta, usuário, ação, sessão): repetir o mesmo
-      // sinal de controle na mesma sessão NÃO grava nem faz broadcast de
-      // novo (replay de presença/auditoria falsos). Responde ok idempotente.
-      const anteriores = await db.sinalSala.findMany({
-        where: { consultaId, deUsuarioId: usuario.id, tipo: "controle" },
-        select: { payload: true },
-      });
-      const duplicado = anteriores.some((s) => {
-        try {
-          const p = JSON.parse(s.payload) as { acao?: unknown; s?: unknown };
-          // "encerrada" do paciente é gravada como "saiu" (conversão acima).
-          const acaoGravada = p.acao === "encerrada" && papel === "PACIENTE" ? "saiu" : p.acao;
-          return acaoGravada === acaoControle && (typeof p.s === "string" ? p.s : "") === sessaoControle;
-        } catch {
-          return false;
-        }
-      });
+      // B9 — dedup por (consulta, usuário, ação, sessão) só para "saiu" e
+      // "encerrada": repetir o mesmo fecho na mesma sessão NÃO grava nem faz
+      // broadcast de novo (replay de auditoria falsa). "entrei" fica fora:
+      // o reanúncio e a resposta ao "entrei" do outro saem da MESMA sessão e
+      // precisam chegar (ver controleDuplicado em lib/teleconsulta-logica.ts).
+      const anteriores =
+        acaoControle === "saiu" || acaoControle === "encerrada"
+          ? await db.sinalSala.findMany({
+              where: { consultaId, deUsuarioId: usuario.id, tipo: "controle" },
+              select: { payload: true },
+            })
+          : [];
+      const duplicado = controleDuplicado(
+        anteriores.map((s) => s.payload),
+        acaoControle,
+        sessaoControle,
+        papel,
+      );
       if (duplicado) return ok({ ok: true, duplicado: true });
     }
 

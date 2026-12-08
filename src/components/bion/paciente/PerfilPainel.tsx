@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -31,6 +31,7 @@ import { LinhaConsultaPagamento } from "./LinhaConsultaPagamento";
 import { consultaDoPaciente } from "./consulta-do-paciente";
 import { EstadoVazio } from "./EstadosPaciente";
 import { aplicarTema, useTemaHtml } from "./useTemaHtml";
+import { EVENTO_PREFERENCIAS_CONTA, salvarPreferenciaConta } from "@/lib/preferencias-conta";
 import type { CampoPerfil } from "./DadosPessoaisSheet";
 import type { ListaPerfil } from "./TelaListaCompleta";
 
@@ -230,12 +231,22 @@ export function PerfilPainel({
     const root = document.documentElement;
     root.classList.remove("densidade-compacta", "densidade-confortavel", "densidade-grande");
     root.classList.add(`densidade-${novo}`);
-    try {
-      localStorage.setItem("bion-densidade", novo);
-    } catch {
-      /* ignora */
-    }
+    // Cópia no aparelho + conta.
+    void salvarPreferenciaConta("densidade", novo);
   };
+  // A conta pode trazer outra densidade depois que a tela abriu.
+  useEffect(() => {
+    const aoMudar = () => {
+      try {
+        const d = localStorage.getItem("bion-densidade");
+        setDensidade(d === "compacta" || d === "grande" ? d : "confortavel");
+      } catch {
+        /* sem storage */
+      }
+    };
+    window.addEventListener(EVENTO_PREFERENCIAS_CONTA, aoMudar);
+    return () => window.removeEventListener(EVENTO_PREFERENCIAS_CONTA, aoMudar);
+  }, []);
 
   const idadeTexto = idadeExibida !== null ? `${idadeExibida} ${idadeExibida === 1 ? "ano" : "anos"}` : "";
   const linhaPessoa = [idadeTexto, pacientePerfil?.genero?.toLowerCase() ?? ""].filter(Boolean).join(" · ");

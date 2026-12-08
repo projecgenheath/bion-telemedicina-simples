@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Ban, CalendarX2, CheckCircle2, Loader2, LockOpen, UserX, WifiOff } from "lucide-react";
+import { AlertTriangle, Ban, CalendarDays, CalendarX2, CheckCircle2, Loader2, LockOpen, UserX, WifiOff } from "lucide-react";
 import { useBion, type Consulta, type Medico } from "@/lib/bion-store";
 import { diaFusoClinica, instanteFusoClinica } from "@/lib/bion-tipos";
 import {
@@ -471,9 +471,12 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
 
   return (
     <section aria-labelledby="bm-agenda-dia-titulo" className="space-y-3">
-      <h3 id="bm-agenda-dia-titulo" className="text-xs font-bold uppercase tracking-wider text-bion-ink/75 dark:text-bion-paper/75">
-        Agenda do dia
-      </h3>
+      <div>
+        <h3 id="bm-agenda-dia-titulo" className="bm-cfg-titulo">
+          <CalendarDays className="h-[18px] w-[18px]" aria-hidden /> Agenda do dia
+        </h3>
+        <p className="bm-cfg-texto-2 mt-0.5">Escolha um dia para ver os horários, bloquear o dia ou cancelar a agenda dele.</p>
+      </div>
 
       <div className="flex gap-2 overflow-x-auto bp-coluna pb-1" role="group" aria-label="Escolha o dia">
         {dias.map((d) => (
@@ -487,11 +490,7 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
               setAgora(Date.now());
               if (fase.tipo !== "executando") setFase({ tipo: "lista" });
             }}
-            className={`shrink-0 rounded-2xl px-3 py-2 text-left border disabled:opacity-60 ${
-              d.iso === dia
-                ? "border-transparent bg-bion-sea text-white dark:bg-[#9dbcf7] dark:text-zinc-950"
-                : "border-bion-ink/15 dark:border-white/15"
-            }`}
+            className="bm-cfg-dia shrink-0 disabled:opacity-60"
           >
             <span className="block text-sm font-bold">{d.rotulo}</span>
             <span className="block text-xs">
@@ -505,8 +504,8 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
         ))}
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <span className="font-bold">Outro dia</span>
+      <label className="flex items-center gap-3">
+        <span className="bm-cfg-rotulo">Outro dia</span>
         <input
           type="date"
           min={hojeIso}
@@ -519,7 +518,7 @@ export function AgendaDoDia({ medico, onExecutando }: { medico: Medico; onExecut
             setAgora(Date.now());
             if (fase.tipo !== "executando") setFase({ tipo: "lista" });
           }}
-          className="rounded-xl border border-bion-ink/15 dark:border-white/15 bg-transparent px-2 py-1.5 text-sm disabled:opacity-60"
+          className="bp-entrada bm-cfg-campo disabled:opacity-60"
         />
       </label>
 

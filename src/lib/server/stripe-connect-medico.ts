@@ -2,7 +2,7 @@ import "server-only";
 import type Stripe from "stripe";
 import { db } from "@/lib/db";
 import { stripe, tipoContaConnect, type TipoContaConnect } from "@/lib/server/stripe";
-import { bloqueioChaveLive } from "@/lib/stripe-checkout-logica";
+import { conferirChavesStripe, modoStripe } from "@/lib/stripe-modo";
 
 /**
  * Onboarding do médico no Stripe Connect (Médicos, PR C). Decisão do Alisson
@@ -52,20 +52,49 @@ type ClienteStripe = {
 
 export type DepsConnect = { stripe?: () => ClienteStripe; tipo?: TipoContaConnect; agora?: () => Date; chave?: string };
 
-/** Código de erro das rotas de onboarding com chave live (trava do Alisson, 03/11 12:28). */
-export const CODIGO_CHAVE_LIVE = "stripe_chave_live_bloqueada";
+/**
+ * Código de erro das rotas de onboarding com as chaves do Stripe misturadas
+ * (ex.: sk_live com pk_test). Até 12/2026 era "stripe_chave_live_bloqueada"
+ * e recusava toda chave live; a trava saiu com a conta live BR ativada.
+ */
+export const CODIGO_CHAVES_STRIPE = "stripe_chaves_inconsistentes";
 export const CODIGO_TENTE_NOVAMENTE = "stripe_tente_novamente";
 export const MSG_TENTE_NOVAMENTE = "Não foi possível concluir o cadastro no Stripe agora. Tente de novo em alguns minutos.";
 
 /**
- * Trava sk_live_ (mesma regra do checkout, bloqueioChaveLive): enquanto o
- * Alisson não liberar, o onboarding só roda com chave de TESTE. Lança erro
- * 503 com `codigo` antes de qualquer chamada que cria algo no Stripe.
+ * Mesma regra do checkout (conferirChavesStripe): chaves misturadas → erro 503
+ * com `codigo` antes de qualquer chamada que cria algo no Stripe. Teste ou
+ * live vem só das variáveis. `chave` (testes) troca só STRIPE_SECRET_KEY.
  */
-export function exigirChaveTeste(chave: string | undefined = process.env.STRIPE_SECRET_KEY) {
-  if (bloqueioChaveLive("direta", chave)) {
-    throw Object.assign(new Error("Cadastro no Stripe indisponível no momento."), { status: 503, codigo: CODIGO_CHAVE_LIVE });
+export function exigirChavesCoerentesConnect(chave?: string) {
+  const env = chave === undefined ? process.env : { ...process.env, STRIPE_SECRET_KEY: chave };
+  if (conferirChavesStripe(env).bloqueios.length) {
+    throw Object.assign(new Error("Cadastro no Stripe indisponível no momento."), { status: 503, codigo: CODIGO_CHAVES_STRIPE });
   }
+}
+
+/**
+ * Em live o Stripe exige HTTPS nas URLs do Account Link. Base http (ex.:
+ * NEXT_PUBLIC_APP_URL errada) falharia lá dentro com erro genérico: recusa
+ * antes, com mensagem clara no log.
+ */
+export function baseOnboardingValida(base: string, env: Record<string, string | undefined> = process.env): boolean {
+  if (modoStripe(env) !== "live") return true;
+  return /^https:\/\//i.test(base.trim());
+}
+
+/**
+ * A conta gravada não existe NESTE modo do Stripe? (ex.: conta criada com a
+ * chave de teste e agora lida com a chave live: "No such account ... a
+ * similar object exists in test mode"). Também cobre conta desconectada
+ * (Standard que revogou o acesso da BION).
+ */
+export function ehContaInexistenteNoModo(e: unknown): boolean {
+  const x = e as { code?: string; raw?: { code?: string }; type?: string; statusCode?: number; message?: string } | null;
+  const code = x?.code ?? x?.raw?.code;
+  if (code === "resource_missing" || code === "account_invalid") return true;
+  const msg = x?.message ?? "";
+  return x?.statusCode === 403 && /does not have access to account|account.*(revoked|not connected)/i.test(msg);
 }
 
 const SEL = {
@@ -106,10 +135,10 @@ export function statusDoPerfil(p: PerfilStatus | null): StatusContaMedico {
   };
 }
 
-/** 503 da trava sk_live_ ou 409 de idempotência sem conta para reaproveitar; null para outros erros. */
+/** 503 de chaves misturadas ou 409 de idempotência sem conta para reaproveitar; null para outros erros. */
 export function respostaErroConnect(e: unknown): Response | null {
-  if (ehChaveLiveBloqueada(e)) {
-    return Response.json({ erro: "Cadastro no Stripe indisponível no momento.", codigo: CODIGO_CHAVE_LIVE }, { status: 503 });
+  if (ehChavesStripeBloqueadas(e)) {
+    return Response.json({ erro: "Cadastro no Stripe indisponível no momento.", codigo: CODIGO_CHAVES_STRIPE }, { status: 503 });
   }
   const x = e as { codigo?: string; message?: string; status?: number } | null;
   if (x?.codigo === CODIGO_TENTE_NOVAMENTE) {
@@ -130,13 +159,13 @@ export function ehIdempotenciaStripe(e: unknown): boolean {
 }
 
 /**
- * Trava live: a nossa (exigirChaveTeste, antes do banco) ou a do cliente
- * stripe() do Admin (ChaveLiveBloqueadaError, lançada mais fundo). Conferida
- * pelo nome para não depender da classe (mocks de teste).
+ * Chaves misturadas: a nossa (exigirChavesCoerentesConnect, antes do banco) ou
+ * a do cliente stripe() do Admin (ChavesStripeBloqueadasError, lançada mais
+ * fundo). Conferida pelo nome para não depender da classe (mocks de teste).
  */
-export function ehChaveLiveBloqueada(e: unknown): boolean {
+export function ehChavesStripeBloqueadas(e: unknown): boolean {
   const x = e as { codigo?: string; name?: string } | null;
-  return x?.codigo === CODIGO_CHAVE_LIVE || x?.name === "ChaveLiveBloqueadaError";
+  return x?.codigo === CODIGO_CHAVES_STRIPE || x?.name === "ChavesStripeBloqueadasError";
 }
 
 function erro(msg: string, status: number) {
@@ -202,8 +231,12 @@ export function contaComMetadataDoMedico(
  * banco ou por um índice próprio, quando houver esse volume.
  */
 export async function buscarContaPorMetadata(cli: ClienteStripe, ids: IdsMedicoConnect): Promise<Stripe.Account | null> {
-  const listar = cli.accounts.list;
-  if (typeof listar !== "function") return null;
+  const metodoListar = cli.accounts.list;
+  if (typeof metodoListar !== "function") return null;
+  // stripe-node usa `this._makeRequest` dentro de accounts.list: extrair o
+  // método e chamá-lo solto perde o `this` (TypeError: Cannot read properties
+  // of undefined (reading '_makeRequest')). Por isso o bind em cli.accounts.
+  const listar = metodoListar.bind(cli.accounts);
 
   const combinar = (a: Stripe.Account) => (contaComMetadataDoMedico(a, ids) ? a : null);
   const res = listar({ limit: 100 });
@@ -259,10 +292,21 @@ export async function garantirContaMedico(
   deps: DepsConnect = {},
 ): Promise<{ criada: boolean; status: StatusContaMedico }> {
   const atual = await perfilDoMedico(medico.id);
-  if (atual.stripeAccountId?.trim()) return { criada: false, status: statusDoPerfil(atual) };
-
-  exigirChaveTeste(deps.chave);
+  exigirChavesCoerentesConnect(deps.chave);
   const cli = (deps.stripe ?? stripe)();
+  const gravada = atual.stripeAccountId?.trim();
+  if (gravada) {
+    // Conta gravada de OUTRO modo (criada com a chave de teste e lida agora
+    // com a live) ou desconectada: desvincula e segue para criar a do modo
+    // atual. Qualquer outro erro sobe (rede, permissão): nada é apagado.
+    try {
+      await cli.accounts.retrieve(gravada);
+      return { criada: false, status: statusDoPerfil(atual) };
+    } catch (e) {
+      if (!ehContaInexistenteNoModo(e)) throw e;
+      await desvincularContaInvalida(medico.id, gravada, "conta não existe neste modo do Stripe (teste/live) ou foi desconectada");
+    }
+  }
   const tipo = deps.tipo ?? tipoContaConnect();
   const ids = { perfilMedicoId: atual.id, medicoId: medico.id };
   const pais = paisContaConnect();
@@ -303,7 +347,11 @@ export async function linkOnboardingMedico(
   deps: DepsConnect = {},
   opcoes: { criar?: boolean } = {},
 ): Promise<{ url: string; expiraEm: string } | null> {
-  exigirChaveTeste(deps.chave);
+  exigirChavesCoerentesConnect(deps.chave);
+  if (!baseOnboardingValida(baseUrl)) {
+    console.error("[stripe-connect] modo live exige https nas URLs do onboarding; confira NEXT_PUBLIC_APP_URL");
+    throw erro("Cadastro no Stripe indisponível no momento.", 503);
+  }
   const criar = opcoes.criar ?? true;
   const status = criar ? (await garantirContaMedico(medico, deps)).status : await statusContaMedico(medico.id);
   if (!status.conta) {
@@ -318,6 +366,63 @@ export async function linkOnboardingMedico(
     return_url: `${base}/api/medico/stripe/conta/retorno`,
   });
   return { url: link.url, expiraEm: new Date(link.expires_at * 1000).toISOString() };
+}
+
+/**
+ * Desvincula do PerfilMedico uma conta que não serve mais (outro modo do
+ * Stripe ou desconectada). Condicional ao MESMO id (não apaga conta nova
+ * gravada por outra requisição). Fica registrado na auditoria.
+ */
+export async function desvincularContaInvalida(medicoId: string, contaId: string, motivo: string): Promise<boolean> {
+  const r = await db.perfilMedico.updateMany({
+    where: { userId: medicoId, stripeAccountId: contaId },
+    data: {
+      stripeAccountId: null,
+      stripeChargesEnabled: false,
+      stripePayoutsEnabled: false,
+      stripeDetailsSubmitted: false,
+      stripeMotivoBloqueio: null,
+      stripePendencias: 0,
+      stripeContaAtualizadaEm: new Date(),
+    },
+  });
+  if (r.count > 0) {
+    console.warn("[stripe-connect] conta desvinculada do médico:", motivo);
+    try {
+      const { registrarAudit } = await import("@/lib/server/auth");
+      await registrarAudit(null, {
+        acao: "STRIPE_CONTA_MEDICO_DESVINCULADA",
+        categoria: "pagamento",
+        severidade: "warning",
+        entidade: "medico",
+        entidadeId: medicoId,
+        detalhes: `Conta ${contaId} desvinculada: ${motivo}. O médico precisa tocar em "Receber pelo Stripe" de novo.`,
+      });
+    } catch {
+      /* auditoria não bloqueia */
+    }
+  }
+  return r.count > 0;
+}
+
+/**
+ * Webhook account.application.deauthorized (Connect): o médico desconectou a
+ * conta Standard da BION. A conta não pode mais ser lida; marca o perfil como
+ * não cobrável (mantém o id para a conciliação e para o médico reconectar).
+ */
+export async function marcarContaDesconectada(contaId: string, agora = new Date()): Promise<boolean> {
+  const id = contaId?.trim();
+  if (!id) return false;
+  const r = await db.perfilMedico.updateMany({
+    where: { stripeAccountId: id },
+    data: {
+      stripeChargesEnabled: false,
+      stripePayoutsEnabled: false,
+      stripeMotivoBloqueio: "desconectada_da_bion",
+      stripeContaAtualizadaEm: agora,
+    },
+  });
+  return r.count > 0;
 }
 
 function dadosStatus(conta: Stripe.Account) {
@@ -362,7 +467,16 @@ export async function sincronizarContaMedico(medicoId: string, deps: DepsConnect
   const atual = await perfilDoMedico(medicoId);
   const conta = atual.stripeAccountId?.trim();
   if (!conta) return statusDoPerfil(atual);
-  const a = await (deps.stripe ?? stripe)().accounts.retrieve(conta);
+  let a: Stripe.Account;
+  try {
+    a = await (deps.stripe ?? stripe)().accounts.retrieve(conta);
+  } catch (e) {
+    // Conta de outro modo (teste → live) ou desconectada: desvincula para o
+    // médico refazer o cadastro no modo atual. Outros erros sobem.
+    if (!ehContaInexistenteNoModo(e)) throw e;
+    await desvincularContaInvalida(medicoId, conta, "conta não existe neste modo do Stripe (teste/live) ou foi desconectada");
+    return statusContaMedico(medicoId);
+  }
   await gravarStatusConta(a, (deps.agora ?? (() => new Date()))());
   return statusContaMedico(medicoId);
 }

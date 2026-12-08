@@ -1,82 +1,42 @@
 "use client";
 
-import { useState } from "react";
-import { ExternalLink, FileCheck2, Wallet } from "lucide-react";
-import { toast } from "sonner";
 import { SheetAdmin } from "../ui/SheetAdmin";
 import { ChipEstado } from "../ui/ChipEstado";
 import { Esqueleto, EstadoErro } from "../ui/Estados";
 import { estadoConsulta, estadoRepasse } from "../rotulos";
 import { brl, competenciaCurta } from "../tempo";
-import { AvisosRecebimento, ChavePix, Composicao, Titular, quando } from "./partes";
-import { PagarRepasse } from "./PagarRepasse";
+import { Composicao, quando } from "./partes";
 import { useRecurso } from "./recurso";
-import { podePagar, rotuloAjuste, rotuloItem, type ErroExplicado } from "./formatos";
+import { rotuloAjuste, rotuloItem } from "./formatos";
 import type { RepasseDetalhe } from "./tipos";
 
-/** Detalhe do repasse (GET /api/admin/repasses/[id]) e, no mesmo painel, o pagamento em 3 passos. */
-export function DetalheRepasse({ id, agora, onFechar, onMudou }: { id: string | null; agora: number; onFechar: () => void; onMudou: () => void }) {
+/**
+ * Detalhe do repasse (GET /api/admin/repasses/[id]), só leitura. Não há
+ * pagamento por aqui nem chave PIX/comprovante: o médico recebe só pelo Stripe.
+ */
+export function DetalheRepasse({ id, agora, onFechar }: { id: string | null; agora: number; onFechar: () => void; onMudou?: () => void }) {
   const det = useRecurso<{ repasse: RepasseDetalhe }>(id ? `/api/admin/repasses/${encodeURIComponent(id)}` : null);
-  const [modo, setModo] = useState<"detalhe" | "pagar">("detalhe");
-  const [sujo, setSujo] = useState(false);
-  const [erroPagamento, setErroPagamento] = useState<ErroExplicado | null>(null);
-  const [idAntes, setIdAntes] = useState(id);
-  if (id !== idAntes) {
-    setIdAntes(id);
-    setModo("detalhe");
-    setSujo(false);
-    setErroPagamento(null);
-  }
   const r = det.dados?.repasse ?? null;
-
-  const recarregar = () => {
-    det.recarregar();
-    onMudou();
-  };
 
   return (
     <SheetAdmin
       aberto={Boolean(id)}
       onFechar={onFechar}
-      titulo={modo === "pagar" ? "Pagar repasse" : (r?.medico ?? "Repasse")}
+      titulo={r?.medico ?? "Repasse"}
       descricao={r ? `Competência ${competenciaCurta(r.competencia, agora)}` : undefined}
-      alteracoesPendentes={modo === "pagar" && sujo}
     >
       {!r && det.carregando ? (
         <Esqueleto variante="lista" quantidade={3} rotulo="Carregando o repasse…" />
       ) : det.erro && !r ? (
         <EstadoErro mensagem={det.erro} onTentar={det.recarregar} />
-      ) : r && modo === "pagar" ? (
-        <PagarRepasse
-          key={`${r.id}:${r.recebimento?.pixChave ?? ""}:${r.status}`}
-          repasse={r}
-          agora={agora}
-          erroInicial={erroPagamento}
-          onErro={setErroPagamento}
-          onSujo={setSujo}
-          onCancelar={() => {
-            setModo("detalhe");
-            setSujo(false);
-            setErroPagamento(null);
-          }}
-          onRecarregar={recarregar}
-          onPago={() => {
-            toast.success(`Repasse de ${r.medico} marcado como pago`);
-            setModo("detalhe");
-            setSujo(false);
-            setErroPagamento(null);
-            recarregar();
-          }}
-        />
       ) : r ? (
-        <ConteudoDetalhe r={r} agora={agora} onPagar={() => setModo("pagar")} />
+        <ConteudoDetalhe r={r} agora={agora} />
       ) : null}
     </SheetAdmin>
   );
 }
 
-function ConteudoDetalhe({ r, agora, onPagar }: { r: RepasseDetalhe; agora: number; onPagar: () => void }) {
-  const pode = podePagar(r);
+function ConteudoDetalhe({ r, agora }: { r: RepasseDetalhe; agora: number }) {
   const pago = r.status === "pago";
   return (
     <div className="space-y-4">
@@ -89,47 +49,13 @@ function ConteudoDetalhe({ r, agora, onPagar }: { r: RepasseDetalhe; agora: numb
         <p className="text-xs ba-texto-2">
           {r.itens.length} {r.itens.length === 1 ? "item" : "itens"} · bruto {brl(r.brutoCentavos)}
         </p>
+        {pago ? (
+          <p className="text-xs ba-texto-2 mt-1">
+            Pago {quando(r.pagoEm, agora).toLowerCase()}
+            {r.pagoPor ? ` por ${r.pagoPor}` : ""}
+          </p>
+        ) : null}
       </div>
-
-      {!pago ? (
-        <div className="space-y-2">
-          <AvisosRecebimento rec={r.recebimento} />
-          <button type="button" onClick={onPagar} disabled={!pode.ok} className="ba-botao ba-botao-primario w-full">
-            <Wallet className="w-4 h-4" aria-hidden /> Pagar este repasse
-          </button>
-          <p className="text-xs ba-texto-2 text-center">{pode.ok ? "Em 3 passos: conferir a chave, anexar o comprovante e confirmar." : pode.motivo}</p>
-        </div>
-      ) : null}
-
-      <section className="ba-card space-y-3" data-denso="true" aria-label="Recebimento">
-        <h3 className="ba-rotulo">{pago ? "Chave usada no pagamento" : "Recebimento do médico"}</h3>
-        {pago && r.pixUsado ? (
-          <>
-            <ChavePix tipo={r.pixUsado.pixTipo} chave={r.pixUsado.pixChave} />
-            <Titular rec={r.pixUsado} />
-            <p className="text-xs ba-texto-2">
-              Pago {quando(r.pagoEm, agora).toLowerCase()}
-              {r.pagoPor ? ` por ${r.pagoPor}` : ""}
-            </p>
-            {r.comprovanteUrl ? (
-              <a href={r.comprovanteUrl} target="_blank" rel="noopener noreferrer" className="ba-botao ba-botao-secundario w-full">
-                <FileCheck2 className="w-4 h-4" aria-hidden /> Abrir comprovante <ExternalLink className="w-3.5 h-3.5" aria-hidden />
-              </a>
-            ) : (
-              <p className="text-xs ba-texto-2">Comprovante guardado, mas o link não pôde ser gerado agora. Tente atualizar.</p>
-            )}
-            {r.comprovanteUrl ? <p className="text-[11px] ba-texto-3 text-center">O link do comprovante vale por 10 minutos.</p> : null}
-          </>
-        ) : r.recebimento ? (
-          <>
-            <ChavePix tipo={r.recebimento.pixTipo} chave={r.recebimento.pixChave} />
-            <Titular rec={r.recebimento} cnpjPerfil={r.cnpj} />
-            <p className="text-xs ba-texto-2">Chave atualizada {quando(r.recebimento.atualizadoEm, agora).toLowerCase()}</p>
-          </>
-        ) : (
-          <p className="text-sm ba-texto-2">O médico ainda não cadastrou a chave PIX.</p>
-        )}
-      </section>
 
       <section className="ba-card" data-denso="true" aria-label="Composição do valor">
         <h3 className="ba-rotulo mb-2">Composição</h3>

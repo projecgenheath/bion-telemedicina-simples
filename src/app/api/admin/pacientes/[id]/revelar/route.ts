@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           : (dataNascimentoParaIso(perfil?.dataNascimento) ?? "");
 
     // Auditoria ANTES de devolver o dado: sem registro, sem revelação.
-    await aplicarSideEffects(admin, undefined, {
+    const efeitos = await aplicarSideEffects(admin, undefined, {
       acao: "PACIENTE_DADO_REVELADO",
       categoria: "admin",
       severidade: "warning",
@@ -67,6 +67,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       // Nunca o valor revelado nem o nome — só o id, o campo e o motivo.
       detalhes: `Admin revelou ${campo} do paciente id ${id}. Motivo: ${removerNumerosLongos(motivo)}`,
     });
+
+    // registrarAudit engole erro e devolve null: sem registro, 503 e sem o dado.
+    if (!efeitos.audit) {
+      const negada = Response.json({ erro: "Não foi possível registrar a auditoria; por isso o dado não foi exibido. Tente de novo.", codigo: "auditoria_indisponivel" }, { status: 503 });
+      negada.headers.set("Cache-Control", "no-store");
+      return negada;
+    }
 
     const resp = ok({ campo, valor });
     resp.headers.set("Cache-Control", "no-store");

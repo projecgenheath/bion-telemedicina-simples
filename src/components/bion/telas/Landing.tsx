@@ -1,167 +1,45 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  ArrowRight,
+  ArrowUpRight,
   BadgeCheck,
   Brain,
   CalendarCheck,
-  CheckCircle,
-  ChevronDown,
+  CircleHelp,
   CreditCard,
   FileText,
   Heart,
+  LayoutGrid,
   Lock,
   MessageCircle,
   Mic,
   PhoneOff,
+  Plus,
   ScreenShare,
   ShieldCheck,
-  Sparkles,
-  Star,
   Stethoscope,
   TrendingUp,
+  UserRound,
   Video,
-  Wallet,
-  Zap,
 } from "lucide-react";
 import { Logo } from "@/components/bion/brand";
+import { poppinsPaciente } from "@/components/bion/paciente/inicio/fonte-paciente";
+import "@/components/bion/paciente/paciente-v2.css";
+import "./landing.css";
 
 /* ============================================================
-   BION — Landing imersiva (novembro/2026)
-   Tons 100% da marca: #24058D (primária), #123e7d (sea),
-   #14457f (deep), #0a1f44 (ink), #0b1424 (night), #f2f6fc
-   (paper), #9ac1f4 (sky) e o verde accent do design system.
-   Animações em CSS puro + IntersectionObserver (sem novas
-   dependências) e com respeito a prefers-reduced-motion.
+   BION — Página inicial (dezembro/2026)
+   Redesenhada no visual novo do app: Início do paciente
+   (fundo quase preto, cartões pastel com número grande e seta
+   redonda, cartões escuros com borda sutil), barra de baixo
+   com o "+" azul, sala de vídeo e agenda do médico.
+   Textos, ações e links continuam os mesmos da versão anterior.
    ============================================================ */
 
-const LN_CSS = `
-.ln-root{color:#0a1f44;background:#f2f6fc}
-/* --- barra de progresso de leitura --- */
-.ln-progresso{position:fixed;top:0;left:0;z-index:70;height:3px;width:0;
-  background:linear-gradient(90deg,#24058D,#123e7d,#9ac1f4);
-  transition:width .15s linear}
-/* --- header --- */
-.ln-header{position:sticky;top:0;z-index:50;border-bottom:1px solid transparent;
-  transition:background .45s,border-color .45s,box-shadow .45s,backdrop-filter .45s}
-.ln-header-fixo{background:rgba(11,20,36,.82);-webkit-backdrop-filter:blur(16px);
-  backdrop-filter:blur(16px);border-color:rgba(255,255,255,.09);
-  box-shadow:0 10px 40px rgba(11,20,36,.35)}
-.ln-nav-link{position:relative;color:rgba(255,255,255,.72);transition:color .3s}
-.ln-nav-link::after{content:"";position:absolute;left:0;bottom:-7px;height:2px;width:0;
-  border-radius:2px;background:linear-gradient(90deg,#9ac1f4,#c7d9fb);transition:width .35s}
-.ln-nav-link:hover{color:#fff}
-.ln-nav-link:hover::after{width:100%}
-/* --- botões --- */
-.ln-botao{display:inline-flex;align-items:center;gap:.55rem;border-radius:9999px;
-  font-weight:800;letter-spacing:.01em;cursor:pointer;user-select:none;
-  transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s,background-color .35s,color .35s,border-color .35s}
-.ln-botao:active{transform:scale(.96)}
-.ln-botao-primario{background:#24058D;color:#fff;padding:.9rem 1.9rem;font-size:.95rem;
-  box-shadow:0 14px 34px -10px rgba(36,5,141,.55)}
-.ln-botao-primario:hover{background:#3D1AAE;transform:translateY(-2px);
-  box-shadow:0 22px 44px -12px rgba(36,5,141,.6)}
-.ln-botao-glass{background:rgba(255,255,255,.08);color:#fff;padding:.9rem 1.9rem;
-  font-size:.95rem;border:1px solid rgba(255,255,255,.22);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.ln-botao-glass:hover{background:rgba(154,193,244,.16);border-color:rgba(154,193,244,.5);transform:translateY(-2px)}
-.ln-botao-branco{background:#fff;color:#24058D;padding:.95rem 2rem;font-size:1rem;
-  box-shadow:0 16px 40px -12px rgba(0,0,0,.45)}
-.ln-botao-branco:hover{transform:translateY(-2px);box-shadow:0 24px 52px -14px rgba(0,0,0,.5)}
-.ln-brilho{position:relative;overflow:hidden}
-.ln-brilho::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.38) 50%,transparent 58%);
-  transform:translateX(-130%)}
-.ln-brilho:hover::after{transform:translateX(130%);transition:transform .9s ease}
-/* --- hero --- */
-.ln-hero{position:relative;overflow:hidden;
-  background:linear-gradient(168deg,#0b1424 0%,#0c1a33 42%,#24058D 175%)}
-.ln-aura{position:absolute;border-radius:9999px;filter:blur(90px);pointer-events:none;
-  animation:ln-deriva 26s ease-in-out infinite alternate;will-change:transform}
-@keyframes ln-deriva{
-  0%{transform:translate(0,0) scale(1)}
-  45%{transform:translate(46px,-38px) scale(1.14)}
-  100%{transform:translate(-38px,26px) scale(.94)}}
-.ln-grade{position:absolute;inset:0;pointer-events:none;
-  background-image:linear-gradient(rgba(154,193,244,.08) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(154,193,244,.08) 1px,transparent 1px);
-  background-size:54px 54px;
-  -webkit-mask-image:radial-gradient(ellipse 85% 65% at 50% 38%,#000 25%,transparent 78%);
-  mask-image:radial-gradient(ellipse 85% 65% at 50% 38%,#000 25%,transparent 78%)}
-.ln-grad{background:linear-gradient(90deg,#9ac1f4,#dcebff 45%,#9ac1f4 90%);
-  background-size:220% 100%;-webkit-background-clip:text;background-clip:text;
-  color:transparent;animation:ln-gradiente 7s linear infinite}
-@keyframes ln-gradiente{to{background-position:-220% 0}}
-.ln-grad-marca{background:linear-gradient(92deg,#24058D 10%,#123e7d 90%);
-  -webkit-background-clip:text;background-clip:text;color:transparent}
-/* --- "ao vivo" + anéis de pulso --- */
-.ln-ponto-vivo{position:relative;display:inline-block;width:8px;height:8px;border-radius:9999px;background:#e5484d}
-.ln-ponto-vivo::before,.ln-ponto-vivo::after{content:"";position:absolute;inset:-5px;
-  border-radius:inherit;border:2px solid rgba(229,72,77,.55);animation:ln-pulso 2.2s ease-out infinite}
-.ln-ponto-vivo::after{animation-delay:1.1s}
-@keyframes ln-pulso{0%{transform:scale(.7);opacity:.9}75%{transform:scale(1.7);opacity:0}100%{opacity:0}}
-.ln-pulse-anel{position:relative}
-.ln-pulse-anel::before,.ln-pulse-anel::after{content:"";position:absolute;inset:-10px;
-  border-radius:inherit;border:2px solid rgba(154,193,244,.5);animation:ln-pulso 3s ease-out infinite}
-.ln-pulse-anel::after{animation-delay:1.5s}
-/* --- flutuação de chips/cards --- */
-.ln-float{animation:ln-flutuar 7s ease-in-out infinite;will-change:transform}
-@keyframes ln-flutuar{0%,100%{transform:translateY(0)}50%{transform:translateY(-13px)}}
-/* --- marquee de especialidades --- */
-.ln-marquee{overflow:hidden;
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);
-  mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
-.ln-marquee-track{display:flex;gap:.8rem;width:max-content;padding-right:.8rem;
-  animation:ln-marquee 30s linear infinite}
-.ln-marquee:hover .ln-marquee-track{animation-play-state:paused}
-@keyframes ln-marquee{to{transform:translateX(-50%)}}
-/* --- reveals no scroll --- */
-[data-rv]{opacity:0;transform:translateY(30px);
-  transition:opacity .85s cubic-bezier(.22,1,.36,1),transform .85s cubic-bezier(.22,1,.36,1);
-  transition-delay:var(--rv-delay,0ms)}
-[data-rv="suave"]{transform:translateY(16px)}
-[data-rv="escala"]{transform:translateY(28px) scale(.96)}
-[data-rv].rv-in{opacity:1;transform:none}
-/* --- cartões com tilt --- */
-.ln-tilt{transition:transform .55s cubic-bezier(.22,1,.36,1),box-shadow .55s}
-.ln-tilt:hover{transform:perspective(900px) rotateX(2deg) translateY(-7px) scale(1.015);
-  box-shadow:0 30px 70px -24px rgba(36,5,141,.38)}
-/* --- gráfico de repasses --- */
-.ln-barra{transform:scaleY(.06);transform-origin:bottom;
-  transition:transform 1s cubic-bezier(.22,1,.36,1);transition-delay:var(--rv-delay,0ms)}
-.rv-in .ln-barra{transform:scaleY(1)}
-/* --- chat do mockup --- */
-.ln-msg{opacity:0;transform:translateY(12px) scale(.95)}
-.rv-in .ln-msg{animation:ln-surge .6s cubic-bezier(.22,1,.36,1) both;
-  animation-delay:var(--msg-d,0ms)}
-@keyframes ln-surge{from{opacity:0;transform:translateY(12px) scale(.95)}
-  to{opacity:1;transform:translateY(0) scale(1)}}
-.ln-dot{width:6px;height:6px;border-radius:9999px;background:#9ac1f4;opacity:.5;
-  animation:ln-pulo 1.1s ease-in-out infinite}
-@keyframes ln-pulo{0%,100%{transform:translateY(0);opacity:.45}50%{transform:translateY(-5px);opacity:1}}
-/* --- FAQ --- */
-summary.ln-faq-sum{list-style:none;cursor:pointer}
-summary.ln-faq-sum::-webkit-details-marker{display:none}
-.ln-faq-seta{transition:transform .4s cubic-bezier(.22,1,.36,1)}
-details[open] .ln-faq-seta{transform:rotate(180deg)}
-details[open] .ln-faq-corpo{animation:ln-surge .5s cubic-bezier(.22,1,.36,1) both}
-details.ln-faq{transition:border-color .4s,background-color .4s}
-details[open].ln-faq{border-color:rgba(36,5,141,.35);background:rgba(36,5,141,.04)}
-/* --- acessibilidade: movimento reduzido --- */
-@media (prefers-reduced-motion:reduce){
-  [data-rv]{transition:none;opacity:1;transform:none}
-  .ln-msg{opacity:1;transform:none;animation:none!important}
-  .ln-barra{transform:none;transition:none}
-  .ln-aura,.ln-float,.ln-marquee-track,.ln-grad,.ln-ponto-vivo::before,
-  .ln-ponto-vivo::after,.ln-pulse-anel::before,.ln-pulse-anel::after,
-  .ln-dot,.ln-brilho::after{animation:none!important;transition:none!important}
-  .ln-progresso{transition:none}
-}
-`;
-
-const DIFERENCIAIS_MARQUEE = [
+const DIFERENCIAIS = [
   "Atendimento médico por vídeo",
   "Profissionais com CRM verificado",
   "Sem mensalidade ou fidelidade",
@@ -175,21 +53,21 @@ const DIFERENCIAIS_MARQUEE = [
 const PASSOS = [
   {
     n: "01",
-    icone: Zap,
+    cor: "bp2-lavanda",
     titulo: "Agende",
     texto:
       "Escolha o médico pelo perfil verificado e o horário conveniente. Pagamento com cartão em segundos, sem sair de casa.",
   },
   {
     n: "02",
-    icone: Video,
+    cor: "bp2-azul-suave",
     titulo: "Consulte",
     texto:
       "Entre na sala de vídeo pelo navegador. Câmera e microfone testados antes de você entrar — sem instalar nada.",
   },
   {
     n: "03",
-    icone: FileText,
+    cor: "bp2-pessego",
     titulo: "Receba",
     texto:
       "Receita, atestado e orientações assinados pelo médico, direto no app. Seu histórico fica com você.",
@@ -251,9 +129,17 @@ const BENEFICIOS_MEDICO = [
 const BARRAS_REPASSES = [30, 44, 38, 56, 50, 66, 60, 74, 68, 86, 80, 100];
 
 const AGENDA_HOJE = [
-  { hora: "09:00", paciente: "Retorno — pressão arterial", cor: "#16a34a" },
-  { hora: "10:30", paciente: "Primeira consulta — dermatologia", cor: "#9ac1f4" },
-  { hora: "14:00", paciente: "Renovação de receita", cor: "#16a34a" },
+  {
+    hora: "09:00",
+    paciente: "Retorno — pressão arterial",
+    estado: "Confirmada",
+  },
+  {
+    hora: "10:30",
+    paciente: "Primeira consulta — dermatologia",
+    estado: "Paga",
+  },
+  { hora: "14:00", paciente: "Renovação de receita", estado: "Confirmada" },
 ];
 
 const FAQ = [
@@ -284,133 +170,76 @@ const FAQ = [
   },
 ];
 
-/* ---------- hook: contagem animada ---------- */
-function useContador(alvo: number, ativo: boolean, duracao = 1500) {
-  const [valor, setValor] = useState(0);
-  useEffect(() => {
-    if (!ativo) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const id = requestAnimationFrame(() => setValor(alvo));
-      return () => cancelAnimationFrame(id);
-    }
-    let raf = 0;
-    const t0 = performance.now();
-    const passo = (t: number) => {
-      const p = Math.min(1, (t - t0) / duracao);
-      setValor(Math.round(alvo * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf = requestAnimationFrame(passo);
-    };
-    raf = requestAnimationFrame(passo);
-    return () => cancelAnimationFrame(raf);
-  }, [ativo, alvo, duracao]);
-  return valor;
-}
-
-function Contador({
-  alvo,
-  sufixo = "",
-  sufixoPos = "",
-}: {
-  alvo: number;
-  sufixo?: string;
-  sufixoPos?: string;
-}) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [ativo, setAtivo] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      (entradas) => {
-        if (entradas.some((e) => e.isIntersecting)) {
-          setAtivo(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.5 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  const valor = useContador(alvo, ativo);
-  return (
-    <span ref={ref}>
-      {valor}
-      {sufixo}
-      {sufixoPos ? (
-        <span className="text-[#9ac1f4]">{sufixoPos}</span>
-      ) : null}
-    </span>
-  );
-}
-
-/* ---------- hook: cronômetro da chamada (mockup) ---------- */
+/* Cronômetro da sala de exemplo (só enfeite; parado com movimento reduzido). */
 function useCronometro() {
   const [seg, setSeg] = useState(12 * 60 + 41);
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = setInterval(() => setSeg((v) => v + 1), 1000);
     return () => clearInterval(id);
   }, []);
-  const m = Math.floor(seg / 60).toString().padStart(2, "0");
+  const m = Math.floor(seg / 60)
+    .toString()
+    .padStart(2, "0");
   const s = (seg % 60).toString().padStart(2, "0");
   return `${m}:${s}`;
 }
 
-const atraso = (ms: number) => ({ "--rv-delay": `${ms}ms` }) as React.CSSProperties;
+function Seta() {
+  return (
+    <span className="bl-bolinha" aria-hidden>
+      <ArrowUpRight className="h-4 w-4" />
+    </span>
+  );
+}
+
+/** Cabeçalho de seção no estilo da saudação do Início (300 cinza + 400 claro). */
+function Cabecalho({
+  etiqueta,
+  claro,
+  forte,
+  texto,
+  centro = false,
+}: {
+  etiqueta: string;
+  claro: string;
+  forte: string;
+  texto?: string;
+  centro?: boolean;
+}) {
+  return (
+    <div
+      className={`mb-8 max-w-2xl lg:mb-10 ${centro ? "mx-auto text-center" : ""}`}
+    >
+      <span className="bl-etiqueta">{etiqueta}</span>
+      <h2 className="bl-titulo mt-4">
+        <span>{claro}</span> <b>{forte}</b>
+      </h2>
+      {texto ? (
+        <p className="bl-texto-2 mt-3 text-[15px] leading-relaxed lg:text-base">
+          {texto}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/* WhatsApp da BION para médicos interessados em atender — o mesmo número
+   citado na política de privacidade (18.5) e nos termos do médico. */
+const WHATSAPP_MEDICOS = `https://wa.me/5562993602088?text=${encodeURIComponent(
+  "Olá! Sou médico e quero atender na BION.",
+)}`;
 
 export function Landing() {
   const router = useRouter();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const mockRef = useRef<HTMLDivElement>(null);
-  const [progresso, setProgresso] = useState(0);
-  const [cabecalhoFixo, setCabecalhoFixo] = useState(false);
   const cronometro = useCronometro();
+  const [rolou, setRolou] = useState(false);
 
-  /* reveals no scroll */
   useEffect(() => {
-    const raiz = rootRef.current;
-    if (!raiz) return;
-    const io = new IntersectionObserver(
-      (entradas) => {
-        for (const e of entradas) {
-          if (e.isIntersecting) {
-            e.target.classList.add("rv-in");
-            io.unobserve(e.target);
-          }
-        }
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -48px 0px" },
-    );
-    raiz.querySelectorAll("[data-rv]").forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, []);
-
-  /* progresso de leitura + header + parallax do mockup */
-  useEffect(() => {
-    let raf = 0;
-    const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const aplicar = () => {
-      raf = 0;
-      const doc = document.documentElement;
-      const total = doc.scrollHeight - doc.clientHeight;
-      const y = window.scrollY;
-      setProgresso(total > 0 ? Math.min(100, (y / total) * 100) : 0);
-      setCabecalhoFixo(y > 28);
-      if (mockRef.current && !reduzido) {
-        mockRef.current.style.transform = `translateY(${Math.min(y * 0.045, 52)}px)`;
-      }
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(aplicar);
-    };
-    aplicar();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
+    const aoRolar = () => setRolou(window.scrollY > 8);
+    aoRolar();
+    window.addEventListener("scroll", aoRolar, { passive: true });
+    return () => window.removeEventListener("scroll", aoRolar);
   }, []);
 
   /* rolagem suave entre âncoras */
@@ -423,718 +252,635 @@ export function Landing() {
   }, []);
 
   const irParaEntrar = () => router.push("/entrar");
+  // Cadastro que já existe no app: /entrar?cadastro=1 abre o "Criar nova conta"
+  // (conta de paciente). Não há cadastro público de médico no app.
+  const irParaCadastroPaciente = () => router.push("/entrar?cadastro=1");
 
   return (
-    <div ref={rootRef} className="ln-root min-h-screen">
-      <style>{LN_CSS}</style>
-
-      {/* barra de progresso */}
-      <div
-        className="ln-progresso"
-        aria-hidden
-        style={{ width: `${progresso}%` }}
-      />
-
-      {/* ===================== HEADER ===================== */}
-      <header className={`ln-header ${cabecalhoFixo ? "ln-header-fixo" : ""}`}>
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-5 lg:px-8">
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0 })}
-            className="flex items-center gap-3 rounded-2xl bg-white/95 py-1.5 pl-1.5 pr-4 shadow-lg shadow-black/25 transition-transform duration-300 hover:scale-[1.04]"
-          >
-            <Logo size="sm" />
-            <span className="hidden text-xs font-black tracking-[0.22em] text-[#24058D] sm:block">
-              TELEMEDICINA
-            </span>
-          </button>
-
-          <nav className="hidden items-center gap-7 text-sm font-bold md:flex" aria-label="Seções da página">
-            <a href="#pacientes" className="ln-nav-link">Para pacientes</a>
-            <a href="#medicos" className="ln-nav-link">Para médicos</a>
-            <a href="#como-funciona" className="ln-nav-link">Como funciona</a>
-            <a href="#faq" className="ln-nav-link">Dúvidas</a>
-          </nav>
-
-          <button
-            type="button"
-            onClick={irParaEntrar}
-            className="ln-botao ln-botao-primario ln-brilho !px-5 !py-2.5 !text-sm"
-          >
-            <span className="hidden sm:inline">Acessar plataforma</span>
-            <span className="sm:hidden">Entrar</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* ===================== HERO ===================== */}
-      <section className="ln-hero" id="inicio">
-        {/* auroras */}
-        <div
-          className="ln-aura"
-          aria-hidden
-          style={{
-            width: 560,
-            height: 560,
-            left: "-10%",
-            top: "-22%",
-            background:
-              "radial-gradient(circle at 32% 32%, rgba(36,5,141,.85), transparent 66%)",
-            animationDuration: "24s",
-          }}
-        />
-        <div
-          className="ln-aura"
-          aria-hidden
-          style={{
-            width: 460,
-            height: 460,
-            right: "-6%",
-            top: "-8%",
-            background:
-              "radial-gradient(circle at 60% 40%, rgba(18,62,125,.8), transparent 68%)",
-            animationDuration: "30s",
-            animationDelay: "-6s",
-          }}
-        />
-        <div
-          className="ln-aura"
-          aria-hidden
-          style={{
-            width: 380,
-            height: 380,
-            right: "18%",
-            bottom: "-16%",
-            background:
-              "radial-gradient(circle at 50% 50%, rgba(154,193,244,.35), transparent 70%)",
-            animationDuration: "20s",
-            animationDelay: "-12s",
-          }}
-        />
-        <div className="ln-grade" aria-hidden />
-
-        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-14 sm:pt-20 lg:grid-cols-[1.05fr_.95fr] lg:gap-10 lg:px-8">
-          {/* ---------- texto ---------- */}
-          <div className="space-y-8">
-            <div
-              data-rv="suave"
-              className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-bold text-white backdrop-blur"
-            >
-              <Sparkles className="h-4 w-4 text-[#9ac1f4]" />
-              Telemedicina simples, humana e segura
-            </div>
-
-            <h1
-              data-rv="suave"
-              style={atraso(90)}
-              className="max-w-xl text-4xl font-black leading-[1.06] tracking-tight text-white sm:text-5xl lg:text-[3.65rem]"
-            >
-              Consulte um médico em{" "}
-              <span className="ln-grad">minutos</span>, não em semanas.
-            </h1>
-
-            <p
-              data-rv="suave"
-              style={atraso(180)}
-              className="max-w-lg text-lg leading-relaxed text-white/70"
-            >
-              Agende pelo navegador, pague com segurança e entre na sala de
-              vídeo na hora marcada. Sem fila, sem trânsito e sem instalar
-              nada — a consulta acontece onde você estiver.
-            </p>
-
-            <div data-rv="suave" style={atraso(260)} className="flex flex-wrap items-center gap-4 pt-1">
-              <button type="button" onClick={irParaEntrar} className="ln-botao ln-botao-primario ln-brilho group !px-8 !py-4 !text-base">
-                Começar agora
-                <ArrowRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1.5" />
-              </button>
-              <a href="#medicos" className="ln-botao ln-botao-glass !px-7 !py-4 !text-base">
-                <Stethoscope className="h-5 w-5 text-[#9ac1f4]" />
-                Sou médico
+    // A página segue o tema do aparelho (claro ou escuro), aplicado no <html>
+    // pelo SCRIPT_TEMA: os tokens do paciente-v2.css e o logo trocam sozinhos.
+    // tokens escuros do paciente-v2.css e o logo claro (logo-escuro.svg).
+    <div className={poppinsPaciente.variable}>
+      <div className="bp2-app bl-raiz">
+        <div className="bp2-v2">
+          {/* ===================== TOPO ===================== */}
+          <header className="bl-topo" data-rolou={rolou ? "sim" : "nao"}>
+            <div className="bl-largura flex h-16 items-center justify-between gap-3 lg:h-[4.5rem]">
+              <a
+                href="#inicio"
+                className="flex items-center gap-3"
+                aria-label="BION — início da página"
+              >
+                <Logo size="sm" />
+                <span className="bl-texto-2 hidden text-[12px] tracking-[0.22em] sm:block">
+                  TELEMEDICINA
+                </span>
               </a>
+
+              <nav
+                className="hidden items-center gap-1 lg:flex"
+                aria-label="Seções da página"
+              >
+                <a href="#pacientes" className="bl-topo-link">
+                  Para pacientes
+                </a>
+                <a href="#medicos" className="bl-topo-link">
+                  Para médicos
+                </a>
+                <a href="#como-funciona" className="bl-topo-link">
+                  Como funciona
+                </a>
+                <a href="#faq" className="bl-topo-link">
+                  Dúvidas
+                </a>
+              </nav>
+
+              <button
+                type="button"
+                onClick={irParaEntrar}
+                className="bl-botao bl-botao-azul bl-botao-pequeno"
+              >
+                <span className="hidden sm:inline">Acessar plataforma</span>
+                <span className="sm:hidden">Entrar</span>
+                <Seta />
+              </button>
             </div>
+          </header>
 
-            {/* estatísticas animadas */}
-            <dl
-              data-rv="suave"
-              style={atraso(340)}
-              className="grid max-w-lg grid-cols-3 gap-6 border-t border-white/10 pt-7"
-            >
-              <div>
-                <dt className="order-2 mt-1 text-xs font-semibold leading-snug text-white/55">
-                  duração da consulta
-                </dt>
-                <dd className="order-1 text-3xl font-black text-white">
-                  <Contador alvo={30} sufixo=" min" />
-                </dd>
-              </div>
-              <div>
-                <dt className="order-2 mt-1 text-xs font-semibold leading-snug text-white/55">
-                  online, do agendamento ao retorno
-                </dt>
-                <dd className="order-1 text-3xl font-black text-white">
-                  <Contador alvo={100} sufixo="%" />
-                </dd>
-              </div>
-              <div>
-                <dt className="order-2 mt-1 text-xs font-semibold leading-snug text-white/55">
-                  aberto para agendar
-                </dt>
-                <dd className="order-1 text-3xl font-black text-white">
-                  <Contador alvo={24} sufixoPos="/7" />
-                </dd>
-              </div>
-            </dl>
-          </div>
-
-          {/* ---------- mockup da videochamada ---------- */}
-          <div data-rv="escala" style={atraso(200)} className="relative mx-auto w-full max-w-md lg:max-w-none">
-            <div ref={mockRef} className="relative will-change-transform">
-              {/* chips flutuantes */}
-              <div
-                className="ln-float absolute -top-7 right-4 z-20 hidden items-center gap-2.5 rounded-2xl border border-white/15 bg-[#0f1b31]/95 px-4 py-3 shadow-2xl shadow-black/40 backdrop-blur sm:flex"
-                aria-hidden
-              >
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#16a34a]/15 text-[#4ade80]">
-                  <FileText className="h-5 w-5" />
-                </span>
-                <div className="text-left">
-                  <div className="text-sm font-black text-white">Receita enviada</div>
-                  <div className="text-[11px] font-semibold text-white/50">assina em segundos</div>
-                </div>
-              </div>
-
-              <div
-                className="ln-float absolute -left-6 top-1/3 z-20 hidden items-center gap-2.5 rounded-2xl border border-white/15 bg-[#0f1b31]/95 px-4 py-3 shadow-2xl shadow-black/40 backdrop-blur md:flex"
-                style={{ animationDelay: "-2.5s" }}
-                aria-hidden
-              >
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#9ac1f4]/15 text-[#9ac1f4]">
-                  <CheckCircle className="h-5 w-5" />
-                </span>
-                <div className="text-left">
-                  <div className="text-sm font-black text-white">Pagamento confirmado</div>
-                  <div className="text-[11px] font-semibold text-white/50">checkout seguro</div>
-                </div>
-              </div>
-
-              <div
-                className="ln-float absolute -bottom-8 left-10 z-20 hidden items-center gap-2.5 rounded-2xl border border-white/15 bg-[#0f1b31]/95 px-4 py-3 shadow-2xl shadow-black/40 backdrop-blur sm:flex"
-                style={{ animationDelay: "-4.5s" }}
-                aria-hidden
-              >
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#24058D] text-[#9ac1f4]">
-                  <Star className="h-5 w-5" />
-                </span>
-                <div className="text-left">
-                  <div className="text-sm font-black text-white">Avaliação do paciente</div>
-                  <div className="text-[11px] font-semibold text-white/50">exibida no perfil público</div>
-                </div>
-              </div>
-
-              {/* card da chamada */}
-              <div className="rounded-[2rem] border border-white/10 bg-[#0f1b31]/90 p-4 shadow-2xl shadow-black/50 backdrop-blur">
-                {/* topo: ao vivo + cronômetro */}
-                <div className="mb-4 flex items-center justify-between px-1">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[#e5484d]/10 px-3 py-1 text-[11px] font-black tracking-widest text-[#ff8a8d]">
-                    <span className="ln-ponto-vivo" aria-hidden />
-                    AO VIVO
+          <main>
+            {/* ===================== INÍCIO ===================== */}
+            <section id="inicio" className="scroll-mt-20">
+              <div className="bl-largura grid items-center gap-8 pb-12 pt-6 lg:grid-cols-[1.08fr_.92fr] lg:gap-12 lg:pb-20 lg:pt-14">
+                <div>
+                  <span className="bl-etiqueta bl-entra">
+                    <Heart className="h-3.5 w-3.5 text-[var(--bl-azul-icone)]" aria-hidden />
+                    Telemedicina simples, humana e segura
                   </span>
-                  <span className="inline-flex items-center gap-2 text-[11px] font-bold text-white/60">
-                    <span suppressHydrationWarning>{cronometro}</span>
-                    <span className="rounded-full bg-[#9ac1f4]/10 px-2 py-0.5 font-black text-[#9ac1f4]">
-                      HD
+
+                  <h1 className="bl-hero-titulo bl-entra bl-entra-1 mt-5">
+                    <span className="block text-[var(--bp2-saudacao)] sm:whitespace-nowrap">
+                      Consulte um médico
                     </span>
-                  </span>
-                </div>
-
-                {/* vídeo principal: médica */}
-                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#123e7d] via-[#14457f] to-[#0a1f44]">
-                  <div className="flex aspect-[4/3] flex-col items-center justify-center gap-4">
-                    <div className="ln-pulse-anel relative grid h-24 w-24 place-items-center rounded-[2rem] bg-gradient-to-br from-[#24058D] to-[#123e7d] text-white shadow-2xl shadow-black/40">
-                      <Stethoscope className="h-11 w-11" />
-                    </div>
-                    <div className="text-center">
-                      <div className="text-base font-black text-white">
-                        Dra. Exemplo <span className="ml-1.5 rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">Exemplo</span>
-                      </div>
-                      <div className="text-xs font-semibold text-[#9ac1f4]">
-                        Médica com CRM verificado • Imagem ilustrativa
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* você (PiP) */}
-                  <div className="absolute bottom-3 right-3 flex items-center gap-2 rounded-2xl border border-white/15 bg-[#0b1424]/85 px-3 py-2 backdrop-blur">
-                    <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#9ac1f4]/20 text-[#9ac1f4]">
-                      <Mic className="h-4 w-4" />
+                    <span className="block font-normal">
+                      em minutos, não em semanas.
                     </span>
-                    <span className="text-xs font-black text-white">Você</span>
-                  </div>
+                  </h1>
 
-                  {/* selo da chamada */}
-                  <div className="absolute left-3 top-3 rounded-full bg-black/35 px-3 py-1 text-[11px] font-bold text-white/80 backdrop-blur">
-                    Sala privada e criptografada
-                  </div>
-                </div>
+                  <p className="bl-texto-2 bl-entra bl-entra-2 mt-5 max-w-lg text-[15px] leading-relaxed lg:text-[17px]">
+                    Agende pelo navegador, pague com segurança e entre na sala
+                    de vídeo na hora marcada. Sem fila, sem trânsito e sem
+                    instalar nada — a consulta acontece onde você estiver.
+                  </p>
 
-                {/* controles */}
-                <div className="mt-4 flex items-center justify-center gap-3">
-                  {[Mic, Video, ScreenShare].map((Icone, i) => (
+                  <div className="bl-hero-acoes bl-entra bl-entra-2 mt-7 flex flex-wrap items-center gap-3">
                     <button
-                      key={i}
                       type="button"
-                      aria-label={["Microfone", "Câmera", "Compartilhar tela"][i]}
-                      className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-white/5 text-white/80 transition-all duration-300 hover:scale-110 hover:border-[#9ac1f4]/40 hover:bg-[#9ac1f4]/10 hover:text-white"
+                      onClick={irParaCadastroPaciente}
+                      className="bl-botao bl-botao-azul"
                     >
-                      <Icone className="h-5 w-5" />
+                      Começar agora
+                      <Seta />
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    aria-label="Encerrar chamada"
-                    className="ml-2 grid h-11 w-11 place-items-center rounded-2xl bg-[#e5484d] text-white shadow-lg shadow-[#e5484d]/40 transition-all duration-300 hover:scale-110"
-                  >
-                    <PhoneOff className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* marquee de diferenciais e benefícios */}
-        <div className="relative border-t border-white/10 bg-[#0b1424]/70 py-5 backdrop-blur">
-          <div className="ln-marquee" aria-hidden>
-            <div className="ln-marquee-track">
-              {[...DIFERENCIAIS_MARQUEE, ...DIFERENCIAIS_MARQUEE, ...DIFERENCIAIS_MARQUEE, ...DIFERENCIAIS_MARQUEE].map((nome, i) => (
-                <span
-                  key={i}
-                  className="whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm font-bold text-white/75"
-                >
-                  <Heart className="mr-2 inline h-3.5 w-3.5 text-[#9ac1f4]" />
-                  {nome}
-                </span>
-              ))}
-            </div>
-          </div>
-          <span className="sr-only">
-            Diferenciais da BION: {DIFERENCIAIS_MARQUEE.join(", ")}.
-          </span>
-        </div>
-      </section>
-
-      {/* ===================== PILARES DE CONFIANÇA ===================== */}
-      <section className="bg-[#f2f6fc]">
-        <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {PILARES_CONFIANCA.map((p, i) => (
-              <div
-                key={p.titulo}
-                data-rv="suave"
-                style={atraso(i * 90)}
-                className="ln-tilt rounded-3xl border border-[#24058D]/10 bg-white p-6 shadow-sm"
-              >
-                <span className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-[#24058D]/10 text-[#24058D]">
-                  <p.icone className="h-6 w-6" />
-                </span>
-                <h3 className="mb-1 text-base font-black">{p.titulo}</h3>
-                <p className="text-sm leading-relaxed text-[#0a1f44]/65">{p.texto}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===================== PARA PACIENTES ===================== */}
-      <section id="pacientes" className="scroll-mt-20 bg-white">
-        <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28">
-          <div data-rv="suave" className="mb-14 max-w-2xl">
-            <span className="inline-block rounded-full bg-[#24058D]/10 px-4 py-1.5 text-xs font-black tracking-[0.18em] text-[#24058D]">
-              PARA VOCÊ, PACIENTE
-            </span>
-            <h2 className="mt-5 text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
-              Toda a consulta,{" "}
-              <span className="ln-grad-marca">na palma da mão</span>.
-            </h2>
-            <p className="mt-4 text-lg leading-relaxed text-[#0a1f44]/65">
-              Da escolha do horário à receita assinada, tudo acontece em um
-              lugar só — sem ligar para clínicas e sem esperar semanas por um
-              retorno.
-            </p>
-          </div>
-
-          <div className="grid items-center gap-12 lg:grid-cols-[1fr_400px] lg:gap-16">
-            {/* benefícios */}
-            <div className="space-y-5">
-              {BENEFICIOS_PACIENTE.map((b, i) => (
-                <div
-                  key={b.titulo}
-                  data-rv
-                  style={atraso(i * 110)}
-                  className="ln-tilt group flex gap-5 rounded-3xl border border-[#24058D]/10 bg-[#f2f6fc]/60 p-6"
-                >
-                  <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#24058D] to-[#123e7d] text-white shadow-lg shadow-[#24058D]/25 transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3">
-                    <b.icone className="h-7 w-7" />
-                  </span>
-                  <div>
-                    <h3 className="mb-1.5 text-lg font-black">{b.titulo}</h3>
-                    <p className="leading-relaxed text-[#0a1f44]/65">{b.texto}</p>
+                    <a href="#medicos" className="bl-botao bl-botao-borda">
+                      <Stethoscope
+                        className="h-[18px] w-[18px] text-[var(--bl-azul-icone)]"
+                        aria-hidden
+                      />
+                      Sou médico
+                    </a>
                   </div>
-                </div>
-              ))}
-              <div data-rv style={atraso(360)} className="pt-2">
-                <button type="button" onClick={irParaEntrar} className="ln-botao ln-botao-primario ln-brilho group !px-8 !py-4 !text-base">
-                  Criar conta grátis
-                  <ArrowRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1.5" />
-                </button>
-              </div>
-            </div>
 
-            {/* mockup: celular com chat */}
-            <div data-rv="escala" style={atraso(150)} className="relative mx-auto w-full max-w-[340px]">
-              <div className="ln-float relative rounded-[2.6rem] border border-[#24058D]/15 bg-[#0b1424] p-3 shadow-2xl shadow-[#24058D]/25">
-                {/* entalhe */}
-                <div className="absolute left-1/2 top-[22px] z-10 h-6 w-28 -translate-x-1/2 rounded-full bg-[#0b1424]" aria-hidden />
-                <div className="overflow-hidden rounded-[2.1rem] bg-[#f2f6fc]">
-                  {/* cabeçalho do chat */}
-                  <div className="flex items-center gap-3 bg-[#24058D] px-5 pb-5 pt-10">
-                    <span className="relative grid h-11 w-11 place-items-center rounded-2xl bg-white/15 text-sm font-black text-white">
-                      AB
-                      <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-[#24058D] bg-[#16a34a]" aria-hidden />
+                  {/* números (mesmo bloco do Início do paciente) */}
+                  <dl className="bp2-numeros bl-entra bl-entra-3 mt-8 grid max-w-lg grid-cols-3">
+                    <div className="bp2-numero">
+                      <dt className="bp2-numero-rotulo">duração da consulta</dt>
+                      <dd className="bp2-numero-valor">30 min</dd>
+                    </div>
+                    <div className="bp2-numero">
+                      <dt className="bp2-numero-rotulo">
+                        online, do agendamento ao retorno
+                      </dt>
+                      <dd className="bp2-numero-valor">100%</dd>
+                    </div>
+                    <div className="bp2-numero">
+                      <dt className="bp2-numero-rotulo">aberto para agendar</dt>
+                      <dd className="bp2-numero-valor">24/7</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                {/* sala de vídeo de exemplo (padrão da sala do paciente) */}
+                <div
+                  className="bl-entra bl-entra-2 relative mx-auto w-full max-w-md lg:max-w-none"
+                  aria-hidden
+                >
+                  <div className="bl-sala">
+                    <div className="bl-sala-centro">
+                      <div className="text-center">
+                        <div className="bl-sala-medico mx-auto">
+                          <Stethoscope className="h-11 w-11" />
+                        </div>
+                        <p className="mt-3 text-[13px] bl-sala-texto-2">
+                          Sala privada e criptografada
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="bl-sala-pilula bl-sala-vidro">
+                      <span className="bl-sala-avatar">DE</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 text-[14px]">
+                          <span className="truncate">Dra. Exemplo</span>
+                          <span className="rounded-full bg-[var(--bl-ambar-fundo)] px-2 py-0.5 text-[10px] text-[var(--bl-ambar-texto)]">
+                            Exemplo
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] bl-sala-texto-2">
+                          <span className="bl-ponto-vivo" />
+                          Ao vivo ·{" "}
+                          <span
+                            suppressHydrationWarning
+                            className="tabular-nums"
+                          >
+                            {cronometro}
+                          </span>{" "}
+                          · HD
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bl-sala-mini">
+                      <UserRound className="h-8 w-8 text-[var(--bl-azul-icone)]" />
+                      <span>Você</span>
+                    </div>
+
+                    <div className="bl-sala-doca bl-sala-vidro">
+                      <span className="bl-sala-botao">
+                        <Mic className="h-5 w-5" />
+                      </span>
+                      <span className="bl-sala-botao">
+                        <Video className="h-5 w-5" />
+                      </span>
+                      <span className="bl-sala-botao">
+                        <ScreenShare className="h-5 w-5" />
+                      </span>
+                      <span className="bl-sala-botao">
+                        <MessageCircle className="h-5 w-5" />
+                      </span>
+                      <span className="bl-sala-botao bl-sala-botao-fim">
+                        <PhoneOff className="h-5 w-5" />
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* avisos flutuantes, como os cartões do Início */}
+                  <div className="bl-cartao absolute -left-6 top-[64%] hidden items-center gap-3 px-3.5 py-3 shadow-2xl shadow-black/40 sm:flex">
+                    <span className="bl-icone bl-icone-p">
+                      <FileText className="h-4 w-4" />
                     </span>
                     <div>
-                      <div className="text-sm font-black text-white">
-                        Dra. Exemplo <span className="ml-1.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">Exemplo</span>
+                      <div className="text-[13px]">Receita enviada</div>
+                      <div className="bl-texto-2 text-[11px]">
+                        assina em segundos
                       </div>
-                      <div className="text-[11px] font-semibold text-[#9ac1f4]">Médica com CRM verificado • Ilustrativo</div>
                     </div>
-                    <Video className="ml-auto h-5 w-5 text-white/70" />
-                  </div>
-
-                  {/* mensagens */}
-                  <div className="space-y-3 px-4 py-5">
-                    <div className="ln-msg ml-auto max-w-[82%] rounded-2xl rounded-br-md bg-[#24058D] px-4 py-2.5 text-sm leading-snug text-white" style={{ "--msg-d": "500ms" } as React.CSSProperties}>
-                      Doutora, boa noite! Minha receita acabou — dá pra renovar por vídeo?
-                    </div>
-                    <div className="ln-msg mr-auto max-w-[82%] rounded-2xl rounded-bl-md border border-[#24058D]/10 bg-white px-4 py-2.5 text-sm leading-snug text-[#0a1f44] shadow-sm" style={{ "--msg-d": "1500ms" } as React.CSSProperties}>
-                      Boa noite! Sim, dá sim. Tenho horário amanhã às 10h — já deixo reservado pra você.
-                    </div>
-                    <div className="ln-msg ml-auto max-w-[82%] rounded-2xl rounded-br-md bg-[#24058D] px-4 py-2.5 text-sm leading-snug text-white" style={{ "--msg-d": "2500ms" } as React.CSSProperties}>
-                      Perfeito, obrigada! 🙏
-                    </div>
-                    <div className="ln-msg mr-auto flex w-fit items-center gap-1.5 rounded-2xl rounded-bl-md border border-[#24058D]/10 bg-white px-4 py-3 shadow-sm" style={{ "--msg-d": "3300ms" } as React.CSSProperties} aria-hidden>
-                      <span className="ln-dot" />
-                      <span className="ln-dot" style={{ animationDelay: ".18s" }} />
-                      <span className="ln-dot" style={{ animationDelay: ".36s" }} />
-                    </div>
-                  </div>
-                </div>
-
-                {/* chips flutuantes do celular */}
-                <div className="ln-float absolute -right-8 top-24 hidden items-center gap-2 rounded-2xl border border-[#16a34a]/25 bg-white px-4 py-3 shadow-xl md:flex" style={{ animationDelay: "-3s" }} aria-hidden>
-                  <CheckCircle className="h-5 w-5 text-[#16a34a]" />
-                  <div className="text-left">
-                    <div className="text-xs font-black">Receita renovada</div>
-                    <div className="text-[10px] font-semibold text-[#0a1f44]/55">assinada eletronicamente</div>
-                  </div>
-                </div>
-                <div className="ln-float absolute -left-10 bottom-16 hidden items-center gap-2 rounded-2xl border border-[#24058D]/15 bg-white px-4 py-3 shadow-xl md:flex" style={{ animationDelay: "-1.5s" }} aria-hidden>
-                  <Star className="h-5 w-5 text-[#24058D]" />
-                  <div className="text-left">
-                    <div className="text-xs font-black">Avaliação enviada</div>
-                    <div className="text-[10px] font-semibold text-[#0a1f44]/55">após a consulta</div>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
 
-      {/* ===================== COMO FUNCIONA ===================== */}
-      <section id="como-funciona" className="scroll-mt-20 bg-gradient-to-b from-[#f2f6fc] via-white to-[#f2f6fc]">
-        <div className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28">
-          <div data-rv="suave" className="mx-auto mb-16 max-w-2xl text-center">
-            <span className="inline-block rounded-full bg-[#24058D]/10 px-4 py-1.5 text-xs font-black tracking-[0.18em] text-[#24058D]">
-              COMO FUNCIONA
-            </span>
-            <h2 className="mt-5 text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
-              Três passos. <span className="ln-grad-marca">Zero burocracia.</span>
-            </h2>
-          </div>
-
-          <div className="relative grid gap-10 md:grid-cols-3 md:gap-8">
-            {/* linha conectora */}
-            <div
-              data-rv="suave"
-              aria-hidden
-              className="absolute left-[12%] right-[12%] top-[52px] hidden h-[3px] origin-left rounded-full bg-gradient-to-r from-[#24058D] via-[#123e7d] to-[#9ac1f4] transition-transform duration-1000 md:block"
-            />
-            {PASSOS.map((p, i) => (
-              <div
-                key={p.n}
-                data-rv
-                style={atraso(i * 140)}
-                className="ln-tilt relative rounded-3xl border border-[#24058D]/10 bg-white p-8 text-center shadow-sm"
-              >
-                <div className="mx-auto mb-6 grid h-[72px] w-[72px] place-items-center rounded-3xl bg-gradient-to-br from-[#24058D] to-[#123e7d] text-white shadow-xl shadow-[#24058D]/30">
-                  <p.icone className="h-8 w-8" />
-                </div>
-                <div className="ln-grad-marca text-5xl font-black leading-none">{p.n}</div>
-                <h3 className="mt-3 text-xl font-black">{p.titulo}</h3>
-                <p className="mt-2 leading-relaxed text-[#0a1f44]/65">{p.texto}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===================== PARA MÉDICOS ===================== */}
-      <section id="medicos" className="relative scroll-mt-20 overflow-hidden bg-[#0b1424]">
-        <div
-          className="ln-aura"
-          aria-hidden
-          style={{
-            width: 520,
-            height: 520,
-            left: "-14%",
-            top: "-10%",
-            background:
-              "radial-gradient(circle at 40% 40%, rgba(36,5,141,.7), transparent 66%)",
-            animationDuration: "28s",
-          }}
-        />
-        <div
-          className="ln-aura"
-          aria-hidden
-          style={{
-            width: 420,
-            height: 420,
-            right: "-10%",
-            bottom: "-20%",
-            background:
-              "radial-gradient(circle at 55% 45%, rgba(18,62,125,.65), transparent 70%)",
-            animationDuration: "22s",
-            animationDelay: "-8s",
-          }}
-        />
-
-        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-20 lg:grid-cols-[1.05fr_.95fr] lg:px-8 lg:py-28">
-          {/* texto */}
-          <div>
-            <div data-rv="suave">
-              <span className="inline-block rounded-full border border-[#9ac1f4]/25 bg-[#9ac1f4]/10 px-4 py-1.5 text-xs font-black tracking-[0.18em] text-[#9ac1f4]">
-                PARA MÉDICOS
-              </span>
-              <h2 className="mt-5 text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl lg:text-[2.75rem]">
-                Seu consultório,{" "}
-                <span className="ln-grad">sem limite de endereço</span>.
-              </h2>
-              <p className="mt-4 max-w-xl text-lg leading-relaxed text-white/70">
-                Atenda de onde estiver com agenda própria, repasse transparente
-                e um copiloto de IA ao seu lado na prescrição.
-              </p>
-            </div>
-
-            <ul data-rv="suave" style={atraso(120)} className="mt-8 space-y-4">
-              {BENEFICIOS_MEDICO.map((item) => (
-                <li key={item} className="flex items-start gap-3.5">
-                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#9ac1f4]/15 text-[#9ac1f4]">
-                    <BadgeCheck className="h-5 w-5" />
-                  </span>
-                  <span className="text-base font-semibold leading-snug text-white/85">{item}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div data-rv="suave" style={atraso(220)} className="mt-10 flex flex-wrap items-center gap-4">
-              <button type="button" onClick={irParaEntrar} className="ln-botao ln-botao-branco ln-brilho group !px-8 !py-4 !text-base">
-                Quero atender na BION
-                <ArrowRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1.5" />
-              </button>
-              <a href="/termos-medico" className="text-sm font-bold text-white/60 underline decoration-white/25 underline-offset-4 transition hover:text-[#9ac1f4]">
-                Termos do médico
-              </a>
-            </div>
-          </div>
-
-          {/* painel do médico (mockup) */}
-          <div data-rv="escala" style={atraso(160)} className="relative mx-auto w-full max-w-lg">
-            <div className="ln-float rounded-[2rem] border border-white/10 bg-[#0f1b31]/95 p-6 shadow-2xl shadow-black/50 backdrop-blur">
-              {/* gráfico de repasses */}
-              <div className="mb-2 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#9ac1f4]/15 text-[#9ac1f4]">
-                    <TrendingUp className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <div className="text-sm font-black text-white">Movimento de repasses</div>
-                    <div className="text-[11px] font-semibold text-white/50">dados de exemplo</div>
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#16a34a]/15 px-3 py-1 text-[11px] font-black text-[#4ade80]">
-                  <Brain className="h-3.5 w-3.5" /> com IA
-                </span>
-              </div>
-              <div className="flex h-36 items-end gap-[9px] pt-4" data-rv style={atraso(300)} aria-hidden>
-                {BARRAS_REPASSES.map((alt, i) => (
-                  <span
-                    key={i}
-                    className="ln-barra w-full rounded-t-lg"
-                    style={{
-                      height: `${alt}%`,
-                      "--rv-delay": `${i * 70}ms`,
-                      background:
-                        i === BARRAS_REPASSES.length - 1
-                          ? "linear-gradient(180deg,#9ac1f4,#24058D)"
-                          : "linear-gradient(180deg,rgba(154,193,244,.75),rgba(18,62,125,.9))",
-                    } as React.CSSProperties}
-                  />
-                ))}
-              </div>
-
-              {/* agenda de hoje */}
-              <div className="mt-6 rounded-2xl border border-white/10 bg-[#0b1424]/80 p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <CalendarCheck className="h-5 w-5 text-[#9ac1f4]" />
-                    <span className="text-sm font-black text-white">Agenda de hoje</span>
-                  </div>
-                  <span className="rounded-full bg-[#9ac1f4]/10 px-2.5 py-1 text-[11px] font-black text-[#9ac1f4]">
-                    exemplo
-                  </span>
-                </div>
-                <ul className="space-y-3">
-                  {AGENDA_HOJE.map((item) => (
-                    <li key={item.hora} className="flex items-center gap-3.5">
-                      <span className="w-11 shrink-0 text-xs font-black text-white/80">{item.hora}</span>
-                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: item.cor }} aria-hidden />
-                      <span className="truncate text-sm font-semibold text-white/70">{item.paciente}</span>
-                      <MessageCircle className="ml-auto h-4 w-4 shrink-0 text-white/35" />
+              {/* diferenciais */}
+              <div className="bl-largura pb-12 lg:pb-16">
+                <ul className="bl-faixa" aria-label="Diferenciais da BION">
+                  {DIFERENCIAIS.map((d) => (
+                    <li key={d}>
+                      <BadgeCheck
+                        className="h-4 w-4 text-[var(--bl-azul-icone)]"
+                        aria-hidden
+                      />
+                      {d}
                     </li>
                   ))}
                 </ul>
               </div>
-            </div>
+            </section>
 
-            {/* chip flutuante */}
-            <div
-              className="ln-float absolute -right-4 -top-6 hidden items-center gap-2.5 rounded-2xl border border-white/15 bg-[#0f1b31]/95 px-4 py-3 shadow-2xl backdrop-blur md:flex"
-              style={{ animationDelay: "-2s" }}
-              aria-hidden
-            >
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#16a34a]/15 text-[#4ade80]">
-                <Wallet className="h-5 w-5" />
-              </span>
-              <div className="text-left">
-                <div className="text-sm font-black text-white">Consulta confirmada</div>
-                <div className="text-[11px] font-semibold text-white/50">lembrete automático enviado</div>
+            {/* ===================== COMO FUNCIONA ===================== */}
+            <section id="como-funciona" className="scroll-mt-20 py-12 lg:py-20">
+              <div className="bl-largura">
+                <Cabecalho
+                  etiqueta="Como funciona"
+                  claro="Três passos."
+                  forte="Zero burocracia."
+                />
+                <div className="grid gap-3 sm:grid-cols-3 lg:gap-4">
+                  {PASSOS.map((p) => (
+                    <section
+                      key={p.n}
+                      className={`bp2-cor ${p.cor}`}
+                      aria-labelledby={`bl-passo-${p.n}`}
+                    >
+                      <h3
+                        id={`bl-passo-${p.n}`}
+                        className="bp2-cor-titulo bp2-t-cor"
+                      >
+                        Passo {p.n} · {p.titulo}
+                      </h3>
+                      <p className="bp2-barra-esq bp2-cor-texto mt-2.5">
+                        {p.texto}
+                      </p>
+                      <span className="bp2-numero-grande mt-auto pt-4">
+                        {p.n}
+                      </span>
+                      <span className="bp2-recorte">
+                        <button
+                          type="button"
+                          onClick={irParaCadastroPaciente}
+                          aria-label={`${p.titulo}: começar agora`}
+                          title="Começar agora"
+                          className="bp2-seta grid h-10 w-10 place-items-center rounded-full"
+                        >
+                          <ArrowUpRight
+                            className="h-[1.05rem] w-[1.05rem]"
+                            aria-hidden
+                          />
+                        </button>
+                      </span>
+                    </section>
+                  ))}
+                </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
+            </section>
 
-      {/* ===================== FAQ ===================== */}
-      <section id="faq" className="scroll-mt-20 bg-[#f2f6fc]">
-        <div className="mx-auto max-w-3xl px-5 py-20 lg:px-8 lg:py-28">
-          <div data-rv="suave" className="mb-12 text-center">
-            <span className="inline-block rounded-full bg-[#24058D]/10 px-4 py-1.5 text-xs font-black tracking-[0.18em] text-[#24058D]">
-              DÚVIDAS FREQUENTES
-            </span>
-            <h2 className="mt-5 text-3xl font-black leading-tight tracking-tight sm:text-4xl">
-              Perguntas, <span className="ln-grad-marca">respondidas</span>.
-            </h2>
-          </div>
+            {/* ===================== CONFIANÇA ===================== */}
+            <section className="pb-12 lg:pb-20" aria-label="Segurança">
+              <div className="bl-largura grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+                {PILARES_CONFIANCA.map((p) => (
+                  <div key={p.titulo} className="bl-cartao p-4 lg:p-5">
+                    <span className="bl-icone">
+                      <p.icone className="h-5 w-5" aria-hidden />
+                    </span>
+                    <h3 className="mt-4 text-[15px]">{p.titulo}</h3>
+                    <p className="bl-texto-2 mt-1 text-[13px] leading-relaxed">
+                      {p.texto}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
 
-          <div data-rv="suave" style={atraso(120)} className="space-y-4">
-            {FAQ.map((f) => (
-              <details key={f.pergunta} className="ln-faq group rounded-2xl border border-[#24058D]/10 bg-white p-5 shadow-sm">
-                <summary className="ln-faq-sum flex items-center justify-between gap-4 text-base font-black">
-                  {f.pergunta}
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#24058D]/10 text-[#24058D]">
-                    <ChevronDown className="ln-faq-seta h-5 w-5" />
+            {/* ===================== PACIENTES ===================== */}
+            <section id="pacientes" className="scroll-mt-20 py-12 lg:py-20">
+              <div className="bl-largura">
+                <Cabecalho
+                  etiqueta="Para você, paciente"
+                  claro="Toda a consulta,"
+                  forte="na palma da mão."
+                  texto="Da escolha do horário à receita assinada, tudo acontece em um lugar só — sem ligar para clínicas e sem esperar semanas por um retorno."
+                />
+                <div className="grid items-start gap-4 lg:grid-cols-[1fr_380px] lg:gap-6">
+                  <div className="space-y-3">
+                    {BENEFICIOS_PACIENTE.map((b) => (
+                      <div
+                        key={b.titulo}
+                        className="bl-cartao flex gap-4 p-4 lg:p-5"
+                      >
+                        <span className="bl-icone">
+                          <b.icone className="h-5 w-5" aria-hidden />
+                        </span>
+                        <div>
+                          <h3 className="text-[16px]">{b.titulo}</h3>
+                          <p className="bl-texto-2 mt-1 text-[14px] leading-relaxed">
+                            {b.texto}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={irParaCadastroPaciente}
+                        className="bl-botao bl-botao-azul"
+                      >
+                        Criar conta grátis
+                        <Seta />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* conversa de exemplo (balões do app) */}
+                  <div className="bl-cartao overflow-hidden" aria-hidden>
+                    <div className="flex items-center gap-3 border-b border-[var(--bp2-divisor)] px-4 py-3.5">
+                      <span className="bp2-avatar relative grid h-10 w-10 place-items-center rounded-full text-[13px]">
+                        AB
+                        <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--bl-ponto-anel)] bg-[var(--bl-verde)]" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 text-[14px]">
+                          Dra. Exemplo
+                          <span className="rounded-full bg-[var(--bl-ambar-fundo)] px-2 py-0.5 text-[10px] text-[var(--bl-ambar-texto)]">
+                            Exemplo
+                          </span>
+                        </div>
+                        <div className="bl-texto-2 text-[11px]">
+                          Médica com CRM verificado • Ilustrativo
+                        </div>
+                      </div>
+                      <span className="bp2-mais ml-auto grid h-9 w-9 place-items-center rounded-full">
+                        <Video className="h-4 w-4" />
+                      </span>
+                    </div>
+                    <div className="space-y-2.5 px-4 py-5">
+                      <p className="bl-balao bl-balao-pac">
+                        Doutora, boa noite! Minha receita acabou — dá pra
+                        renovar por vídeo?
+                      </p>
+                      <p className="bl-balao bl-balao-med">
+                        Boa noite! Sim, dá sim. Tenho horário amanhã às 10h — já
+                        deixo reservado pra você.
+                      </p>
+                      <p className="bl-balao bl-balao-pac">
+                        Perfeito, obrigada! 🙏
+                      </p>
+                    </div>
+                    <div className="mx-4 mb-4 flex items-center gap-3 rounded-[0.9rem] bg-[var(--bl-item)] px-3 py-2.5">
+                      <span className="bl-icone bl-icone-p">
+                        <FileText className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px]">Receita renovada</div>
+                        <div className="bl-texto-2 text-[11px]">
+                          assinada eletronicamente
+                        </div>
+                      </div>
+                      <span className="text-[11px] text-[var(--bl-verde)]">Pronta</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* ===================== MÉDICOS ===================== */}
+            <section id="medicos" className="scroll-mt-20 py-12 lg:py-20">
+              <div className="bl-largura grid items-start gap-6 lg:grid-cols-[1.05fr_.95fr] lg:gap-10">
+                <div>
+                  <Cabecalho
+                    etiqueta="Para médicos"
+                    claro="Seu consultório,"
+                    forte="sem limite de endereço."
+                    texto="Atenda de onde estiver com agenda própria, repasse transparente e um copiloto de IA ao seu lado na prescrição."
+                  />
+                  <ul className="space-y-2.5">
+                    {BENEFICIOS_MEDICO.map((item) => (
+                      <li
+                        key={item}
+                        className="bl-cartao flex items-center gap-3 px-4 py-3"
+                      >
+                        <BadgeCheck
+                          className="h-5 w-5 shrink-0 text-[var(--bl-azul-icone)]"
+                          aria-hidden
+                        />
+                        <span className="text-[14px] leading-snug">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-7 flex flex-wrap items-center gap-4">
+                    <a
+                      href={WHATSAPP_MEDICOS}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bl-botao bl-botao-azul"
+                    >
+                      Quero atender na BION
+                      <Seta />
+                    </a>
+                    <Link
+                      href="/termos-medico"
+                      className="bl-texto-2 text-[14px] underline decoration-[var(--bl-sublinhado)] underline-offset-4 hover:text-[var(--bl-azul-icone)]"
+                    >
+                      Termos do médico
+                    </Link>
+                  </div>
+                </div>
+
+                {/* painel do médico de exemplo (padrão bm-cfg escuro) */}
+                <div className="space-y-3" aria-hidden>
+                  <div className="bl-cartao p-4 lg:p-5">
+                    <div className="mb-4 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <span className="bl-icone">
+                          <TrendingUp className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <div className="text-[14px]">
+                            Movimento de repasses
+                          </div>
+                          <div className="bl-texto-2 text-[11px]">
+                            dados de exemplo
+                          </div>
+                        </div>
+                      </div>
+                      <span className="bl-cfg-chip inline-flex items-center gap-1">
+                        <Brain className="h-3.5 w-3.5" /> com IA
+                      </span>
+                    </div>
+                    <div className="bl-barras">
+                      {BARRAS_REPASSES.map((alt, i) => (
+                        <span key={i} style={{ height: `${alt}%` }} />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="bl-cartao p-4 lg:p-5">
+                    <div className="mb-3 flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <CalendarCheck className="h-5 w-5 text-[var(--bl-azul-icone)]" />
+                        <span className="text-[14px]">Agenda de hoje</span>
+                      </div>
+                      <span className="bl-cfg-chip">exemplo</span>
+                    </div>
+                    <ul className="space-y-2">
+                      {AGENDA_HOJE.map((item) => (
+                        <li key={item.hora} className="bl-cfg-linha">
+                          <span className="bl-cfg-hora">{item.hora}</span>
+                          <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--bp2-texto-2)]">
+                            {item.paciente}
+                          </span>
+                          <span className="text-[11px] text-[var(--bl-verde)]">
+                            {item.estado}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* ===================== DÚVIDAS ===================== */}
+            <section id="faq" className="scroll-mt-20 py-12 lg:py-20">
+              <div className="bl-largura">
+                <div className="mx-auto max-w-3xl">
+                  <Cabecalho
+                    etiqueta="Dúvidas frequentes"
+                    claro="Perguntas,"
+                    forte="respondidas."
+                    centro
+                  />
+                  <div className="space-y-2.5">
+                    {FAQ.map((f) => (
+                      <details
+                        key={f.pergunta}
+                        className="bl-duvida bl-cartao px-4 py-3.5 lg:px-5"
+                      >
+                        <summary className="flex items-center justify-between gap-4 text-[15px]">
+                          {f.pergunta}
+                          <span className="bl-duvida-seta bp2-seta grid h-8 w-8 shrink-0 place-items-center rounded-full">
+                            <Plus className="h-4 w-4" aria-hidden />
+                          </span>
+                        </summary>
+                        <p className="bl-texto-2 pt-3 text-[14px] leading-relaxed">
+                          {f.resposta}
+                        </p>
+                      </details>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* ===================== CHAMADA FINAL ===================== */}
+            <section className="pb-12 lg:pb-20">
+              <div className="bl-largura">
+                <div className="bl-final px-6 py-10 text-center lg:px-10 lg:py-16">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-white/45 px-3.5 py-1.5 text-[12px]">
+                    <Heart className="h-3.5 w-3.5" aria-hidden />
+                    Saúde que cabe na sua rotina
                   </span>
-                </summary>
-                <p className="ln-faq-corpo pt-3 leading-relaxed text-[#0a1f44]/70">{f.resposta}</p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ===================== CTA FINAL ===================== */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#24058D] via-[#123e7d] to-[#0b1424]">
-        <div
-          className="ln-aura"
-          aria-hidden
-          style={{
-            width: 480,
-            height: 480,
-            left: "50%",
-            top: "-30%",
-            transform: "translateX(-50%)",
-            background:
-              "radial-gradient(circle at 50% 50%, rgba(154,193,244,.4), transparent 70%)",
-            animationDuration: "18s",
-          }}
-        />
-        <div className="ln-grade opacity-60" aria-hidden />
-
-        <div className="relative mx-auto max-w-3xl px-5 py-24 text-center lg:py-32">
-          <div data-rv="suave" className="space-y-7">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-bold text-white backdrop-blur">
-              <Heart className="h-4 w-4 text-[#9ac1f4]" />
-              Saúde que cabe na sua rotina
-            </span>
-            <h2 className="text-4xl font-black leading-[1.08] tracking-tight text-white sm:text-5xl">
-              Comece agora.{" "}
-              <span className="ln-grad">Leva menos que uma consulta.</span>
-            </h2>
-            <p className="mx-auto max-w-xl text-lg leading-relaxed text-white/70">
-              Crie sua conta grátis — como paciente para consultar em minutos,
-              ou como médico para atender de qualquer lugar.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-              <button type="button" onClick={irParaEntrar} className="ln-botao ln-botao-branco ln-brilho group !px-9 !py-4 !text-base">
-                Sou paciente
-                <ArrowRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1.5" />
-              </button>
-              <button type="button" onClick={irParaEntrar} className="ln-botao ln-botao-glass !px-8 !py-4 !text-base">
-                <Stethoscope className="h-5 w-5 text-[#9ac1f4]" />
-                Sou médico
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===================== FOOTER ===================== */}
-      <footer className="bg-[#0b1424]">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-5 py-10 sm:flex-row lg:px-8">
-          <div className="flex items-center gap-4">
-            <span className="grid place-items-center rounded-2xl bg-white p-1.5 shadow-lg shadow-black/30">
-              <Logo size="sm" />
-            </span>
-            <div>
-              <div className="text-sm font-black text-white">BION</div>
-              <div className="text-xs font-semibold text-white/50">
-                © 2026 — Plataforma de tecnologia para telemedicina
+                  <h2 className="mt-5 text-[2rem] font-light leading-[1.1] tracking-[-0.02em] lg:text-[3rem]">
+                    Comece agora.{" "}
+                    <span className="font-normal">
+                      Leva menos que uma consulta.
+                    </span>
+                  </h2>
+                  <p className="bl-final-2 mx-auto mt-4 max-w-xl text-[15px] leading-relaxed lg:text-[17px]">
+                    Crie sua conta grátis — como paciente para consultar em
+                    minutos, ou como médico para atender de qualquer lugar.
+                  </p>
+                  <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={irParaCadastroPaciente}
+                      className="bl-botao bl-botao-escuro"
+                    >
+                      Sou paciente
+                      <Seta />
+                    </button>
+                    <a
+                      href={WHATSAPP_MEDICOS}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bl-botao bl-botao-contorno"
+                    >
+                      <Stethoscope className="h-[18px] w-[18px]" aria-hidden />
+                      Sou médico
+                    </a>
+                  </div>
+                </div>
               </div>
-              <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-white/40">
-                A BION é uma plataforma tecnológica de intermediação. As consultas são realizadas por médicos autônomos com CRM ativo, responsáveis técnicos pelo atendimento. Em caso de urgência ou emergência, ligue 192 (SAMU) ou procure um pronto-socorro.
-              </p>
+            </section>
+          </main>
+
+          {/* ===================== RODAPÉ ===================== */}
+          <footer className="border-t border-[var(--bp2-divisor)]">
+            <div className="bl-largura flex flex-col gap-6 py-10 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-start gap-4">
+                <Logo size="md" />
+                <div>
+                  <div className="text-[14px]">BION</div>
+                  <div className="bl-texto-2 text-[12px]">
+                    © 2026 — Plataforma de tecnologia para telemedicina
+                  </div>
+                  <p className="bl-texto-2 mt-1 max-w-xl text-[11px] leading-relaxed">
+                    A BION é uma plataforma tecnológica de intermediação. As
+                    consultas são realizadas por médicos autônomos com CRM
+                    ativo, responsáveis técnicos pelo atendimento. Em caso de
+                    urgência ou emergência, ligue 192 (SAMU) ou procure um
+                    pronto-socorro.
+                  </p>
+                </div>
+              </div>
+              <nav
+                className="bl-texto-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-[14px]"
+                aria-label="Links jurídicos"
+              >
+                <Link href="/termos-de-uso" className="hover:text-[var(--bl-azul-icone)]">
+                  Termos de uso
+                </Link>
+                <Link
+                  href="/politica-de-privacidade"
+                  className="hover:text-[var(--bl-azul-icone)]"
+                >
+                  Privacidade
+                </Link>
+                <Link href="/termos-medico" className="hover:text-[var(--bl-azul-icone)]">
+                  Termos do médico
+                </Link>
+              </nav>
             </div>
-          </div>
-          <nav className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-sm font-bold text-white/60" aria-label="Links jurídicos">
-            <a href="/termos-de-uso" className="transition hover:text-[#9ac1f4]">Termos de uso</a>
-            <a href="/politica-de-privacidade" className="transition hover:text-[#9ac1f4]">Privacidade</a>
-            <a href="/termos-medico" className="transition hover:text-[#9ac1f4]">Termos do médico</a>
+            <div className="bl-espaco-barra" aria-hidden />
+          </footer>
+
+          {/* ===================== BARRA DE BAIXO (celular) ===================== */}
+          <nav
+            aria-label="Atalhos da página"
+            className="bp2-barra bp2-barra-fixa"
+          >
+            <ul>
+              <li>
+                <a
+                  href="#inicio"
+                  aria-label="Início"
+                  className="bp2-barra-item"
+                >
+                  <LayoutGrid className="bp2-barra-icone" aria-hidden />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#pacientes"
+                  aria-label="Para pacientes"
+                  className="bp2-barra-item"
+                >
+                  <Heart className="bp2-barra-icone" aria-hidden />
+                </a>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={irParaCadastroPaciente}
+                  aria-label="Começar agora"
+                  className="bp2-barra-mais"
+                >
+                  <Plus className="bp2-barra-mais-icone" aria-hidden />
+                </button>
+              </li>
+              <li>
+                <a
+                  href="#medicos"
+                  aria-label="Para médicos"
+                  className="bp2-barra-item"
+                >
+                  <Stethoscope className="bp2-barra-icone" aria-hidden />
+                </a>
+              </li>
+              <li>
+                <a href="#faq" aria-label="Dúvidas" className="bp2-barra-item">
+                  <CircleHelp className="bp2-barra-icone" aria-hidden />
+                </a>
+              </li>
+            </ul>
           </nav>
         </div>
-      </footer>
+      </div>
     </div>
   );
 }

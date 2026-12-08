@@ -79,6 +79,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const conteudo = corta(d.conteudo, 6000);
       if (!conteudo) return Response.json({ erro: "Informe o conteúdo da receita nova." }, { status: 400 });
       const doc = await db.$transaction(async (tx) => {
+        // Médico com conta inativa (User ou PerfilMedico) não renova receita.
+        const erroMedico = await conferirMedicoAtivoNaTransacao(tx, medico.id);
+        if (erroMedico) throw erroHttp(409, erroMedico);
         const novo = await tx.documento.create({
           data: {
             tipo: "receita",

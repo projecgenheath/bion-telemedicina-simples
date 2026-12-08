@@ -33,7 +33,7 @@ function abaDaUrl(v: string | null): Aba {
  * O detalhe abre por ?repasse=ID (a Fila do Centro de Comando leva direto a ele)
  * e a aba mora em ?aba=: recarregar mantém onde a pessoa estava e o Voltar
  * devolve a aba/detalhe anterior.
- * Pagar é sempre pelo passo a passo do detalhe, nunca por gesto.
+ * Não há pagamento de repasse por aqui: o médico recebe só pelo Stripe.
  */
 export function RepassesModulo() {
   const params = useSearchParams();
@@ -88,11 +88,6 @@ export function RepassesModulo() {
   };
 
   const total = fechados.dados?.total ?? 0;
-  // Contagem do servidor (todos os repasses); a lista da tela para em 200.
-  const bloqueados = fechados.dados?.avisos
-    ? fechados.dados.avisos.semChave + fechados.dados.avisos.cnpjDivergente
-    : (fechados.dados?.repasses ?? []).filter((r) => !r.recebimento || r.recebimento.cnpjDivergente).length;
-
   return (
     <TelaModulo
       titulo="Repasses"
@@ -115,8 +110,7 @@ export function RepassesModulo() {
                 <>
                   <p className="ba-numero text-3xl">{brl(fechados.dados.totalLiquidoCentavos)}</p>
                   <p className="text-xs ba-texto-2">
-                    {total} {total === 1 ? "repasse fechado" : "repasses fechados"} aguardando pagamento
-                    {bloqueados ? ` · ${bloqueados} ${bloqueados === 1 ? "bloqueado" : "bloqueados"} (sem PIX ou CNPJ divergente)` : ""}
+                    {total} {total === 1 ? "repasse fechado" : "repasses fechados"} (histórico do modelo antigo)
                   </p>
                 </>
               ) : (
@@ -187,7 +181,7 @@ function AbaHoje({ r, agora }: { r: Recurso<RespostaPrevia>; agora: number }) {
         <Eye className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
         <p>
           <b>Prévia: nada foi fechado.</b> É o que entraria se o dia fosse fechado agora ({brl(soma)} em {previas.length}{" "}
-          {previas.length === 1 ? "médico" : "médicos"}).Esta é a prévia do modelo PIX antigo: desde 21/11 o médico recebe por transferência Stripe após a consulta realizada.
+          {previas.length === 1 ? "médico" : "médicos"}).Esta é a prévia do modelo antigo: desde 21/11 o médico recebe só por transferência Stripe após a consulta realizada.
         </p>
       </div>
       {previas.length === 0 ? (
@@ -202,8 +196,6 @@ function AbaHoje({ r, agora }: { r: Recurso<RespostaPrevia>; agora: number }) {
               status: "previa",
               totais: p.totais,
               itens: p.itens,
-              pix: p.recebimento ? { tipo: p.recebimento.pixTipo, chave: p.recebimento.pixChave } : null,
-              rec: p.recebimento,
               linhaExtra:
                 p.ajustesPendentesRestantesCentavos > 0
                   ? `${brl(p.ajustesPendentesRestantesCentavos)} em descontos ficam para os próximos repasses`
@@ -260,7 +252,6 @@ function AbaLista({ r, agora, tipo, onAbrir }: { r: Recurso<RespostaLista>; agor
 
 function paraCard(x: RepasseLista, agora: number): DadosCard {
   const pago = x.status === "pago";
-  const pix = pago ? x.pixUsado : x.recebimento;
   return {
     chave: x.id,
     medico: x.medico,
@@ -268,8 +259,6 @@ function paraCard(x: RepasseLista, agora: number): DadosCard {
     status: x.status,
     totais: x,
     itens: x.itens,
-    pix: pix ? { tipo: pix.pixTipo, chave: pix.pixChave } : null,
-    rec: x.recebimento,
     linhaExtra: pago
       ? `Pago ${quando(x.pagoEm, agora).toLowerCase()}${x.pagoPor ? ` por ${x.pagoPor}` : ""}`
       : x.fechadoEm

@@ -105,6 +105,13 @@ function Envolver({
   );
 }
 
+/** Nome do campo em minúsculas, preservando a unidade (mmHg, kg, cm). */
+function rotuloAvisoMedicao(rotulo: string): string {
+  const unidade = rotulo.match(/\s*\([^)]+\)\s*$/);
+  if (!unidade || unidade.index === undefined) return rotulo.toLocaleLowerCase("pt-BR");
+  return `${rotulo.slice(0, unidade.index).toLocaleLowerCase("pt-BR")}${unidade[0]}`;
+}
+
 function FormMedicao({
   campos,
   aoSalvar,
@@ -123,6 +130,7 @@ function FormMedicao({
   const iniciais = () =>
     Object.fromEntries(campos.map((c) => [c.id, c.valorAtual !== undefined ? String(c.valorAtual) : ""]));
   const [valores, setValores] = useState<Record<string, string>>(iniciais);
+  const [erro, setErro] = useState<{ id: string; texto: string } | null>(null);
 
   return (
     <div className="bp-glass bpp-animar p-5">
@@ -139,12 +147,22 @@ function FormMedicao({
               step={c.passo}
               placeholder={c.placeholder}
               value={valores[c.id] ?? ""}
-              onChange={(e) => setValores((v) => ({ ...v, [c.id]: e.target.value }))}
-              className="bp-entrada mt-1 w-full px-4 py-3 text-sm font-semibold"
+              aria-invalid={erro?.id === c.id || undefined}
+              aria-describedby={erro?.id === c.id ? `erro-medicao-${c.id}` : undefined}
+              onChange={(e) => {
+                setErro(null);
+                setValores((v) => ({ ...v, [c.id]: e.target.value }));
+              }}
+              className={`bp-entrada mt-1 w-full px-4 py-3 text-sm font-semibold${erro?.id === c.id ? " !border-red-600 dark:!border-red-400" : ""}`}
             />
           </label>
         ))}
       </div>
+      {erro ? (
+        <p id={`erro-medicao-${erro.id}`} role="alert" className="mt-3 text-xs font-semibold text-red-700 dark:text-red-300">
+          {erro.texto}
+        </p>
+      ) : null}
       <button type="button"
         onClick={async () => {
           if (enviando) return;
@@ -152,11 +170,16 @@ function FormMedicao({
           for (const c of campos) {
             const n = Number((valores[c.id] ?? "").replace(",", "."));
             if (!valores[c.id] || !Number.isFinite(n) || n < c.min || n > c.max) {
-              toast.error(`Confira ${c.rotulo.toLowerCase()} (entre ${c.min} e ${c.max}).`);
+              // Aviso no próprio formulário: o toast no topo cobria o título da tela.
+              setErro({
+                id: c.id,
+                texto: `Confira ${rotuloAvisoMedicao(c.rotulo)} (entre ${c.min} e ${c.max}).`,
+              });
               return;
             }
             nums.push(n);
           }
+          setErro(null);
           // M1: em falha os valores digitados continuam no formulário.
           if (await aoSalvar(nums)) setValores(iniciais());
         }}

@@ -69,6 +69,7 @@ model User {
   evolucoesComoMedico        Evolucao[]         @relation("EvolucaoMedico")
   evolucoesComoPaciente      Evolucao[]         @relation("EvolucaoPaciente")
   atalhoMedico               AtalhoMedico?
+  preferencia                PreferenciaUsuario?
 }
 
 model Sessao {
@@ -125,6 +126,10 @@ model PerfilMedico {
   genero              String? // Feminino | Masculino | Outro | Prefiro não informar (CHECK no banco)
   telefone            String  @default("")
   cnpj                String  @default("") // 14 caracteres normalizados (numérico ou alfanumérico); "" = não informado
+  /// CPF do médico (cadastro público, dez/2026), "000.000.000-00"; "" = não informado.
+  cpf                 String  @default("")
+  /// RQE (Registro de Qualificação de Especialista), opcional.
+  rqe                 String  @default("")
 
   // 20261103f: índice ÚNICO parcial em stripeAccountId (NOT NULL e <> ''),
   // só no SQL (o Prisma não descreve índice parcial). Não adicionar @@unique
@@ -146,6 +151,19 @@ model AtalhoMedico {
   atualizadoEm    DateTime @updatedAt
 }
 
+/// Preferências da CONTA (qualquer papel) que antes ficavam só no aparelho:
+/// tema, densidade, tour visto e, para o médico, os parâmetros da grade da
+/// agenda (início, fim, duração, intervalo e pausa diária). JSONB com chaves
+/// fixas, validadas no servidor (src/lib/preferencias-conta-logica.ts).
+/// Migração 20261208d — não aplicada até o ok do Alisson. Acesso só pelo
+/// servidor (/api/conta/preferencias), cada usuário só a própria linha.
+model PreferenciaUsuario {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dados        Json     @default("{}")
+  atualizadoEm DateTime @default(now()) @db.Timestamptz(3)
+}
+
 model PerfilPaciente {
   id             String  @id @default(cuid())
   userId         String  @unique
@@ -165,6 +183,14 @@ model PerfilPaciente {
   estadoCivil    String  @default("")
   comorbidades   String  @default("[]") // JSON string[]
   foto           String? // data URL (avatar do app do paciente)
+  /// Endereço do cadastro (dez/2026). Migração: supabase/migrations/20261208140000_20261208c_cadastro_completo.sql
+  cep            String  @default("") // "00000-000"
+  logradouro     String  @default("")
+  numero         String  @default("")
+  complemento    String  @default("")
+  bairro         String  @default("")
+  cidade         String  @default("")
+  uf             String  @default("") // sigla (GO, SP…)
 }
 
 // Histórico de medidas do paciente (app imersivo, seção 2).

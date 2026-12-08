@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { salvarPreferenciaConta } from "@/lib/preferencias-conta";
 
 /**
  * Preferências visuais do admin (sem efeitos: useSyncExternalStore).
@@ -63,6 +64,8 @@ export function useTemaAdmin() {
   const definir = useCallback((novo: Tema) => {
     document.documentElement.classList.toggle("dark", novo === "escuro");
     gravar(CHAVE_TEMA, novo);
+    // Também na conta (vale em qualquer aparelho logado).
+    void salvarPreferenciaConta("tema", novo);
   }, []);
   return { tema, definir };
 }
@@ -99,7 +102,10 @@ export function useDensidadeAdmin() {
   const salva = useSyncExternalStore(assinarArmazenamento, () => ler(CHAVE_DENSIDADE), () => null);
   const densidade: DensidadeAdmin =
     salva === "compacta" || salva === "confortavel" ? salva : largo ? "compacta" : "confortavel";
-  const definir = useCallback((d: DensidadeAdmin) => gravar(CHAVE_DENSIDADE, d), []);
+  const definir = useCallback((d: DensidadeAdmin) => {
+    gravar(CHAVE_DENSIDADE, d);
+    void salvarPreferenciaConta("densidadeAdmin", d);
+  }, []);
   return { densidade, definir };
 }
 

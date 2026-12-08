@@ -262,6 +262,8 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
     emitirDocumento(
       {
         tipo: "receita",
+        // O servidor só deixa emitir receita/atestado se esta consulta já começou.
+        consultaId: idSala ?? undefined,
         titulo,
         medico: sessao.nome,
         paciente: contraparteNome,
@@ -308,6 +310,8 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
     emitirDocumento(
       {
         tipo: "atestado",
+        // O servidor só deixa emitir receita/atestado se esta consulta já começou.
+        consultaId: idSala ?? undefined,
         titulo,
         medico: sessao.nome,
         paciente: contraparteNome,
@@ -331,6 +335,8 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
     emitirDocumento(
       {
         tipo: "exame_solicitado",
+        // O servidor só deixa emitir receita/atestado se esta consulta já começou.
+        consultaId: idSala ?? undefined,
         titulo,
         medico: sessao.nome,
         paciente: contraparteNome,

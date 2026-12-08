@@ -11,6 +11,7 @@ import { notasReais } from "./notas-medico";
 import type { Prisma } from "@prisma/client";
 import type { UsuarioSessao } from "./auth";
 import { whereArquivosVisiveis } from "./arquivos-acesso";
+import { CONSULTA_ABRE_HISTORICO, idsPacientesVinculados } from "./vinculo-medico-paciente";
 import { arquivoParaAdmin, auditoriaParaAdmin } from "@/lib/mascara-admin";
 import { alturaCanonica, pesoCanonico } from "@/lib/medidas-paciente";
 import { dataNascimentoParaIso, idadeDeNascimento } from "@/lib/idade";
@@ -107,13 +108,11 @@ export function slugEmail(nome: string, dominio: string): string {
 /* Carregamento filtrado por papel (bootstrap / estado fresco)         */
 /* ------------------------------------------------------------------ */
 
+// Vínculo médico ↔ paciente (03/12/2026): só consulta PAGA e não cancelada
+// abre o histórico (pacientes, documentos e arquivos do paciente). Regra em
+// lib/vinculo-medico-paciente-logica.ts.
 async function idsPacientesDoMedico(medicoId: string): Promise<string[]> {
-  const rows = await db.consulta.findMany({
-    where: { medicoId },
-    select: { pacienteId: true },
-    distinct: ["pacienteId"],
-  });
-  return rows.map((r) => r.pacienteId);
+  return idsPacientesVinculados(medicoId);
 }
 
 /* ------------------------------------------------------------------ */
@@ -399,6 +398,14 @@ function mascararCpf(cpf: string): string {
   return `***.***.***-${d.slice(-2)}`;
 }
 
+/** Médico: telefone com só os 2 últimos dígitos ("(**) *****-**21"), como o CPF (***.***.***-XX). */
+export function mascararTelefoneMedico(tel: string): string {
+  const d = tel.replace(/\D/g, "");
+  if (!d) return "";
+  if (d.length < 4) return "***";
+  return `(**) *****-**${d.slice(-2)}`;
+}
+
 /** Admin: CPF com só os dígitos do meio ("***.456.789-**"). */
 export function mascararCpfAdmin(cpf: string): string {
   const d = cpf.replace(/\D/g, "");
@@ -417,7 +424,7 @@ export function mascararTelefoneAdmin(tel: string): string {
 
 /**
  * Wire de paciente na listagem.
- * `mascarar: true` (médico) omite e-mail e mascara CPF — P2 minimização de PII.
+ * `mascarar: true` (médico) omite e-mail e mascara CPF e telefone (2 finais) — P2 minimização de PII.
  * A data de nascimento vai para o médico: a lista dele já vem restrita aos
  * pacientes vinculados (idsPacientesDoMedico), e o dado é clínico (idade exata).
  */
@@ -433,7 +440,7 @@ export function pacienteWire(p: UserComPerfilPaciente, opts?: { mascarar?: boole
     id: p.id,
     nome: p.nome,
     email: opts?.mascarar ? "" : p.email,
-    telefone: admin ? mascararTelefoneAdmin(telefone) : telefone,
+    telefone: admin ? mascararTelefoneAdmin(telefone) : opts?.mascarar ? mascararTelefoneMedico(telefone) : telefone,
     cpf: opts?.mascarar ? mascararCpf(cpf) : admin ? mascararCpfAdmin(cpf) : cpf,
     idade: p.perfilPaciente ? idadeDoPerfil(p.perfilPaciente) : 0,
     /** M4: "YYYY-MM-DD" (dia de calendário) ou null. Também vai para o médico vinculado. Admin: null (só o ano). */
@@ -547,9 +554,15 @@ export async function carregarDados(usuario: UsuarioSessao) {
       // P2: admin não baixa agenda infinita no bootstrap
       ...(souAdmin ? { take: 500 } : {}),
     }),
-    // Diretório de médicos: paciente/médico só veem ativos; admin vê todos
+    // Diretório de médicos: paciente/médico só veem ativos; admin vê todos.
+    // O médico também recebe o PRÓPRIO perfil mesmo "pendente" (cadastro
+    // público em análise), para o app dele mostrar o aviso de aprovação.
     db.perfilMedico.findMany({
-      ...(souAdmin ? {} : { where: { status: "ativo" as const } }),
+      ...(souAdmin
+        ? {}
+        : souMedico
+          ? { where: { OR: [{ status: "ativo" as const }, { userId: usuario.id }] } }
+          : { where: { status: "ativo" as const } }),
       include: { user: { select: { id: true, nome: true } } },
     }),
     // P2: pacientes só no escopo do papel (admin=todos, médico=vinculados, paciente=[])
@@ -574,7 +587,7 @@ export async function carregarDados(usuario: UsuarioSessao) {
       where: souPaciente
         ? { usuarioId: usuario.id }
         : souMedico
-          ? { consulta: { medicoId: usuario.id } }
+          ? { consulta: { medicoId: usuario.id, ...CONSULTA_ABRE_HISTORICO } }
           : {},
       include: { consulta: { include: { medico: { select: { nome: true } } } } },
       orderBy: { updatedAt: "desc" },

@@ -1,11 +1,8 @@
-import { cnpjDoRepasse } from "@/lib/anonimizar-medico-logica";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { exigirPapel, registrarAudit } from "@/lib/server/auth";
 import { ok, falha } from "@/lib/server/http";
 import {
-  chaveTrocadaRecente,
-  cnpjDivergente,
   competenciaPadraoParaFechar,
   fecharRepasse,
   previaDoDia,
@@ -15,31 +12,14 @@ const STATUS_FILTRO = ["fechado", "pago"];
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 const LIMITE = 200;
 
-type Pix = { pixTipo: string; pixChave: string; titularTipo: string; titularNome: string; titularDocumento: string; criadoEm: Date; atualizadoEm: Date } | null;
-
-/** Dados de recebimento completos: só o admin vê (o GET do médico mascara). */
-function recebimentoAdmin(pix: Pix, agora: Date, cnpjPerfil: string | null | undefined) {
-  if (!pix) return null;
-  return {
-    pixTipo: pix.pixTipo,
-    pixChave: pix.pixChave,
-    titularTipo: pix.titularTipo,
-    titularNome: pix.titularNome,
-    titularDocumento: pix.titularDocumento,
-    atualizadoEm: pix.atualizadoEm.toISOString(),
-    chaveTrocadaRecente: chaveTrocadaRecente(pix, agora),
-    /** Titular PJ com CNPJ diferente do perfil atual: o pagamento é recusado. */
-    cnpjDivergente: cnpjDivergente(pix, cnpjPerfil),
-  };
-}
-
 /**
  * GET /api/admin/repasses
  *   ?status=fechado (padrão) | pago | todos
  *   ?de=AAAA-MM-DD&ate=AAAA-MM-DD  (competência)
  *   ?medicoId=...
  *   ?previa=1  → em vez da lista, a prévia de hoje de cada médico
- * Só ADMIN. Traz o CNPJ do médico e a chave PIX completa.
+ * Só ADMIN. Traz o CNPJ do médico. Sem PIX: o repasse é só pelo Stripe, e esta
+ * rota não devolve chave, titular nem comprovante.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -55,7 +35,6 @@ export async function GET(req: NextRequest) {
           id: true,
           nome: true,
           perfilMedico: { select: { cnpj: true } },
-          dadosRecebimento: true,
         },
         orderBy: { nome: "asc" },
       });
@@ -67,7 +46,6 @@ export async function GET(req: NextRequest) {
           medicoId: m.id,
           medico: m.nome,
           cnpj: m.perfilMedico?.cnpj || null,
-          recebimento: recebimentoAdmin(m.dadosRecebimento, agora, m.perfilMedico?.cnpj),
           competencia: p.competencia,
           corte: p.corte,
           itens: p.itens.length,
@@ -92,7 +70,7 @@ export async function GET(req: NextRequest) {
       ...(Object.keys(competencia).length ? { competencia } : {}),
     };
 
-    const [total, soma, rows, avisos] = await Promise.all([
+    const [total, soma, rows] = await Promise.all([
       db.repasse.count({ where }),
       db.repasse.aggregate({ where, _sum: { liquidoCentavos: true } }),
       db.repasse.findMany({
@@ -103,51 +81,21 @@ export async function GET(req: NextRequest) {
           _count: { select: { itens: true } },
           pagoPor: { select: { nome: true } },
           medico: {
-            select: { nome: true, perfilMedico: { select: { cnpj: true } }, dadosRecebimento: true },
+            select: { nome: true, perfilMedico: { select: { cnpj: true } } },
           },
         },
       }),
-      // A lista devolve no máximo 200; os avisos que decidem o pagamento
-      // (sem chave, CNPJ divergente, chave recém-trocada) precisam contar
-      // TODOS os repasses do filtro, senão o topo soma tudo e o alerta não.
-      status === "pago"
-        ? Promise.resolve(null)
-        : db.repasse
-            .findMany({
-              where,
-              select: {
-                medico: {
-                  select: { perfilMedico: { select: { cnpj: true } }, dadosRecebimento: true },
-                },
-              },
-            })
-            .then((todos) => {
-              let semChave = 0;
-              let cnpjDivergenteTotal = 0;
-              let chaveTrocadaTotal = 0;
-              for (const r of todos) {
-                const pix = r.medico.dadosRecebimento;
-                if (!pix) {
-                  semChave++;
-                  continue;
-                }
-                if (chaveTrocadaRecente(pix, agora)) chaveTrocadaTotal++;
-                if (cnpjDivergente(pix, r.medico.perfilMedico?.cnpj)) cnpjDivergenteTotal++;
-              }
-              return { semChave, cnpjDivergente: cnpjDivergenteTotal, chaveTrocadaRecente: chaveTrocadaTotal };
-            }),
     ]);
 
     return ok({
       total,
       totalLiquidoCentavos: soma._sum.liquidoCentavos ?? 0,
       competenciaPadraoParaFechar: competenciaPadraoParaFechar(agora),
-      avisos: avisos ?? undefined,
       repasses: rows.map((r) => ({
         id: r.id,
         medicoId: r.medicoId,
         medico: r.medico.nome,
-        cnpj: cnpjDoRepasse(r.medico.perfilMedico?.cnpj, r.pixTitularDocumento),
+        cnpj: r.medico.perfilMedico?.cnpj || null,
         competencia: r.competencia,
         status: r.status,
         brutoCentavos: r.brutoCentavos,
@@ -161,9 +109,6 @@ export async function GET(req: NextRequest) {
         fechadoEm: r.fechadoEm?.toISOString() ?? null,
         pagoEm: r.pagoEm?.toISOString() ?? null,
         pagoPor: r.pagoPor?.nome ?? null,
-        // pago: a chave usada (cópia); aberto: a chave atual do médico
-        pixUsado: r.status === "pago" ? { pixTipo: r.pixTipo, pixChave: r.pixChave, titularNome: r.pixTitularNome, titularDocumento: r.pixTitularDocumento } : null,
-        recebimento: r.status === "pago" ? null : recebimentoAdmin(r.medico.dadosRecebimento, agora, r.medico.perfilMedico?.cnpj),
       })),
     });
   } catch (erro) {

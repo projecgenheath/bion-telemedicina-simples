@@ -1,5 +1,6 @@
 import { BionProvider } from "@/lib/bion-store";
 import { ChamadaRecebida } from "@/components/bion/chamada/ChamadaRecebida";
+import { SincronizarPreferenciasConta } from "@/components/bion/SincronizarPreferenciasConta";
 
 /**
  * FASE 2 (auditoria front-end): o BionProvider agora vive NESTE grupo de
@@ -15,6 +16,8 @@ export default function LayoutComBion({ children }: { children: React.ReactNode 
     <BionProvider>
       {children}
       <ChamadaRecebida />
+      {/* Preferências da conta (tema, densidade, tour, grade da agenda): nuvem ↔ aparelho. */}
+      <SincronizarPreferenciasConta />
     </BionProvider>
   );
 }

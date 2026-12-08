@@ -6,7 +6,7 @@
  *
  * Este arquivo é só TEXTO e cálculo de exibição para a área do médico.
  * Quem cobra, retém e transfere de verdade é o servidor (parte do Admin,
- * financeiro.ts). A cobrança real continua travada (bloqueioChaveLive).
+ * financeiro.ts). Teste ou live vem das variáveis (src/lib/stripe-modo.ts).
  *
  * Cláusula 10.6 (opção de o médico não receber a parte das multas):
  * [A DEFINIR] no contrato — NÃO implementar sem o ok do Alisson.

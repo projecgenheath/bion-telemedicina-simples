@@ -56,12 +56,19 @@ export type SessaoNoApp = {
   erro?: string;
 };
 
+/** Segredo da sessão embutida (cs_test_… ou cs_live_…). Nunca a chave da API. */
 function segredoDeSessao(v: unknown): v is string {
-  return typeof v === "string" && v.startsWith("cs_test_") && v.includes("_secret_") && !v.includes("sk_") && v.length < 500;
+  return typeof v === "string" && /^cs_(test|live)_/.test(v) && v.includes("_secret_") && !v.includes("sk_") && v.length < 500;
 }
 
+/** Chave pública pk_test_ ou pk_live_. */
 function chavePublicaCliente(v: unknown): v is string {
-  return typeof v === "string" && /^pk_test_[A-Za-z0-9]+$/.test(v);
+  return typeof v === "string" && /^pk_(test|live)_[A-Za-z0-9]+$/.test(v);
+}
+
+/** Sessão e chave pública do mesmo modo (cs_live_ só com pk_live_). */
+export function mesmoModoSessaoChave(segredo: string, chave: string): boolean {
+  return segredo.startsWith("cs_live_") === chave.startsWith("pk_live_");
 }
 
 /** Abre (ou reaproveita) a sessão embutida. Só cartão. Não devolve URL. */
@@ -81,6 +88,7 @@ export async function abrirCheckoutStripe(alvo: string | AlvoCheckout): Promise<
     };
     const erro = typeof j.erro === "string" ? j.erro : "Não foi possível abrir o pagamento.";
     if (!r.ok || !segredoDeSessao(j.clientSecret) || !chavePublicaCliente(j.chavePublica)) return { erro };
+    if (!mesmoModoSessaoChave(j.clientSecret, j.chavePublica)) return { erro: "Não foi possível abrir o pagamento." };
     const conta = typeof j.conta === "string" && /^acct_[A-Za-z0-9]+$/.test(j.conta) ? j.conta : undefined;
     return { clientSecret: j.clientSecret, chavePublica: j.chavePublica, conta };
   } catch {

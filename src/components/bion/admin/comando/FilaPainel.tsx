@@ -16,7 +16,7 @@ const ORDEM: CategoriaFila[] = ["validacao", "espera_medico", "evolucao_pendente
  * anterior do médico em aberto, chamadas não
  * atendidas (toque recusado ou 3 tentativas expiradas, últimas 24 h), consultas sem
  * desfecho há mais de 24 h (abrem o "Corrigir desfecho"), reembolsos em
- * análise, repasses a pagar (com avisos PIX/CNPJ), chamados abertos e
+ * análise, repasses a pagar, chamados abertos e
  * eventos críticos de auditoria das últimas 24 h. Onde já existe decisão
  * (aprovar médico, reembolso, chamado, desfecho), o gesto resolve no card.
  * Pagar repasse não é gesto: o toque abre o módulo. Renovação, espera,

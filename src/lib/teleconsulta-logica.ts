@@ -449,3 +449,110 @@ export function pararTracks(...streams: (ComTracks | null | undefined)[]): numbe
   }
   return n;
 }
+
+/* ------------------------------------------------------------------ */
+/* Prazo da captura de câmera/microfone                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Prazos do getUserMedia (ms). O pedido pode ficar pendente para sempre:
+ * pedido de permissão aberto e nunca respondido, aparelho sem câmera nem
+ * microfone em alguns navegadores, dispositivo travado por outro app.
+ *  - `tentativaMs`: teto de cada degrau da escada de restrições;
+ *  - `totalMs`: teto da escada inteira (não vira 4 × tentativaMs);
+ *  - `negociarSemMidiaMs`: depois disso a sala anuncia a entrada e negocia
+ *    mesmo sem a mídia local (recvonly); a mídia que chegar depois entra
+ *    na conexão que já existe.
+ */
+export const PRAZOS_MIDIA = { tentativaMs: 12_000, totalMs: 15_000, negociarSemMidiaMs: 4_000 } as const;
+export type PrazosMidia = { tentativaMs: number; totalMs: number; negociarSemMidiaMs: number };
+
+/** Aviso da sala quando não há câmera nem microfone (o outro lado continua visível). */
+export const AVISO_SEM_MIDIA =
+  "Não foi possível acessar câmera e microfone. Você continua recebendo o vídeo e o áudio do outro participante; verifique as permissões de câmera e microfone.";
+
+/**
+ * Conexão P2P de pé (`status === "conectado"`) mas SEM nenhuma mídia chegando
+ * do outro lado (`remotoPronto` só vira true quando o RTCPeerConnection
+ * dispara `ontrack`, e um participante sem câmera/microfone entra recvonly e
+ * não envia track nenhuma). Nesse caso a tela não pode ficar em "Conectando…"
+ * nem "conectando mídia…": a chamada JÁ está conectada, o outro só não manda
+ * imagem/som. Se ele ligar a câmera depois (replaceTrack + renegociação), o
+ * `ontrack` dispara, `remotoPronto` vira true e o vídeo aparece.
+ */
+export function conectadoSemMidiaRemota(p: { status: string; remotoPronto: boolean; outroSaiu?: boolean }): boolean {
+  return p.status === "conectado" && !p.remotoPronto && !p.outroSaiu;
+}
+
+/** Texto da tela quando `conectadoSemMidiaRemota`: quem está sem câmera é a contraparte de `papel`. */
+export function textoSemMidiaRemota(papel: "medico" | "paciente"): { titulo: string; detalhe: string } {
+  return {
+    titulo: papel === "paciente" ? "O médico está sem câmera" : "O paciente está sem câmera",
+    detalhe: "A chamada está conectada, mas não está chegando imagem nem som de lá.",
+  };
+}
+
+export type ResultadoComPrazo<T> = { tipo: "ok"; valor: T } | { tipo: "erro"; erro: unknown } | { tipo: "prazo" };
+
+/**
+ * Espera a promessa até `ms`. Não cancela a promessa (getUserMedia não é
+ * cancelável): no "prazo", quem chamou decide o que fazer com ela depois.
+ */
+export function esperarComPrazo<T>(p: Promise<T>, ms: number): Promise<ResultadoComPrazo<T>> {
+  return new Promise((resolver) => {
+    let feito = false;
+    const timer = setTimeout(() => {
+      if (feito) return;
+      feito = true;
+      resolver({ tipo: "prazo" });
+    }, Math.max(0, ms));
+    p.then(
+      (valor) => {
+        if (feito) return;
+        feito = true;
+        clearTimeout(timer);
+        resolver({ tipo: "ok", valor });
+      },
+      (erro: unknown) => {
+        if (feito) return;
+        feito = true;
+        clearTimeout(timer);
+        resolver({ tipo: "erro", erro });
+      },
+    );
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Dedup dos sinais de controle (servidor, B9)                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * O sinal de controle repete um já gravado (mesma ação e mesma sessão)?
+ * Só "saiu"/"encerrada" são deduplicados: eles geram auditoria e valem
+ * fora da janela (um único por sessão). "entrei" NÃO entra na dedup — o
+ * cliente reanuncia a entrada (a cada 6 s, enquanto não conhece a sessão
+ * do outro) e responde ao "entrei" de uma sessão nova do outro lado com
+ * outro "entrei" da MESMA sessão. Com a dedup, esses reenvios eram
+ * engolidos (200 { duplicado: true }) e os dois lados nunca se achavam.
+ * `anteriores` são os payloads (JSON) dos controles já gravados por este
+ * usuário nesta consulta.
+ */
+export function controleDuplicado(
+  anteriores: readonly string[],
+  acao: string,
+  sessao: string,
+  papel: "PACIENTE" | "MEDICO",
+): boolean {
+  if (acao !== "saiu" && acao !== "encerrada") return false;
+  return anteriores.some((bruto) => {
+    try {
+      const p = JSON.parse(bruto) as { acao?: unknown; s?: unknown };
+      // "encerrada" do paciente é gravada como "saiu" (conversão na rota).
+      const acaoGravada = p.acao === "encerrada" && papel === "PACIENTE" ? "saiu" : p.acao;
+      return acaoGravada === acao && (typeof p.s === "string" ? p.s : "") === sessao;
+    } catch {
+      return false;
+    }
+  });
+}

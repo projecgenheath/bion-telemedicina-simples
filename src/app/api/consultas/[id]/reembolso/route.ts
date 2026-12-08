@@ -11,7 +11,8 @@ import { pedirReembolsoManual, prazoReembolsoManual, reembolsoManualWire } from 
  *
  * POST { justificativa } → paciente dono pede o reembolso. Regra de 20/10:
  *      aprovado NA HORA (status aprovado, sem análise do admin), integral e
- *      por PIX; as taxas do meio de pagamento ficam com o app.
+ *      no mesmo cartão (estorno no Stripe); as taxas do meio de pagamento
+ *      ficam com o app.
  *      Só com evento falta_paciente, pagamento confirmado e dentro de
  *      REEMBOLSO_MANUAL_PRAZO_DIAS depois da consulta. Um pedido por
  *      pagamento: se já houver (inclusive negado) → 409.

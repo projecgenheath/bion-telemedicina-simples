@@ -56,7 +56,10 @@ export function PagamentoNoApp({
   const router = useRouter();
   const caixa = useRef<HTMLDivElement>(null);
   const aoConcluir = useRef(onConcluido);
-  aoConcluir.current = onConcluido;
+  // Ref atualizada fora do render (regra react-hooks/refs).
+  useEffect(() => {
+    aoConcluir.current = onConcluido;
+  }, [onConcluido]);
   const [erro, setErro] = useState<string | null>(null);
   const [abrindo, setAbrindo] = useState(true);
   const chaveAlvo = JSON.stringify(alvo);

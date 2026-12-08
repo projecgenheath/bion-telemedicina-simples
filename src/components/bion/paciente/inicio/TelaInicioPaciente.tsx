@@ -55,7 +55,7 @@ export function Avatar({ nome, foto, tamanho = "md" }: { nome: string; foto?: st
   );
 }
 
-/** Botão preto redondo com seta, encaixado no recorte do canto do cartão. */
+/** Botão redondo com seta, no canto inferior direito e dentro do cartão. */
 function BotaoSeta({ rotulo, onClick }: { rotulo: string; onClick: () => void }) {
   return (
     <span className="bp2-recorte">

@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { UsuarioSessao } from "./auth";
 import { idCuid, isErro } from "./validar";
+import { CONSULTA_ABRE_HISTORICO } from "./vinculo-medico-paciente";
 
 /**
  * A3/A4 (auditoria 2026-09) — FONTE ÚNICA da regra de acesso a `Arquivo`.
@@ -14,12 +15,14 @@ import { idCuid, isErro } from "./validar";
  * - ADMIN: todos.
  * - PACIENTE: os que ele enviou OU destinados a ele (pacienteId).
  * - MÉDICO: os que ele enviou, OU enviados por um paciente com quem ele
- *   tem/teve consulta, OU destinados (pacienteId) a um paciente com quem ele
- *   tem/teve consulta — assim um 2º médico do mesmo paciente abre exames
- *   enviados a esse paciente por outro médico.
+ *   tem/teve consulta PAGA, OU destinados (pacienteId) a um paciente com quem
+ *   ele tem/teve consulta PAGA — assim um 2º médico do mesmo paciente abre
+ *   exames enviados a esse paciente por outro médico.
  * - Qualquer outro papel: nenhum.
  *
- * "Consulta" = qualquer status (mesma regra de idsPacientesDoMedico).
+ * "Consulta" = paga e não cancelada (decisão do Alisson, 03/12/2026: o
+ * médico lê o histórico só depois que o paciente paga). Mesma regra de
+ * idsPacientesDoMedico — ver lib/vinculo-medico-paciente-logica.ts.
  */
 export function whereArquivosVisiveis(
   usuario: Pick<UsuarioSessao, "id" | "role">,
@@ -30,7 +33,7 @@ export function whereArquivosVisiveis(
   }
   if (usuario.role === "MEDICO") {
     const pacienteDoMedico: Prisma.UserWhereInput = {
-      consultasComoPaciente: { some: { medicoId: usuario.id } },
+      consultasComoPaciente: { some: { medicoId: usuario.id, ...CONSULTA_ABRE_HISTORICO } },
     };
     return {
       OR: [
@@ -57,10 +60,10 @@ export async function podeAcessarArquivo(
   return row !== null;
 }
 
-/** O paciente informado é PACIENTE e tem/teve consulta com este médico? */
+/** O paciente informado é PACIENTE e tem/teve consulta PAGA (não cancelada) com este médico? */
 export async function pacienteVinculadoAoMedico(medicoId: string, pacienteId: string): Promise<boolean> {
   const c = await db.consulta.findFirst({
-    where: { medicoId, pacienteId, paciente: { role: "PACIENTE" } },
+    where: { medicoId, pacienteId, paciente: { role: "PACIENTE" }, ...CONSULTA_ABRE_HISTORICO },
     select: { id: true },
   });
   return c !== null;

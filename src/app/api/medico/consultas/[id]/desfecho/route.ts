@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { blocoFinanceiroDesfecho, modeloPlataformaAtivo } from "@/lib/server/financeiro";
 import { exigirPapel } from "@/lib/server/auth";
+import { recusarMedicoInativo } from "@/lib/server/medico-ativo";
 import { ok, falha } from "@/lib/server/http";
 import {
   consultaWire,
@@ -88,6 +89,8 @@ function rotuloDesfecho(ev: { tipo: string; motivo: string }) {
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const medico = await exigirPapel("MEDICO");
+    const inativo = await recusarMedicoInativo(medico.id);
+    if (inativo) return inativo;
     const { id } = await params;
     const r = await consultaDoMedico(id, medico.id);
     if ("erro" in r) return r.erro;
@@ -124,6 +127,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const medico = await exigirPapel("MEDICO");
+    const inativo = await recusarMedicoInativo(medico.id);
+    if (inativo) return inativo;
     const { id } = await params;
     const body = (await req.json().catch(() => null)) as { tipo?: string } | null;
     const tipo = body?.tipo as TipoPedido | undefined;

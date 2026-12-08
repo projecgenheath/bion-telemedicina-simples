@@ -67,7 +67,9 @@ describe("transferenciaAtiva", () => {
   test("plataforma ligada: ativa", () => expect(transferenciaAtiva(ENV)).toBe(true));
   test("modo direta legado: desligada (não pagar em dobro)", () => expect(transferenciaAtiva({ ...ENV, STRIPE_MODO_COBRANCA: "direta" })).toBe(false));
   test("chave do modelo desligada: não envia", () => expect(transferenciaAtiva({ ...ENV, BION_PAGAMENTO_RETIDO: "0" })).toBe(false));
-  test("chave live: desligada", () => expect(transferenciaAtiva({ ...ENV, STRIPE_SECRET_KEY: "sk_live_x" })).toBe(false));
+  test("chave live coerente: ativa (a trava antiga saiu)", () => expect(transferenciaAtiva({ ...ENV, STRIPE_SECRET_KEY: "sk_live_x", STRIPE_PUBLISHABLE_KEY: "pk_live_y" })).toBe(true));
+  test("chaves misturadas (sk_live + pk_test): desligada", () => expect(transferenciaAtiva({ ...ENV, STRIPE_SECRET_KEY: "sk_live_x", STRIPE_PUBLISHABLE_KEY: "pk_test_y" })).toBe(false));
+  test("live com moeda usd: desligada", () => expect(transferenciaAtiva({ ...ENV, STRIPE_SECRET_KEY: "sk_live_x", STRIPE_MOEDA: "usd" })).toBe(false));
   test("sem Stripe: desligada", () => expect(transferenciaAtiva({ ...ENV, BION_PAGAMENTO_STRIPE: "false" })).toBe(false));
 });
 

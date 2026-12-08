@@ -24,6 +24,10 @@ import {
   type LeituraStats,
   type Qualidade,
   pararTracks,
+  AVISO_SEM_MIDIA,
+  PRAZOS_MIDIA,
+  esperarComPrazo,
+  type PrazosMidia,
 } from "@/lib/teleconsulta-logica";
 import { registrarHoraServidor } from "@/components/bion/paciente/useRelogioSala";
 
@@ -215,7 +219,7 @@ export class ChamadaTeleconsulta {
   private readonly sinaisVistos = new ConjuntoLimitado(800);
   private candidatosVistos = new ConjuntoLimitado(400);
   private candidatosPendentes: CandidatoComSessao[] = [];
-  /** Controle/SDP que chegaram antes da mídia local resolver (ver processar). */
+  /** Controle/SDP que chegaram antes de liberar a negociação (mídia ou prazo; ver processar). */
   private sinaisAntesDaMidia: { tipo: string; env: Envelope; de: string }[] = [];
 
   private pc: RTCPeerConnection | null = null;
@@ -229,7 +233,17 @@ export class ChamadaTeleconsulta {
   private iceEmAndamento = false;
   private timerIce: ReturnType<typeof setTimeout> | null = null;
 
-  private midiaResolvida = false;
+  /**
+   * A sala pode anunciar a entrada e negociar: a mídia local resolveu OU
+   * passou o prazo `negociarSemMidiaMs` (pedido de permissão aberto,
+   * aparelho sem câmera). Antes, tudo esperava a mídia resolver, sem prazo:
+   * com o getUserMedia pendente para sempre, o "entrei" nunca saía e o do
+   * outro lado ficava preso na fila — a chamada parava em "conectando mídia".
+   */
+  private midiaLiberada = false;
+  private timerLiberarMidia: ReturnType<typeof setTimeout> | null = null;
+  /** Prazos do getUserMedia (os testes encurtam). */
+  private prazosMidia: PrazosMidia = { ...PRAZOS_MIDIA };
   /** getUserMedia já foi pedido (só depois do primeiro GET /sala fora do 409). */
   private midiaPedida = false;
   /** Já recebeu um GET /sala 200 (o servidor gravou presença): só então avisa saída. */
@@ -310,9 +324,10 @@ export class ChamadaTeleconsulta {
   }
 
   private limparTudo(): void {
-    for (const t of [this.timerPoll, this.timerReconexao, this.timerIce, this.timerFila, this.timerRealtime]) {
+    for (const t of [this.timerPoll, this.timerReconexao, this.timerIce, this.timerFila, this.timerRealtime, this.timerLiberarMidia]) {
       if (t) clearTimeout(t);
     }
+    this.timerLiberarMidia = null;
     if (this.timerStats) clearInterval(this.timerStats);
     if (this.timerToken) clearInterval(this.timerToken);
     this.timerPoll = this.timerReconexao = this.timerIce = this.timerFila = this.timerRealtime = null;
@@ -379,6 +394,15 @@ export class ChamadaTeleconsulta {
   /* Mídia local                                                       */
   /* ================================================================ */
 
+  /**
+   * Escada de restrições do getUserMedia, com prazo. Cada degrau espera no
+   * máximo `tentativaMs` e a escada inteira no máximo `totalMs`. Se um
+   * degrau estoura o prazo (o pedido continua pendente: permissão nunca
+   * respondida, dispositivo travado), a escada PARA ali — os próximos
+   * degraus ficariam na fila do mesmo pedido de permissão — e devolve null
+   * (sala sem mídia local, só recebendo). Se esse pedido pendente resolver
+   * depois, a mídia entra na conexão que já existe (midiaTardia).
+   */
   private async capturar(): Promise<MediaStream | null> {
     const md = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
     if (!md?.getUserMedia) return null;
@@ -389,20 +413,109 @@ export class ChamadaTeleconsulta {
       { video: false, audio: ideal.audio },
       { video: false, audio: true },
     ];
+    const prazoFinal = Date.now() + this.prazosMidia.totalMs;
     for (const c of tentativas) {
+      const restante = prazoFinal - Date.now();
+      if (restante <= 0) {
+        aviso("getUserMedia: prazo total esgotado; seguindo sem mídia local");
+        break;
+      }
+      let pedido: Promise<MediaStream>;
       try {
-        return await md.getUserMedia(c);
+        pedido = md.getUserMedia(c);
       } catch (e) {
         aviso("getUserMedia recusou", { restricoes: c.video ? "com vídeo" : "só áudio", erro: (e as Error)?.name, msg: (e as Error)?.message });
+        continue;
       }
+      const r = await esperarComPrazo(pedido, Math.min(this.prazosMidia.tentativaMs, restante));
+      if (r.tipo === "ok") return r.valor;
+      if (r.tipo === "erro") {
+        const e = r.erro as Error | undefined;
+        aviso("getUserMedia recusou", { restricoes: c.video ? "com vídeo" : "só áudio", erro: e?.name, msg: e?.message });
+        continue;
+      }
+      aviso("getUserMedia não respondeu no prazo; seguindo sem mídia local", { restricoes: c.video ? "com vídeo" : "só áudio" });
+      pedido.then(
+        (stream) => this.midiaTardia(stream),
+        () => {},
+      );
+      return null;
     }
     return null;
+  }
+
+  /**
+   * O getUserMedia que estourou o prazo resolveu depois (a pessoa aceitou a
+   * permissão tarde). Sala ainda de pé e sem mídia local: liga na conexão
+   * que já existe. Senão (fim da sala, outra captura já ligou), solta.
+   */
+  private midiaTardia(stream: MediaStream): void {
+    if (!this.salaAtiva() || this.streamLocal.current) {
+      pararTracks(stream);
+      return;
+    }
+    log("mídia local chegou depois do prazo; ligando na conexão");
+    void this.ligarStreamLocal(stream);
+  }
+
+  /**
+   * Liga um stream local novo (mídia tardia, recaptura completa): tracks
+   * nos transceivers que a conexão já tem e estado da tela.
+   */
+  private async ligarStreamLocal(stream: MediaStream): Promise<void> {
+    this.prepararTracks(stream);
+    this.streamLocal.current = stream;
+    for (const tipo of ["audio", "video"] as const) {
+      const track = tipo === "audio" ? stream.getAudioTracks()[0] : stream.getVideoTracks()[0];
+      if (track && !(tipo === "video" && this.displayStream)) await this.ligarTrackNoEnvio(tipo, track);
+    }
+    const soAudio = stream.getVideoTracks().length === 0;
+    // Força o <video> local a reler o stream.
+    this.set({ localPronto: false });
+    this.set({
+      localPronto: true,
+      micAtivo: stream.getAudioTracks().length > 0,
+      camAtivo: !soAudio,
+      semAudio: stream.getAudioTracks().length === 0,
+      semVideo: soAudio,
+      erroMidia: soAudio ? "Câmera indisponível — participando com áudio." : null,
+      status: this.estado.status === "conectando" ? "aguardando" : this.estado.status,
+    });
+  }
+
+  /**
+   * Coloca a track local no transceiver do tipo, na conexão atual (sem
+   * conexão, nada a fazer: criarPC usa o streamLocal). replaceTrack não
+   * renegocia; mas um transceiver que nasceu recvonly (sala sem mídia) não
+   * ENVIA nada mesmo com track — por isso ele vira sendrecv, o que dispara
+   * negotiationneeded e uma nova oferta pela perfect negotiation de sempre.
+   */
+  private async ligarTrackNoEnvio(tipo: "audio" | "video", track: MediaStreamTrack): Promise<void> {
+    const tr = this.transceiverDe(tipo);
+    if (!tr) return;
+    try {
+      await tr.sender.replaceTrack(track);
+      if (tr.direction === "recvonly" || tr.direction === "inactive") {
+        const local = this.streamLocal.current;
+        if (local && typeof tr.sender.setStreams === "function") tr.sender.setStreams(local);
+        tr.direction = "sendrecv";
+      }
+    } catch (e) {
+      erro("não consegui ligar a track local na conexão", { tipo, erro: (e as Error)?.message });
+    }
   }
 
   /** Pede câmera/microfone uma vez só. */
   private pedirMidia(): void {
     if (this.midiaPedida || !this.vivo) return;
     this.midiaPedida = true;
+    // A negociação não espera a câmera para sempre: depois do prazo, segue
+    // sem mídia local (recvonly) e a mídia entra quando chegar.
+    this.timerLiberarMidia = setTimeout(() => {
+      this.timerLiberarMidia = null;
+      if (!this.midiaLiberada) log("mídia local ainda pendente; negociando sem ela por enquanto");
+      this.liberarNegociacao();
+    }, this.prazosMidia.negociarSemMidiaMs);
     void this.obterMidia();
   }
 
@@ -413,32 +526,38 @@ export class ChamadaTeleconsulta {
       stream?.getTracks().forEach((t) => t.stop());
       return;
     }
-    this.midiaResolvida = true;
     if (!stream) {
       this.set({
-        erroMidia:
-          "Não foi possível acessar câmera e microfone (permissão negada, bloqueada pelo navegador ou dispositivo em uso por outro app). A consulta continua; peça ao outro participante para confirmar o áudio.",
+        erroMidia: AVISO_SEM_MIDIA,
         semAudio: true,
         semVideo: true,
         micAtivo: false,
         camAtivo: false,
         status: this.estado.status === "conectando" ? "aguardando" : this.estado.status,
       });
-      this.processarSinaisAntesDaMidia();
-      this.talvezAnunciar();
+      this.liberarNegociacao();
       return;
     }
-    this.prepararTracks(stream);
-    this.streamLocal.current = stream;
-    const soAudio = stream.getVideoTracks().length === 0;
-    this.set({
-      localPronto: true,
-      camAtivo: !soAudio,
-      semAudio: stream.getAudioTracks().length === 0,
-      semVideo: soAudio,
-      erroMidia: soAudio ? "Câmera indisponível — participando com áudio." : null,
-      status: this.estado.status === "conectando" ? "aguardando" : this.estado.status,
-    });
+    if (this.streamLocal.current) {
+      // Outra captura (recaptura pelo botão) ligou mídia enquanto esta esperava.
+      pararTracks(stream);
+      this.liberarNegociacao();
+      return;
+    }
+    // Com a conexão já criada (negociou sem mídia, depois do prazo), as
+    // tracks entram nos transceivers existentes; sem conexão, criarPC usa o stream.
+    await this.ligarStreamLocal(stream);
+    this.liberarNegociacao();
+  }
+
+  /** Anuncia a entrada e aplica os sinais guardados (mídia resolvida ou prazo esgotado). */
+  private liberarNegociacao(): void {
+    if (this.timerLiberarMidia) {
+      clearTimeout(this.timerLiberarMidia);
+      this.timerLiberarMidia = null;
+    }
+    if (this.midiaLiberada || !this.vivo) return;
+    this.midiaLiberada = true;
     this.processarSinaisAntesDaMidia();
     this.talvezAnunciar();
   }
@@ -503,29 +622,12 @@ export class ChamadaTeleconsulta {
         this.set({ semAudio: true, semVideo: true, micAtivo: false, camAtivo: false });
         return;
       }
-      this.prepararTracks(stream);
-      this.streamLocal.current = stream;
-      for (const tipo of ["audio", "video"] as const) {
-        const track = tipo === "audio" ? stream.getAudioTracks()[0] : stream.getVideoTracks()[0];
-        const alvo = this.senderDe(tipo);
-        if (track && alvo && !(tipo === "video" && this.displayStream)) {
-          try {
-            await alvo.replaceTrack(track);
-          } catch (e) {
-            erro("replaceTrack da recaptura completa falhou", { tipo, erro: (e as Error)?.message });
-          }
-        }
+      if (this.streamLocal.current) {
+        // A mídia tardia da captura inicial chegou enquanto esta esperava.
+        pararTracks(stream);
+        return;
       }
-      const soAudio = stream.getVideoTracks().length === 0;
-      this.set({
-        localPronto: true,
-        micAtivo: stream.getAudioTracks().length > 0,
-        camAtivo: !soAudio,
-        semAudio: stream.getAudioTracks().length === 0,
-        semVideo: soAudio,
-        erroMidia: soAudio ? "Câmera indisponível — participando com áudio." : null,
-        status: this.estado.status === "conectando" ? "aguardando" : this.estado.status,
-      });
+      await this.ligarStreamLocal(stream);
     })().finally(() => {
       if (this.recapturaCompleta === promessa) this.recapturaCompleta = null;
     });
@@ -700,7 +802,7 @@ export class ChamadaTeleconsulta {
 
   private talvezAnunciar(): void {
     if (this.anunciado || !this.vivo || this.encerrada) return;
-    if (!this.midiaResolvida || !this.papel || !this.iceCarregado) return;
+    if (!this.midiaLiberada || !this.papel || !this.iceCarregado) return;
     this.anunciado = true;
     this.anunciarEntrada(false);
   }
@@ -778,8 +880,9 @@ export class ChamadaTeleconsulta {
     const local = this.streamLocal.current;
     const audio = local?.getAudioTracks()[0];
     const video = this.displayStream?.getVideoTracks()[0] ?? local?.getVideoTracks()[0];
-    // Sempre um transceiver de áudio e um de vídeo (mesmo sem câmera): a
-    // câmera religada depois entra por replaceTrack, sem renegociar.
+    // Sempre um transceiver de áudio e um de vídeo (mesmo sem câmera). A
+    // câmera religada entra por replaceTrack; se o transceiver nasceu
+    // recvonly (sem mídia), ligarTrackNoEnvio o passa a sendrecv (renegocia).
     if (audio && local) pc.addTrack(audio, local);
     else pc.addTransceiver("audio", { direction: "recvonly" });
     if (video && local) pc.addTrack(video, local);
@@ -1031,11 +1134,12 @@ export class ChamadaTeleconsulta {
     if (this.sessoesMortas.tem(de)) return;
 
     if (sinal.tipo !== "controle" && sinal.tipo !== "oferta" && sinal.tipo !== "resposta") return;
-    // Mídia local ainda não resolvida: criar a conexão agora a deixaria SEM as
-    // tracks locais (o outro lado ficaria sem o meu vídeo/áudio). Guarda e
-    // aplica na ordem quando a mídia resolver (obterMidia). Candidatos já
+    // Mídia local ainda não resolvida (e dentro do prazo negociarSemMidiaMs):
+    // guarda e aplica na ordem quando a mídia resolver OU o prazo acabar
+    // (liberarNegociacao). Depois do prazo, a conexão nasce recvonly e a
+    // mídia que chegar entra nela (ligarTrackNoEnvio). Candidatos já
     // esperam em candidatosPendentes.
-    if (!this.midiaResolvida) {
+    if (!this.midiaLiberada) {
       this.sinaisAntesDaMidia.push({ tipo: sinal.tipo, env, de });
       if (this.sinaisAntesDaMidia.length > 30) this.sinaisAntesDaMidia.shift();
       return;
@@ -1552,9 +1656,24 @@ export class ChamadaTeleconsulta {
 
   /** Sender do transceiver de áudio ou vídeo (existe mesmo com a track trocada ou nula). */
   private senderDe(tipo: "audio" | "video"): RTCRtpSender | undefined {
+    return this.transceiverDe(tipo)?.sender;
+  }
+
+  /**
+   * Transceiver do tipo na conexão atual. Com mais de um (o lado sem mídia
+   * que recebeu a oferta tem os recvonly dele E os criados pela oferta),
+   * prefere o que de fato RECEBE do outro lado (currentDirection com
+   * "recv"), depois um já negociado (mid), depois qualquer um.
+   */
+  private transceiverDe(tipo: "audio" | "video"): RTCRtpTransceiver | undefined {
     const pc = this.pc;
     if (!pc) return undefined;
-    return pc.getTransceivers().find((t) => t.receiver.track?.kind === tipo)?.sender;
+    const doTipo = pc.getTransceivers().filter((t) => t.receiver.track?.kind === tipo && !(t as { stopped?: boolean }).stopped);
+    return (
+      doTipo.find((t) => t.currentDirection === "recvonly" || t.currentDirection === "sendrecv") ??
+      doTipo.find((t) => t.mid !== null && t.mid !== undefined) ??
+      doTipo[0]
+    );
   }
 
   private senderVideo(): RTCRtpSender | undefined {

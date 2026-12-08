@@ -3,8 +3,8 @@
 import { tipoDaConsulta } from "./tipo-atendimento-ui";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ArrowLeft, Clock, MonitorUp, MonitorX, WifiOff, X } from "lucide-react";
-import { textoForaDaJanela } from "@/lib/teleconsulta-logica";
+import { ArrowLeft, Clock, MonitorUp, MonitorX, Phone, WifiOff, X } from "lucide-react";
+import { conectadoSemMidiaRemota, textoForaDaJanela, textoSemMidiaRemota } from "@/lib/teleconsulta-logica";
 import { ConsultaNaoEncontrada, ErroSalaFatal } from "@/components/bion/consulta/SalaConsultaTela";
 import { ConsultaPainelLateral } from "@/components/bion/consulta/PainelLateral";
 import { AlertaMidia } from "@/components/bion/consulta/AlertaMidia";
@@ -18,9 +18,13 @@ import { PedidosMedicao } from "./PedidosMedicao";
 import { EsperaMedicoPainel } from "./EsperaMedicoPainel";
 import { useRecarregarEstado } from "./useRemarcacaoComMulta";
 import { ModalBion } from "@/components/bion/ModalBion";
+import { poppinsPaciente } from "./inicio/fonte-paciente";
+import "@/components/bion/chamada/chamada-paciente.css";
 
 /**
- * Sala de teleconsulta do PACIENTE: tela cheia 9:16 estilo ligação.
+ * Sala de teleconsulta do PACIENTE: tela cheia estilo ligação, no mesmo
+ * padrão visual da sala do médico (palco claro, vidro, pílula de info e
+ * botões redondos; estilos em chamada/chamada-paciente.css).
  * Toda a lógica (janela, presença, saída, alertas, chat) continua em
  * useSalaConsulta/useTeleconsulta; aqui é só a casca. O paciente só SAI
  * da chamada (não encerra a consulta). O admin nunca chega aqui: o roteador
@@ -88,21 +92,31 @@ function usePodeCompartilharTela(): boolean {
 }
 
 /** Texto no lugar do vídeo do médico, conforme o estado da sala. */
-function textoEspera(t: SalaConsulta["tele"]): { titulo: string; detalhe?: string; animar: boolean } {
+function textoEspera(t: SalaConsulta["tele"]): { titulo: string; detalhe?: string; animar: boolean; online?: boolean } {
   if (t.status === "encerrada") {
     return { titulo: "Consulta encerrada", detalhe: "A chamada terminou. Toque em Sair para voltar ao início.", animar: false };
   }
   if (t.outroSaiu) {
     return { titulo: "O médico saiu da chamada", detalhe: "A sala continua aberta. Ele pode voltar em instantes.", animar: true };
   }
+  // Conectado, mas o médico não manda mídia (sem câmera/microfone): não é "conectando".
+  if (conectadoSemMidiaRemota(t)) return { ...textoSemMidiaRemota("paciente"), animar: false, online: true };
   if (t.status === "conectando-p2p" || t.outroOnline) {
-    return { titulo: "Conectando com o médico…", detalhe: "Só um instante.", animar: true };
+    return { titulo: "Conectando com o médico…", detalhe: "Só um instante.", animar: true, online: true };
   }
   return {
     titulo: "O médico vai entrar em instantes",
     detalhe: "Fique nesta tela. A consulta começa aqui mesmo.",
     animar: true,
   };
+}
+
+/** Selo do topo: em que pé está a sala (mesmos estados do texto de espera). */
+function textoSelo(t: SalaConsulta["tele"]): { texto: string; online?: boolean } {
+  if (t.status === "encerrada") return { texto: "Consulta encerrada" };
+  if (t.status === "conectado") return { texto: "Em consulta", online: true };
+  if (t.status === "conectando-p2p" || t.outroOnline) return { texto: "Médico na sala", online: true };
+  return { texto: "Sala aberta" };
 }
 
 /** Casca visual (separada para poder ser montada com dados de teste). */
@@ -185,46 +199,41 @@ export function TelaChamadaPaciente({
       iniciais={sala.iniciais(sala.contraparteNome)}
       tempo={tempo}
       conectado={conectado}
+      selo={textoSelo(tele)}
+      painelAberto={mensagensAbertas}
       qualidade={tele.qualidade}
       reconectando={tele.reconectando}
       espera={textoEspera(tele)}
+      semMidiaRemota={conectadoSemMidiaRemota(tele)}
       overlaysVisiveis={atalhos.visivel}
       handlers={atalhos.handlers}
       avisos={
         alerta || tele.compartilhando || tele.conexaoInstavel ? (
-          <div className="flex flex-col items-start gap-2">
+          <>
             {tele.conexaoInstavel ? (
-              <p
-                role="status"
-                aria-live="polite"
-                className="flex items-center gap-2 rounded-full bg-amber-500/90 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg"
-              >
-                <WifiOff className="size-3.5" aria-hidden /> Conexão instável — a sala não está respondendo. Tentando de novo…
+              <p role="status" aria-live="polite" className="bpc-chip bpc-chip-alerta">
+                <WifiOff aria-hidden /> Conexão instável — a sala não está respondendo. Tentando de novo…
               </p>
             ) : null}
             {tele.compartilhando ? (
-              <p
-                role="status"
-                aria-live="polite"
-                className="flex items-center gap-2 rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground shadow-lg"
-              >
-                <MonitorUp className="size-3.5" aria-hidden /> Você está compartilhando a tela
+              <p role="status" aria-live="polite" className="bpc-chip bpc-chip-marca">
+                <MonitorUp aria-hidden /> Você está compartilhando a tela
               </p>
             ) : null}
             {alerta ? (
-              <div className="relative w-full overflow-hidden rounded-2xl bg-bion-night/90 shadow-2xl backdrop-blur-md">
+              <div className="bpc-alerta">
                 <AlertaMidia mensagem={alerta} />
                 <button
                   type="button"
                   onClick={() => setAlertaFechado(alerta)}
                   aria-label="Fechar aviso de câmera e microfone"
-                  className="absolute right-2 top-2 grid size-8 place-items-center rounded-full text-amber-100 hover:bg-white/10"
+                  className="bpc-alerta-fechar"
                 >
-                  <X className="size-4" aria-hidden />
+                  <X aria-hidden />
                 </button>
               </div>
             ) : null}
-          </div>
+          </>
         ) : null
       }
       barra={
@@ -251,10 +260,10 @@ export function TelaChamadaPaciente({
                 rotulo={tele.compartilhando ? "Parar" : "Tela"}
                 aria={tele.compartilhando ? "Parar de compartilhar a tela" : "Compartilhar tela"}
                 pressionado={tele.compartilhando}
-                destaque={tele.compartilhando}
+                ativo={tele.compartilhando}
                 onClick={() => void sala.toggleTela()}
               >
-                {tele.compartilhando ? <MonitorX className="size-6" aria-hidden /> : <MonitorUp className="size-6" aria-hidden />}
+                {tele.compartilhando ? <MonitorX aria-hidden /> : <MonitorUp aria-hidden />}
               </BotaoChamada>
             ) : undefined
           }
@@ -264,7 +273,7 @@ export function TelaChamadaPaciente({
     >
       {/* Pedido de medidas do médico chega durante a chamada: faixa no topo do vídeo. */}
       {sala.consultaAtual?.id && (
-        <div className="pointer-events-none absolute inset-x-0 top-24 z-30 px-4">
+        <div className="bpc-pedidos">
           <PedidosMedicao consultaId={sala.consultaAtual.id} variante="chamada" />
         </div>
       )}
@@ -292,28 +301,41 @@ export function TelaChamadaPaciente({
       {/* Sair pede confirmação (como o médico já tem modal de escolha): o toque
           acidental não derruba a chamada — o médico vê "Paciente saiu" e pode
           ficar esperando o retorno. */}
-      <ModalBion aberto={confirmarSair} onFechar={() => setConfirmarSair(false)} titulo="Sair da chamada?">
-        <p className="text-sm text-muted-foreground">
-          O médico verá que você saiu da chamada e pode ficar esperando o seu retorno. A consulta continua
-          aberta e você pode voltar enquanto ela durar.
-        </p>
-        <div className="flex gap-2 mt-4">
-          <button type="button" onClick={() => setConfirmarSair(false)} className="px-4 py-3 rounded-2xl border text-sm font-bold flex-1 hover:bg-muted transition">
-            Continuar na chamada
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmarSair(false);
-              sala.sairDaSala();
-            }}
-            className="px-4 py-3 rounded-2xl bg-primary text-primary-foreground text-sm font-bold flex-1 hover:opacity-90 transition"
-          >
-            Sair da chamada
-          </button>
+      <ModalBion
+        aberto={confirmarSair}
+        onFechar={() => setConfirmarSair(false)}
+        titulo="Sair da chamada?"
+        largura="max-w-sm"
+        className="bpc-modal"
+        overlay="bg-[#0e0820]/55 backdrop-blur-sm"
+      >
+        <div className="bpc-cartao">
+          <div className="bpc-cartao-icone" aria-hidden>
+            <Phone className="bpc-fone-desligar" />
+          </div>
+          <h2>Sair da chamada?</h2>
+          <p>
+            O médico verá que você saiu da chamada e pode ficar esperando o seu retorno. A consulta continua
+            aberta e você pode voltar enquanto ela durar.
+          </p>
+          <div className="bpc-cartao-acoes">
+            <button type="button" onClick={() => setConfirmarSair(false)} className="bpc-acao bpc-acao-secundaria">
+              Continuar na chamada
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmarSair(false);
+                sala.sairDaSala();
+              }}
+              className="bpc-acao bpc-acao-sair"
+            >
+              Sair da chamada
+            </button>
+          </div>
         </div>
       </ModalBion>
-      <FolhaMensagens aberta={mensagensAbertas} onFechar={fecharMensagens}>
+      <FolhaMensagens aberta={mensagensAbertas} onFechar={fecharMensagens} contraparteNome={sala.contraparteNome}>
         <ConsultaPainelLateral
           role="paciente"
           aba={sala.aba}
@@ -338,37 +360,41 @@ export function TelaChamadaPaciente({
   );
 }
 
-/** Folha de baixo com o painel da consulta (abre na aba Chat). Esc ou arrastar o fundo fecha. */
+/**
+ * Painel da consulta (abre na aba Chat): folha de baixo no celular e painel
+ * ao lado do palco no computador, como o painel da sala do médico.
+ * Esc, o X ou tocar fora fecha.
+ */
 function FolhaMensagens({
   aberta,
   onFechar,
+  contraparteNome,
   children,
 }: {
   aberta: boolean;
   onFechar: () => void;
+  contraparteNome: string;
   children: React.ReactNode;
 }) {
   return (
     <DialogPrimitive.Root open={aberta} onOpenChange={(o) => !o && onFechar()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Overlay className="bpc-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="bpp-chamada fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[78dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[1.75rem] border border-b-0 border-white/10 bg-[#160e2c]/95 text-white shadow-2xl outline-none pb-[env(safe-area-inset-bottom)] data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom"
+          className={`bpc-folha ${poppinsPaciente.variable} data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom lg:data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom lg:data-[state=closed]:slide-out-to-right`}
         >
-          <div className="flex items-center justify-between px-4 pb-1 pt-2.5">
-            <span aria-hidden className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-white/25" />
-            <DialogPrimitive.Title className="pt-2 text-sm font-semibold">Mensagens da consulta</DialogPrimitive.Title>
-            <DialogPrimitive.Close
-              aria-label="Fechar mensagens"
-              className="mt-1 grid size-9 place-items-center rounded-full bg-white/10 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-            >
-              <X className="size-4" aria-hidden />
+          <span aria-hidden className="bpc-folha-alca" />
+          <div className="bpc-folha-topo">
+            <div className="min-w-0">
+              <DialogPrimitive.Title className="bpc-folha-titulo">Mensagens da consulta</DialogPrimitive.Title>
+              <p className="bpc-folha-sub truncate">Com {contraparteNome}</p>
+            </div>
+            <DialogPrimitive.Close aria-label="Fechar mensagens" className="bpc-folha-fechar">
+              <X aria-hidden />
             </DialogPrimitive.Close>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto [&>div]:!w-full [&>div]:!border-0 [&>div]:!bg-transparent">
-            {children}
-          </div>
+          <div className="bpc-folha-corpo">{children}</div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -384,21 +410,15 @@ function ForaDaJanela916({
   onVoltar: () => void;
 }) {
   return (
-    <div className="bpp-chamada fixed inset-0 grid place-items-center bg-[radial-gradient(130%_70%_at_50%_15%,var(--bion-deep)_0%,var(--bion-ink)_55%,var(--bion-night)_100%)] p-6 text-white">
-      <div role="status" aria-live="polite" className="flex max-w-xs flex-col items-center gap-5 text-center">
-        <div className="grid size-20 place-items-center rounded-full border border-white/25 bg-white/10">
-          <Clock className="size-8" aria-hidden />
+    <div className={`bpp-chamada bpc bpc-fora ${poppinsPaciente.variable}`}>
+      <div role="status" aria-live="polite" className="bpc-cartao">
+        <div className="bpc-cartao-icone" aria-hidden>
+          <Clock />
         </div>
-        <div className="space-y-1.5">
-          <p className="text-xl font-semibold">{textos.titulo}</p>
-          <p className="text-sm leading-relaxed text-white/75">{textos.detalhe}</p>
-        </div>
-        <button
-          type="button"
-          onClick={onVoltar}
-          className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/50"
-        >
-          <ArrowLeft className="size-4" aria-hidden /> Voltar
+        <h2>{textos.titulo}</h2>
+        <p>{textos.detalhe}</p>
+        <button type="button" onClick={onVoltar} className="bpc-acao bpc-acao-principal mt-5 w-full">
+          <ArrowLeft aria-hidden /> Voltar
         </button>
       </div>
     </div>

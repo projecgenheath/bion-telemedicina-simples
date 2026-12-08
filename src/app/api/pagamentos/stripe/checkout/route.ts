@@ -5,7 +5,8 @@ import { aceiteVigentePendente } from "@/lib/server/aceite-termos";
 import { falha } from "@/lib/server/http";
 import { criarCobranca } from "@/lib/server/pagamentos";
 import { comissaoPlataformaConnect, gatewayCheckout } from "@/lib/server/gateway-pagamento";
-import { ChaveLiveBloqueadaError, modoCobrancaStripe, stripeConnectAtivo } from "@/lib/server/stripe";
+import { ChavesStripeBloqueadasError, modoCobrancaStripe, stripeConnectAtivo } from "@/lib/server/stripe";
+import { conferirChavesStripe } from "@/lib/stripe-modo";
 import { contaStripeDoMedico, medicoPodeSerCobrado } from "@/lib/medico-cobravel";
 import { contaMedicoDaCobranca, gravarContaMedicoDaCobranca } from "@/lib/server/marca-cobranca-direta";
 import {
@@ -16,7 +17,6 @@ import {
   avaliarPagamentoAvulso,
   expiracaoReservaSeg,
   type TipoCobranca,
-  bloqueioChaveLive,
   chavePublicaCartao,
   ERRO_PAGAMENTO_INDISPONIVEL,
   chaveIdempotencia,
@@ -122,8 +122,8 @@ export async function POST(req: NextRequest) {
       base,
     });
   } catch (erro) {
-    // Chave live barrada na fábrica stripe(): mesma resposta do bloqueio do checkout.
-    if (erro instanceof ChaveLiveBloqueadaError) return Response.json({ erro: ERRO_PAGAMENTO_INDISPONIVEL, codigo: "pagamento_indisponivel" }, { status: 503 });
+    // Chaves misturadas barradas na fábrica stripe(): mesma resposta do bloqueio do checkout.
+    if (erro instanceof ChavesStripeBloqueadasError) return Response.json({ erro: ERRO_PAGAMENTO_INDISPONIVEL, codigo: "pagamento_indisponivel" }, { status: 503 });
     return falha(erro);
   }
 }
@@ -259,24 +259,31 @@ async function abrirSessao(usuario: Usuario, a: Alvo) {
 
   // Modo de cobrança (plataforma por padrão; Connect só com STRIPE_CONNECT=true).
   const modo = stripeConnectAtivo() ? modoCobrancaStripe() : "plataforma";
-  if (bloqueioChaveLive(modo)) {
+  // Teste ou live vem só das variáveis. Chaves misturadas (ex.: sk_live com
+  // pk_test, ou STRIPE_MOEDA≠brl em live): recusa antes de criar qualquer coisa.
+  const chaves = conferirChavesStripe();
+  if (chaves.bloqueios.length) {
+    const motivos = chaves.bloqueios.map((b) => b.codigo).join(", ");
     await registrarAudit(usuario, {
-      acao: "CHECKOUT_STRIPE_BLOQUEADO_CHAVE_LIVE",
+      acao: "CHECKOUT_STRIPE_BLOQUEADO_CHAVES",
       categoria: "pagamento",
       severidade: "critical",
       entidade: a.entidade.tipo,
       entidadeId: a.entidade.id,
-      detalhes: `Chave live (modo ${modo}): cobrança recusada (exigência jurídica até o Alisson liberar)`,
+      detalhes: `Chaves do Stripe inconsistentes (${motivos}; modo ${modo}): cobrança recusada`,
     });
-    console.error("[checkout-stripe] chave live recusada (modo", modo + ")");
+    console.error("[checkout-stripe] chaves do Stripe inconsistentes:", motivos);
     return Response.json({ erro: "Pagamento online indisponível no momento.", codigo: "pagamento_indisponivel" }, { status: 503 });
   }
+  // Chave pública do MESMO modo da secreta (pk_test_ com sk_test_, pk_live_
+  // com sk_live_). Sem ela o formulário embutido não abre: nada é cobrado.
   if (!chavePublicaCartao()) {
     return Response.json(
       { erro: "O pagamento no aplicativo ainda não está disponível. Nada foi cobrado.", codigo: "pagamento_indisponivel" },
       { status: 503 },
     );
   }
+  if (chaves.modo === "live") console.warn("[checkout-stripe] MODO LIVE: cobrança real", a.tipo, a.entidade.id);
   let connect: DadosConnect | null = null;
   if (modo !== "plataforma") {
     const medico = await db.perfilMedico.findUnique({ where: { userId: a.medicoId }, select: { stripeAccountId: true } });
