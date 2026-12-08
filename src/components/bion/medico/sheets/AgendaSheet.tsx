@@ -38,6 +38,7 @@ import { Campo, SheetMedico } from "./SheetMedico";
 import { AgendaDoDia } from "./AgendaDoDia";
 import { avisarDadosMedicoAlterados } from "../useDadosMedico";
 import type { Confirmar } from "./useConfirmarSalvamento";
+import { chaveGradeLocal, salvarPreferenciaConta } from "@/lib/preferencias-conta";
 
 /** Mesmas regras do servidor para o bloqueio em intervalo (bloqueio-agenda.ts). */
 const HORIZONTE_PERIODO_DIAS = 365;
@@ -351,7 +352,14 @@ function BloqueioPeriodo({ onExecutando }: { onExecutando: (rodando: boolean) =>
   );
 }
 
-const chaveLocal = (id: string) => `bion-medico-grade:${id}`;
+/**
+ * Parâmetros do formulário da grade (início, fim, duração, intervalo e pausa
+ * diária). Antes ficavam SÓ neste aparelho (apontado no PR #285); agora vão
+ * para a conta (PreferenciaUsuario.agendaGrade, migration 20261208d) e o
+ * localStorage fica como cópia — a sincronização ao abrir o app traz o valor
+ * da conta para cá antes de a folha abrir.
+ */
+const chaveLocal = chaveGradeLocal;
 
 function lerParametros(medico: Medico): ParametrosGrade {
   try {
@@ -523,11 +531,9 @@ export function AgendaSheet({
       setErroSalvar("Não foi possível confirmar o salvamento. Verifique sua conexão e toque em Salvar novamente.");
       return;
     }
-    try {
-      localStorage.setItem(chaveLocal(medico.id), JSON.stringify(p));
-    } catch {
-      /* ignora */
-    }
+    // Cópia no aparelho + conta. Sem rede, fica pendente e sobe na próxima
+    // abertura (a grade em si já foi salva no servidor acima).
+    void salvarPreferenciaConta("agendaGrade", p);
     onFechar();
   };
 

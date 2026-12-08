@@ -1,6 +1,7 @@
 "use client";
 
 import { inscricaoAtual, limparSyncPush } from "@/lib/push-cliente";
+import { esquecerContaPreferencias } from "@/lib/preferencias-conta";
 import {
   createContext,
   useCallback,
@@ -897,6 +898,7 @@ export function BionProvider({ children }: { children: ReactNode }) {
     }
     await inscricao?.unsubscribe().catch(() => false);
     limparSyncPush();
+    esquecerContaPreferencias();
     setErroCarga(false);
     setAutenticado(false);
     setPrecisaTrocarSenha(false);
