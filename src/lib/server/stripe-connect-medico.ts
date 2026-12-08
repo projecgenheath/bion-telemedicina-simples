@@ -202,8 +202,12 @@ export function contaComMetadataDoMedico(
  * banco ou por um índice próprio, quando houver esse volume.
  */
 export async function buscarContaPorMetadata(cli: ClienteStripe, ids: IdsMedicoConnect): Promise<Stripe.Account | null> {
-  const listar = cli.accounts.list;
-  if (typeof listar !== "function") return null;
+  const metodoListar = cli.accounts.list;
+  if (typeof metodoListar !== "function") return null;
+  // stripe-node usa `this._makeRequest` dentro de accounts.list: extrair o
+  // método e chamá-lo solto perde o `this` (TypeError: Cannot read properties
+  // of undefined (reading '_makeRequest')). Por isso o bind em cli.accounts.
+  const listar = metodoListar.bind(cli.accounts);
 
   const combinar = (a: Stripe.Account) => (contaComMetadataDoMedico(a, ids) ? a : null);
   const res = listar({ limit: 100 });
