@@ -12,12 +12,13 @@ export default function PaginaEntrar() {
   const router = useRouter();
   const [consulta, setConsulta] = useState(false);
   const [voltar, setVoltar] = useState<string | null>(null);
-  const [cadastro, setCadastro] = useState(false);
+  const [cadastro, setCadastro] = useState<"paciente" | "medico" | null>(null);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     setVoltar(q.get("voltar"));
-    setCadastro(q.get("cadastro") === "1");
+    const c = q.get("cadastro");
+    setCadastro(c === "medico" ? "medico" : c === "1" || c === "paciente" ? "paciente" : null);
     setConsulta(true);
   }, []);
 
@@ -28,5 +29,5 @@ export default function PaginaEntrar() {
 
   if (!consulta || carregando) return <TelaCarregando />;
   if (autenticado) return <TelaCarregando texto="Redirecionando..." />;
-  return <Login comecarNoCadastro={cadastro} voltar={voltar} />;
+  return <Login cadastro={cadastro} voltar={voltar} />;
 }

@@ -1,0 +1,179 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowUpRight, HeartPulse, Stethoscope } from "lucide-react";
+import { toast } from "sonner";
+import { useBion } from "@/lib/bion-store";
+import { destinoDepoisDeEntrar } from "@/lib/agendar-publico";
+import { useAppNativo } from "@/lib/useAppNativo";
+import { entrarComGoogle, mensagemErroLogin, useGoogleDisponivel } from "@/lib/cadastro/google";
+import { AvisoErro, BotaoGoogle, BotaoPrincipal, Campo, EntradaSenha, Etiqueta, MolduraAcesso, propsCampo } from "./ui";
+
+// Só os e-mails das contas demo: a senha NUNCA vai para o bundle do cliente
+// (repo público). Ela é definida no seed via SEED_DEMO_PASSWORD/SEED_ADMIN_PASSWORD.
+const CONTAS_DEMO = [
+  ["Paciente", "marina.silva@email.com"],
+  ["Médica", "ana.ribeiro@med.bion.app"],
+  ["Admin", "admin@bion.app"],
+] as const;
+
+/** Contas demo só em desenvolvimento ou com NEXT_PUBLIC_DEMO_LOGINS=1 */
+const DEMO_HABILITADO = process.env.NEXT_PUBLIC_DEMO_LOGINS === "1" || process.env.NODE_ENV === "development";
+
+export function TelaLogin({
+  voltar,
+  onCadastro,
+}: {
+  voltar: string | null;
+  onCadastro: (perfil: "paciente" | "medico") => void;
+}) {
+  const router = useRouter();
+  const { entrar } = useBion();
+  const noApp = useAppNativo();
+  const googleDisponivel = useGoogleDisponivel();
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [abrindoGoogle, setAbrindoGoogle] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  // Erro devolvido pelo /auth/callback (Google cancelado, conta suspensa…).
+  useEffect(() => {
+    const m = mensagemErroLogin(new URLSearchParams(window.location.search).get("erro"));
+    if (m) setErro(m);
+  }, []);
+
+  const submeter = async (ev: FormEvent) => {
+    ev.preventDefault();
+    if (enviando) return;
+    if (!email.trim() || !senha) {
+      setErro("Preencha e-mail e senha.");
+      return;
+    }
+    setErro(null);
+    setEnviando(true);
+    try {
+      const r = await entrar(email.trim(), senha);
+      if (r.ok) {
+        toast.success("Bem-vindo(a) de volta!");
+        router.replace(destinoDepoisDeEntrar(r.role, voltar));
+      } else {
+        setErro("Não foi possível entrar. Verifique e-mail e senha.");
+      }
+    } catch {
+      // M-01: se `entrar` lançar, o botão não pode ficar preso em "Aguarde…".
+      setErro("Não foi possível entrar agora. Tente de novo em instantes.");
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const comGoogle = async () => {
+    setAbrindoGoogle(true);
+    setErro(null);
+    const r = await entrarComGoogle("login", voltar);
+    if (!r.ok) {
+      setAbrindoGoogle(false);
+      setErro(r.erro ?? "Não foi possível abrir o Google.");
+    }
+  };
+
+  return (
+    <MolduraAcesso onVoltar={noApp ? null : () => router.push("/")} rotuloVoltar="Voltar para a página inicial">
+      <div className="mt-2 flex flex-1 flex-col gap-5">
+        <div className="space-y-3">
+          <Etiqueta>Telemedicina 24 horas</Etiqueta>
+          <h1 className="bac-titulo">
+            Entre na sua <b>conta</b>
+          </h1>
+          <p className="bac-sub">Consultas, receitas e prontuário em um só lugar.</p>
+        </div>
+
+        <form onSubmit={submeter} noValidate className="bac-cartao space-y-4">
+          {googleDisponivel && (
+            <>
+              <BotaoGoogle onClick={comGoogle} carregando={abrindoGoogle} />
+              <p className="bac-ou">ou com e-mail</p>
+            </>
+          )}
+          <Campo id="login-email" rotulo="E-mail">
+            <input
+              {...propsCampo("login-email", erro && !email ? erro : null)}
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="seu@email.com"
+            />
+          </Campo>
+          <Campo id="login-senha" rotulo="Senha">
+            <EntradaSenha
+              {...propsCampo("login-senha", erro && !senha ? erro : null)}
+              name="password"
+              autoComplete="current-password"
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+              placeholder="Sua senha"
+            />
+          </Campo>
+          <div className="-mt-1 flex justify-end">
+            <a
+              href="mailto:oxygenbiomedical@gmail.com?subject=Redefini%C3%A7%C3%A3o%20de%20senha%20%E2%80%94%20BION"
+              className="bac-botao-texto"
+            >
+              Esqueci minha senha
+            </a>
+          </div>
+          {erro && <AvisoErro id="login-erro">{erro}</AvisoErro>}
+          <BotaoPrincipal carregando={enviando}>Entrar</BotaoPrincipal>
+          <p className="bac-dica">
+            Esqueceu a senha? O suporte confirma sua identidade e orienta a troca. Logado em outro aparelho? Troque em
+            Privacidade → Segurança da conta.
+          </p>
+        </form>
+
+        <div className="space-y-3">
+          <p className="bac-rotulo">Ainda não tem conta?</p>
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" className="bac-escolha bac-escolha-azul" onClick={() => onCadastro("paciente")}>
+              <span className="bac-escolha-seta" aria-hidden>
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+              <HeartPulse className="h-6 w-6" aria-hidden />
+              <span className="space-y-1">
+                <span className="bac-escolha-titulo block">Sou paciente</span>
+                <span className="bac-escolha-texto block">Criar conta grátis</span>
+              </span>
+            </button>
+            <button type="button" className="bac-escolha bac-escolha-lavanda" onClick={() => onCadastro("medico")}>
+              <span className="bac-escolha-seta" aria-hidden>
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+              <Stethoscope className="h-6 w-6" aria-hidden />
+              <span className="space-y-1">
+                <span className="bac-escolha-titulo block">Sou médico</span>
+                <span className="bac-escolha-texto block">Quero atender na BION</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {DEMO_HABILITADO && (
+          <div className="space-y-2">
+            <p className="bac-dica text-center">Contas de demonstração (ambiente de testes)</p>
+            <div className="bac-chips justify-center">
+              {CONTAS_DEMO.map(([rotulo, e]) => (
+                <button key={e} type="button" className="bac-chip" onClick={() => setEmail(e)} title={e}>
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </MolduraAcesso>
+  );
+}

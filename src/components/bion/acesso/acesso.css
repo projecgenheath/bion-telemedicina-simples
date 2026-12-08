@@ -1,0 +1,147 @@
+/* ==================================================================== */
+/* Login e cadastros (/entrar) — redesign dez/2026, pedido do Alisson.  */
+/* Mesmo visual do app novo e da página inicial: tokens do paciente     */
+/* (paciente-v2.css, .bp2-app), Poppins (--bp2-fonte), azul #76A1F3 com */
+/* texto #242424, cartões pastel e o tema do aparelho (claro/escuro).   */
+/* Só vale dentro de .bac-raiz. Sem padding/width "shorthand" que brigue */
+/* com utilitários do Tailwind (CSS fora de @layer ganha deles).        */
+/* ==================================================================== */
+.bac-raiz {
+  min-height: 100dvh;
+  background: var(--bp2-fundo);
+  color: var(--bp2-texto);
+  -webkit-font-smoothing: antialiased;
+  --bac-campo: #f6f8f9;
+  --bac-campo-borda: rgba(36, 36, 36, 0.12);
+  --bac-campo-foco: #2f62c4;
+  --bac-erro: #c42b2b;
+  --bac-erro-fundo: #fdecec;
+  --bac-ok-fundo: #e6f4ea;
+  --bac-chip: #ffffff;
+  --bac-chip-ativo: #242424;
+  --bac-chip-ativo-texto: #ffffff;
+  --bac-etapa: #dee8f4;
+  --bac-placeholder: #8a8f96;
+}
+.dark .bac-raiz {
+  --bac-campo: #20242a;
+  --bac-campo-borda: rgba(255, 255, 255, 0.12);
+  --bac-campo-foco: #9dbcf7;
+  --bac-erro: #f38b8b;
+  --bac-erro-fundo: rgba(243, 139, 139, 0.12);
+  --bac-ok-fundo: rgba(111, 211, 138, 0.12);
+  --bac-chip: #20242a;
+  --bac-chip-ativo: #f2f4f7;
+  --bac-chip-ativo-texto: #111111;
+  --bac-etapa: #23324a;
+  --bac-placeholder: #7d848e;
+}
+
+.bac-coluna { margin-inline: auto; max-width: 28rem; min-height: 100dvh; display: flex; flex-direction: column; padding-inline: 1.1rem; padding-bottom: 1.5rem; }
+.bac-topo { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; height: 4rem; }
+.bac-voltar { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: var(--bp2-cartao); border: 1px solid var(--bp2-borda); color: var(--bp2-texto); transition: transform 0.12s ease; }
+.bac-voltar:active { transform: scale(0.95); }
+.bac-topo-espaco { width: 2.75rem; height: 2.75rem; }
+
+/* títulos */
+.bac-etiqueta { display: inline-flex; align-items: center; gap: 0.45rem; height: 1.85rem; padding-inline: 0.8rem; border-radius: 999px; background: var(--bp2-cartao); border: 1px solid var(--bp2-borda); font-size: 12px; color: var(--bp2-texto-2); }
+.bac-etiqueta-ponto { width: 0.45rem; height: 0.45rem; border-radius: 999px; background: #76a1f3; }
+.bac-titulo { font-size: 1.85rem; line-height: 1.14; letter-spacing: -0.02em; font-weight: 300; }
+.bac-titulo b { font-weight: 500; }
+.bac-sub { font-size: 14px; line-height: 1.5; color: var(--bp2-texto-2); }
+
+/* cartão */
+.bac-cartao { background: var(--bp2-cartao); border-radius: 1.5rem; box-shadow: var(--bp2-sombra); border: 1px solid var(--bp2-borda); padding-inline: 1.1rem; padding-block: 1.25rem; }
+
+/* campos */
+.bac-rotulo { display: block; font-size: 13px; font-weight: 500; margin-bottom: 0.4rem; color: var(--bp2-texto); }
+.bac-rotulo-opcional { font-weight: 400; color: var(--bp2-texto-2); }
+.bac-entrada {
+  display: block; width: 100%; height: 3.1rem; border-radius: 0.95rem;
+  background: var(--bac-campo); border: 1px solid var(--bac-campo-borda);
+  padding-inline: 1rem; font-size: 16px; color: var(--bp2-texto);
+  outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  font-family: inherit;
+}
+.bac-entrada::placeholder { color: var(--bac-placeholder); }
+.bac-entrada:focus { border-color: var(--bac-campo-foco); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bac-campo-foco) 22%, transparent); }
+.bac-entrada[aria-invalid="true"] { border-color: var(--bac-erro); }
+.bac-entrada:disabled, .bac-entrada[readonly] { opacity: 0.75; }
+textarea.bac-entrada { height: auto; min-height: 5.5rem; padding-block: 0.75rem; resize: vertical; line-height: 1.45; }
+select.bac-entrada { appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 1.15rem) 1.4rem, calc(100% - 0.8rem) 1.4rem; background-size: 0.35rem 0.35rem; background-repeat: no-repeat; padding-right: 2.2rem; }
+input[type="date"].bac-entrada { -webkit-appearance: none; appearance: none; line-height: 3.1rem; }
+.bac-dica { font-size: 12px; margin-top: 0.35rem; color: var(--bp2-texto-2); line-height: 1.4; }
+.bac-erro-campo { font-size: 12px; margin-top: 0.35rem; color: var(--bac-erro); font-weight: 500; }
+.bac-senha { position: relative; }
+.bac-senha .bac-entrada { padding-right: 3rem; }
+.bac-senha-olho { position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 999px; color: var(--bp2-texto-2); }
+
+/* chips (sexo, especialidade) */
+.bac-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.bac-chip { min-height: 2.6rem; padding-inline: 1rem; border-radius: 999px; background: var(--bac-chip); border: 1px solid var(--bac-campo-borda); font-size: 14px; color: var(--bp2-texto); transition: background-color 0.15s, color 0.15s; }
+.bac-chip[aria-pressed="true"], .bac-chip[aria-checked="true"] { background: var(--bac-chip-ativo); color: var(--bac-chip-ativo-texto); border-color: var(--bac-chip-ativo); }
+
+/* botões */
+.bac-botao {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+  width: 100%; height: 3.35rem; padding-left: 1.4rem; padding-right: 0.45rem; border-radius: 999px;
+  background: #76a1f3; color: #242424; font-size: 15px; font-weight: 500;
+  transition: background-color 0.18s ease, transform 0.12s ease, opacity 0.18s;
+}
+.bac-botao:hover { background: #8fb3f6; }
+.bac-botao:active { transform: scale(0.98); }
+.bac-botao:disabled { opacity: 0.55; transform: none; }
+.bac-botao-centro { justify-content: center; padding-right: 1.4rem; }
+.bac-bolinha { display: grid; place-items: center; width: 2.45rem; height: 2.45rem; border-radius: 999px; background: #242424; color: #ffffff; transition: transform 0.2s ease; }
+.bac-botao:hover .bac-bolinha { transform: rotate(45deg); }
+.bac-botao-google {
+  display: flex; align-items: center; justify-content: center; gap: 0.7rem;
+  width: 100%; height: 3.35rem; border-radius: 999px; padding-inline: 1.2rem;
+  background: var(--bp2-cartao); border: 1px solid var(--bac-campo-borda); color: var(--bp2-texto);
+  font-size: 15px; font-weight: 500; transition: border-color 0.18s, transform 0.12s;
+}
+.bac-botao-google:hover { border-color: var(--bac-campo-foco); }
+.bac-botao-google:active { transform: scale(0.98); }
+.bac-botao-google:disabled { opacity: 0.6; }
+.bac-botao-texto { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: 14px; font-weight: 500; color: var(--bp2-t-azul); }
+.bac-ou { display: flex; align-items: center; gap: 0.75rem; font-size: 12px; color: var(--bp2-texto-2); }
+.bac-ou::before, .bac-ou::after { content: ""; flex: 1; height: 1px; background: var(--bp2-divisor); }
+
+/* etapas */
+.bac-etapas { display: flex; gap: 0.35rem; }
+.bac-etapa { flex: 1; height: 0.3rem; border-radius: 999px; background: var(--bac-etapa); transition: background-color 0.25s; }
+.bac-etapa[data-feita="sim"] { background: #76a1f3; }
+.bac-etapa-rotulo { font-size: 12px; color: var(--bp2-texto-2); }
+
+/* cartões pastel "criar conta" */
+.bac-escolha { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 8.5rem; padding-inline: 1rem; padding-block: 1rem; border-radius: 1.5rem; color: #242424; text-align: left; transition: transform 0.12s ease; }
+.bac-escolha:active { transform: scale(0.98); }
+.bac-escolha-azul { background: var(--bp2-azul-suave); }
+.bac-escolha-lavanda { background: var(--bp2-lavanda); }
+.bac-escolha-pessego { background: var(--bp2-pessego); }
+.bac-escolha-titulo { font-size: 15px; font-weight: 500; line-height: 1.25; }
+.bac-escolha-texto { font-size: 12px; line-height: 1.35; color: #4d4d4d; }
+.bac-escolha-seta { position: absolute; right: 0.75rem; top: 0.75rem; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 999px; background: #242424; color: #fff; }
+
+/* avisos */
+.bac-aviso { border-radius: 1rem; padding-inline: 0.95rem; padding-block: 0.8rem; font-size: 13px; line-height: 1.45; }
+.bac-aviso-erro { background: var(--bac-erro-fundo); color: var(--bac-erro); font-weight: 500; }
+.bac-aviso-info { background: var(--bp2-azul-ativo); color: var(--bp2-texto); }
+.bac-aviso-ok { background: var(--bac-ok-fundo); color: var(--bp2-texto); }
+
+/* aceite */
+.bac-aceite { display: flex; align-items: flex-start; gap: 0.75rem; font-size: 13px; line-height: 1.5; color: var(--bp2-texto-2); }
+.bac-aceite input { margin-top: 0.15rem; width: 1.2rem; height: 1.2rem; flex-shrink: 0; accent-color: #76a1f3; }
+.bac-aceite a { color: var(--bp2-t-azul); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+
+/* resumo */
+.bac-resumo { display: grid; grid-template-columns: auto 1fr; column-gap: 1rem; row-gap: 0.45rem; font-size: 13px; }
+.bac-resumo dt { color: var(--bp2-texto-2); }
+.bac-resumo dd { text-align: right; color: var(--bp2-texto); overflow-wrap: anywhere; }
+
+.bac-rodape { font-size: 12px; color: var(--bp2-texto-2); text-align: center; line-height: 1.5; }
+
+@media (min-width: 640px) {
+  .bac-coluna { padding-inline: 1.5rem; }
+  .bac-titulo { font-size: 2.15rem; }
+}

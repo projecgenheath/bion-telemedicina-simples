@@ -8,15 +8,6 @@ import {
 import { usuarioSemNome } from "@/lib/server/audit-sem-nome";
 import { carregarDados } from "@/lib/server/dados";
 import {ok, falha, lerCorpoJson, corpoObjeto, textoDoCorpo} from "@/lib/server/http";
-
-/**
- * B3: cadastro NÃO pode enumerar contas — dizer "já existe conta com este
- * e-mail" (ou CPF) a um visitante anônimo confirma que e-mail/CPF pertencem
- * a um paciente. Duplicado devolve esta resposta genérica, indistinguível
- * entre e-mail, CPF e falha do provedor de Auth.
- */
-const ERRO_CADASTRO_GENERICO =
-  "Não foi possível concluir o cadastro com os dados informados. Se você já tem uma conta, faça login; se o problema continuar, fale com o suporte.";
 import {
   limitarAsync,
   obterIp,
@@ -24,31 +15,13 @@ import {
   validarSenhaForte,
   LIMITE_REGISTRO_IP_POR_HORA,
 } from "@/lib/server/rate-limit";
-import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
-import { validarCpf } from "@/lib/server/validar-perfil";
+import { validarDadosPaciente, validarNome } from "@/lib/cadastro/regras";
+import { criarContaPaciente, desfazerAuth, ERRO_CADASTRO_GENERICO } from "@/lib/server/cadastro";
 import { cpfEmUsoPorOutroPaciente } from "@/lib/server/cpf-paciente";
 import { validarAceiteTermos } from "@/lib/aceite-termos";
-import { auditarAceiteCadastro, gravarAceiteCadastro, type LinhasAceite } from "@/lib/server/aceite-termos";
-
-/** Remove a conta recém-criada no Supabase Auth (best effort, via service role). */
-async function desfazerAuth(supabaseId: string) {
-  try {
-    // Nunca apaga um Auth que já pertence a uma conta existente na BION.
-    if (await db.user.findUnique({ where: { supabaseId }, select: { id: true } })) return;
-    const { error } = await createSupabaseAdminClient().auth.admin.deleteUser(supabaseId);
-    if (error) throw error;
-  } catch {
-    await registrarAudit(null, {
-      acao: "CADASTRO_ROLLBACK_AUTH_FALHOU",
-      categoria: "autenticacao",
-      severidade: "critical",
-      entidade: "supabase_auth",
-      entidadeId: supabaseId,
-      detalhes: "Transação do cadastro falhou e a conta no Supabase Auth não pôde ser removida",
-    });
-  }
-}
+import { auditarAceiteCadastro, type LinhasAceite } from "@/lib/server/aceite-termos";
 
 export async function POST(req: NextRequest) {
   try {
@@ -61,7 +34,6 @@ export async function POST(req: NextRequest) {
       nome: textoDoCorpo(bruto.nome),
       email: textoDoCorpo(bruto.email),
       senha: textoDoCorpo(bruto.senha),
-      cpf: textoDoCorpo(bruto.cpf),
       aceiteTermos: bruto.aceiteTermos,
     };
 
@@ -72,18 +44,23 @@ export async function POST(req: NextRequest) {
     );
     if (!teto.permitido) return resposta429(teto.restanteSeg);
 
-    const nome = body.nome?.trim();
+    const rn = validarNome(body.nome);
+    if (!rn.ok) return NextResponse.json({ erro: rn.erro, campo: "nome" }, { status: 400 });
+    const nome = rn.valor;
     const email = body.email?.trim().toLowerCase();
     const senha = body.senha ?? "";
 
-    const erroSenha = validarSenhaForte(senha);
-    if (erroSenha) return NextResponse.json({ erro: erroSenha }, { status: 400 });
-    if (!nome || nome.length < 3) {
-      return NextResponse.json({ erro: "Informe seu nome completo." }, { status: 400 });
-    }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ erro: "Informe um e-mail válido." }, { status: 400 });
+      return NextResponse.json({ erro: "Informe um e-mail válido.", campo: "email" }, { status: 400 });
     }
+    const erroSenha = validarSenhaForte(senha);
+    if (erroSenha) return NextResponse.json({ erro: erroSenha, campo: "senha" }, { status: 400 });
+
+    // Cadastro completo (dez/2026): CPF, nascimento (18+), sexo, telefone e
+    // endereço são obrigatórios; convênio e alergias, opcionais.
+    const dadosOk = validarDadosPaciente(bruto);
+    if (!dadosOk.ok) return NextResponse.json({ erro: dadosOk.erro, campo: dadosOk.campo }, { status: 400 });
+    const dados = dadosOk.valor;
 
     // Aceite obrigatório dos Termos de Uso do Paciente e da Política de
     // Privacidade (versões vigentes). Validado ANTES de criar qualquer conta.
@@ -98,18 +75,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 409 });
     }
 
-    // M4: CPF opcional, mas se vier precisa ter dígitos verificadores válidos
-    // (gravado como 000.000.000-00) e não pode pertencer a outro paciente.
-    // Validado ANTES de criar a conta no Supabase Auth.
-    let cpf = "";
-    if (body.cpf !== undefined && body.cpf !== null) {
-      const rc = validarCpf(body.cpf);
-      if (!rc.ok) return NextResponse.json({ erro: rc.erro, campo: "cpf" }, { status: 400 });
-      cpf = rc.valor;
-      if (cpf && (await cpfEmUsoPorOutroPaciente(cpf))) {
-        // B3: genérico, sem campo — não confirma que o CPF tem conta.
-        return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 409 });
-      }
+    // M4: o CPF não pode pertencer a outro paciente. Validado ANTES de criar
+    // a conta no Supabase Auth.
+    if (await cpfEmUsoPorOutroPaciente(dados.cpf)) {
+      // B3: genérico, sem campo — não confirma que o CPF tem conta.
+      return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 409 });
     }
 
     // --- Supabase Auth (usuário aparece em Authentication → Users) ---
@@ -118,7 +88,10 @@ export async function POST(req: NextRequest) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password: senha,
-        options: { data: { nome } },
+        // O link do e-mail de confirmação volta para /auth/callback, que troca
+        // o código pela sessão e já entra no app (precisa estar nas Redirect
+        // URLs do Supabase; sem isso o Supabase usa a Site URL).
+        options: { data: { nome }, emailRedirectTo: `${req.nextUrl.origin}/auth/callback` },
       });
       if (error || !data.user) {
         // B3: nunca repassar o error.message cru do Supabase (ele distingue
@@ -134,13 +107,9 @@ export async function POST(req: NextRequest) {
       const senhaHash = await hashSenha(senha);
       let criado: { row: { id: string; nome: string; email: string; precisaTrocarSenha: boolean; supabaseId: string | null }; linhas: LinhasAceite };
       try {
-        criado = await db.$transaction(async (tx) => {
-          const row = await tx.user.create({
-            data: { supabaseId, nome, email, senhaHash, role: "PACIENTE", perfilPaciente: { create: { cpf } } },
-          });
-          const linhas = await gravarAceiteCadastro(tx, row.id, "PACIENTE", aceite.valor);
-          return { row, linhas };
-        });
+        criado = await db.$transaction((tx) =>
+          criarContaPaciente(tx, { supabaseId, nome, email, senhaHash }, dados, aceite.valor),
+        );
       } catch {
         await desfazerAuth(supabaseId);
         return NextResponse.json(
@@ -183,13 +152,9 @@ export async function POST(req: NextRequest) {
 
     // --- Fallback sem Supabase ---
     const senhaHash = await hashSenha(senha);
-    const { user, linhas } = await db.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: { nome, email, senhaHash, role: "PACIENTE", perfilPaciente: { create: { cpf } } },
-      });
-      const linhas = await gravarAceiteCadastro(tx, user.id, "PACIENTE", aceite.valor);
-      return { user, linhas };
-    });
+    const { row: user, linhas } = await db.$transaction((tx) =>
+      criarContaPaciente(tx, { supabaseId: null, nome, email, senhaHash }, dados, aceite.valor),
+    );
     await criarSessaoLegada(user.id);
     const usuario = {
       id: user.id,
