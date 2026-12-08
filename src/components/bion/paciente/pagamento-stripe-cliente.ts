@@ -48,8 +48,31 @@ export function checkoutStripeAtivo(): Promise<boolean> {
  */
 export type AlvoCheckout = { consultaId: string } | { pagamentoId: string } | { remarcacaoId: string };
 
-/** Abre (ou reaproveita) a sessão e devolve a URL do Stripe. Só cartão. */
-export async function abrirCheckoutStripe(alvo: string | AlvoCheckout): Promise<{ url?: string; erro?: string }> {
+/** O que a tela precisa para montar o cartão aqui. Não há endereço de outra página. */
+export type SessaoNoApp = {
+  clientSecret?: string;
+  chavePublica?: string;
+  conta?: string;
+  erro?: string;
+};
+
+/** Segredo da sessão embutida (cs_test_… ou cs_live_…). Nunca a chave da API. */
+function segredoDeSessao(v: unknown): v is string {
+  return typeof v === "string" && /^cs_(test|live)_/.test(v) && v.includes("_secret_") && !v.includes("sk_") && v.length < 500;
+}
+
+/** Chave pública pk_test_ ou pk_live_. */
+function chavePublicaCliente(v: unknown): v is string {
+  return typeof v === "string" && /^pk_(test|live)_[A-Za-z0-9]+$/.test(v);
+}
+
+/** Sessão e chave pública do mesmo modo (cs_live_ só com pk_live_). */
+export function mesmoModoSessaoChave(segredo: string, chave: string): boolean {
+  return segredo.startsWith("cs_live_") === chave.startsWith("pk_live_");
+}
+
+/** Abre (ou reaproveita) a sessão embutida. Só cartão. Não devolve URL. */
+export async function abrirCheckoutStripe(alvo: string | AlvoCheckout): Promise<SessaoNoApp> {
   try {
     const corpo: AlvoCheckout = typeof alvo === "string" ? { consultaId: alvo } : alvo;
     const r = await fetch("/api/pagamentos/stripe/checkout", {
@@ -57,9 +80,17 @@ export async function abrirCheckoutStripe(alvo: string | AlvoCheckout): Promise<
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(corpo),
     });
-    const j = (await r.json().catch(() => ({}))) as { url?: string; erro?: string };
-    if (!r.ok || !j.url) return { erro: j.erro ?? "Não foi possível abrir o pagamento." };
-    return { url: j.url };
+    const j = (await r.json().catch(() => ({}))) as {
+      clientSecret?: unknown;
+      chavePublica?: unknown;
+      conta?: unknown;
+      erro?: unknown;
+    };
+    const erro = typeof j.erro === "string" ? j.erro : "Não foi possível abrir o pagamento.";
+    if (!r.ok || !segredoDeSessao(j.clientSecret) || !chavePublicaCliente(j.chavePublica)) return { erro };
+    if (!mesmoModoSessaoChave(j.clientSecret, j.chavePublica)) return { erro: "Não foi possível abrir o pagamento." };
+    const conta = typeof j.conta === "string" && /^acct_[A-Za-z0-9]+$/.test(j.conta) ? j.conta : undefined;
+    return { clientSecret: j.clientSecret, chavePublica: j.chavePublica, conta };
   } catch {
     return { erro: "Sem conexão. Tente de novo." };
   }

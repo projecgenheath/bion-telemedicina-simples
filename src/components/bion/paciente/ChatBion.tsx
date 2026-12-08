@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useBion, type AnamneseResumo } from "@/lib/bion-store";
 import { AssistenteAgendamento, ResumoAgendamento } from "./consultas/AssistenteAgendamento";
+import { PagamentoReservado } from "./consultas/PagamentoReservado";
 import { useAgendamentoPaciente } from "./consultas/useAgendamentoPaciente";
 import {
   type Msg,
@@ -141,6 +142,8 @@ export function ChatBion({
     escolha,
     setEscolha,
     pagando,
+    pagamentoConsultaId,
+    setPagamentoConsultaId,
     stripeAtivo,
     medicosAtivos,
     agenda: agendaChat,
@@ -734,7 +737,11 @@ export function ChatBion({
   /** Pagamento + criação da consulta (lógica em useAgendamentoPaciente) — o resultado vira mensagem. */
   const pagarEAgendar = async () => {
     const r = await pagarEAgendarCompartilhado("Agendamento pela BION IA — Cartão");
-    if (!r || r.tipo === "checkout") return;
+    if (!r) return;
+    if (r.tipo === "checkout") {
+      setMensagens((m) => [...m, { remetente: "ia", texto: "Reservei o horário. O cartão abre aqui embaixo, nesta tela. Nada é cobrado até você concluir." }]);
+      return;
+    }
     if (r.tipo === "erro") {
       if (r.texto === "Médico não encontrado para o agendamento.") toast.error(r.texto);
       else setMensagens((m) => [...m, { remetente: "ia", texto: r.texto, tipo: "erro" }]);
@@ -1037,6 +1044,10 @@ export function ChatBion({
             />
           );
         })()}
+
+        {pagamentoConsultaId ? (
+          <PagamentoReservado consultaId={pagamentoConsultaId} onFechar={() => setPagamentoConsultaId(null)} />
+        ) : null}
 
         {/* Etapa documentos da anamnese: caixa de upload */}
         {anamneseAtiva?.etapa === "documentos" && (

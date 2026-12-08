@@ -14,7 +14,7 @@ import { useVoltarFecha } from "./useVoltarFecha";
 import { useFocoDialogo } from "./useFocoDialogo";
 import { useArrastarFechar } from "./useArrastarFechar";
 import { instanteDeHorarioClinica } from "./instante-clinica";
-import { abrirCheckoutStripe } from "./pagamento-stripe-cliente";
+import { PagamentoNoApp } from "./PagamentoNoApp";
 
 /** `Consulta.valor` no cliente é o texto já formatado ("R$ 150,00"); este é o
  *  mesmo parse de LinhaConsultaPagamento para recuperar o número. */
@@ -93,6 +93,8 @@ export function MarcarRetornoPainel({
 }) {
   const raizRef = useRef<HTMLDivElement>(null);
   const [enviando, setEnviando] = useState(false);
+  // Retorno pago reservado: o cartão abre dentro desta folha (checkout embutido).
+  const [pagarConsultaId, setPagarConsultaId] = useState<string | null>(null);
   // Durante o envio a folha não fecha (padrão de CancelarRemarcarSheet):
   // fechar "às cegas" criaria o retorno sem o paciente saber.
   const fechar = () => {
@@ -144,15 +146,8 @@ export function MarcarRetornoPainel({
         onFechar();
         return;
       }
-      const c = await abrirCheckoutStripe({ consultaId: r.consultaId });
-      if (c.url) {
-        // Sai da página para o Stripe; a folha fica montada até a navegação.
-        window.location.assign(c.url);
-        return;
-      }
       setEnviando(false);
-      toast.error(`O retorno foi reservado, mas o pagamento não abriu: ${c.erro ?? "tente de novo"}. Pague em Minhas consultas.`);
-      onFechar();
+      setPagarConsultaId(r.consultaId);
       return;
     }
     setEnviando(false);
@@ -171,7 +166,13 @@ export function MarcarRetornoPainel({
           {origem.especialidade} com {origem.medico} · consulta de {origem.data}
         </p>
 
-        {!medico ? (
+        {pagarConsultaId ? (
+          <div className="mt-4 space-y-3">
+            <p className="text-sm">Retorno reservado. Conclua o pagamento com cartão aqui, nesta tela.</p>
+            <PagamentoNoApp alvo={{ consultaId: pagarConsultaId }} consultaIdVolta={pagarConsultaId} />
+            <button type="button" onClick={onFechar} className="text-sm font-bold underline">Agora não (pague em Minhas consultas)</button>
+          </div>
+        ) : !medico ? (
           <p className="mt-4 text-sm">Este médico não está mais disponível. Agende uma consulta nova pela BION IA.</p>
         ) : carregandoAgenda ? (
           // Sem os dias bloqueados, a agenda ofereceria dias que o servidor
