@@ -69,6 +69,7 @@ model User {
   evolucoesComoMedico        Evolucao[]         @relation("EvolucaoMedico")
   evolucoesComoPaciente      Evolucao[]         @relation("EvolucaoPaciente")
   atalhoMedico               AtalhoMedico?
+  preferencia                PreferenciaUsuario?
 }
 
 model Sessao {
@@ -148,6 +149,19 @@ model AtalhoMedico {
   /// ficar só no aparelho. Mesmo formato JSON dos demais campos.
   modelosEvolucao String   @default("[]")
   atualizadoEm    DateTime @updatedAt
+}
+
+/// Preferências da CONTA (qualquer papel) que antes ficavam só no aparelho:
+/// tema, densidade, tour visto e, para o médico, os parâmetros da grade da
+/// agenda (início, fim, duração, intervalo e pausa diária). JSONB com chaves
+/// fixas, validadas no servidor (src/lib/preferencias-conta-logica.ts).
+/// Migração 20261208d — não aplicada até o ok do Alisson. Acesso só pelo
+/// servidor (/api/conta/preferencias), cada usuário só a própria linha.
+model PreferenciaUsuario {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dados        Json     @default("{}")
+  atualizadoEm DateTime @default(now()) @db.Timestamptz(3)
 }
 
 model PerfilPaciente {

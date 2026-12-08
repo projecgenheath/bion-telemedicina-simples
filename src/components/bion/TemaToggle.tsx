@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
+import { salvarPreferenciaConta } from "@/lib/preferencias-conta";
 
 export function TemaToggle() {
   const [escuro, setEscuro] = useState(() => {
@@ -24,11 +25,8 @@ export function TemaToggle() {
   const alternar = () => {
     const novo = !escuro;
     setEscuro(novo);
-    try {
-      localStorage.setItem("bion-tema", novo ? "escuro" : "claro");
-    } catch {
-      /* ignora */
-    }
+    // Cópia no aparelho + conta (logado). Sem login, fica só no aparelho.
+    void salvarPreferenciaConta("tema", novo ? "escuro" : "claro");
   };
 
   return (

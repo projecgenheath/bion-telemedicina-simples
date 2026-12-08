@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { EVENTO_PREFERENCIAS_CONTA, salvarPreferenciaConta } from "@/lib/preferencias-conta";
 import { Calendar, Video, FileText, Users, TrendingUp, Shield, Sparkles, X } from "lucide-react";
 import { ModalBion } from "@/components/bion/ModalBion";
 
@@ -105,12 +106,28 @@ export function TourGuiado({ role }: { role: Role }) {
   });
   const [i, setI] = useState(0);
 
+  // A conta pode dizer que o tour já foi visto (em outro aparelho) depois
+  // que esta tela abriu: fecha sem gravar nada.
+  useEffect(() => {
+    const aoMudar = () => {
+      try {
+        if (localStorage.getItem(chave(role))) setAberto(false);
+      } catch {
+        /* sem storage */
+      }
+    };
+    window.addEventListener(EVENTO_PREFERENCIAS_CONTA, aoMudar);
+    return () => window.removeEventListener(EVENTO_PREFERENCIAS_CONTA, aoMudar);
+  }, [role]);
+
   const fechar = () => {
     try {
       localStorage.setItem(chave(role), "visto");
     } catch {
       /* ignora */
     }
+    // Também na conta: o tour não reaparece em outro aparelho.
+    void salvarPreferenciaConta("tourVisto", true);
     setAberto(false);
   };
 
