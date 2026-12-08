@@ -1,6 +1,6 @@
 "use client";
 
-import { AvisoAtivarToque } from "@/components/bion/AvisoAtivarToque";
+import { PermissoesApp } from "@/components/bion/PermissoesApp";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -650,7 +650,7 @@ export function PacienteApp() {
               }
               avisos={
                 <>
-                  <AvisoAtivarToque role={sessao.role} usuarioId={sessao.id} />
+                  <PermissoesApp role={sessao.role} usuarioId={sessao.id} />
                   {/* Aguardando reagendamento (motivo no cartão) — remarcar ou reembolso integral, sem multa */}
                   {aguardandoReagendamento.map((c) => (
                     <CardAguardandoReagendamento
