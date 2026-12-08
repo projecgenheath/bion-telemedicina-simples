@@ -1,0 +1,51 @@
+/* ==================================================================== */
+/* Telas da consulta no visual da "Minha agenda" (AgendaSheet).          */
+/* Não é estilo novo: reaproveita as classes bm-cfg-* de medico.css.     */
+/* Aqui só (1) o acento do PACIENTE (roxo da marca no lugar do azul do   */
+/* médico) e (2) a superfície em página (.bm-cfg-tela) fora de sheet.    */
+/* Contraste: #24058D/branco 14,6:1 · #C4B5FD/#12034A 9,6:1.             */
+/* ==================================================================== */
+.bm-sheet.bm-cfg.bm-cfg-paciente,
+.bm-cfg-tela.bm-cfg.bm-cfg-paciente {
+  --cfg-azul: #24058d;
+  --cfg-azul-texto: #ffffff;
+  --cfg-azul-suave: #ece8fb;
+  --cfg-azul-suave-texto: #24058d;
+  --primary: #24058d;
+  --primary-foreground: #ffffff;
+  --ring: #24058d;
+}
+.dark .bm-sheet.bm-cfg.bm-cfg-paciente,
+.dark .bm-cfg-tela.bm-cfg.bm-cfg-paciente {
+  --cfg-azul: #c4b5fd;
+  --cfg-azul-texto: #12034a;
+  --cfg-azul-suave: #2a2150;
+  --cfg-azul-suave-texto: #ddd5fe;
+  --primary: #c4b5fd;
+  --primary-foreground: #12034a;
+  --ring: #c4b5fd;
+}
+/* O botão principal segue o acento da folha (azul no médico, roxo no paciente). */
+.bm-cfg.bm-cfg .bp-acao { background: var(--cfg-azul); color: var(--cfg-azul-texto); box-shadow: none; }
+.dark .bm-cfg.bm-cfg .bp-acao { background: var(--cfg-azul); color: var(--cfg-azul-texto); }
+
+/* Superfície em página (sala, travas, avisos): mesma fonte e cor de texto da folha. */
+.bm-cfg.bm-cfg-tela { color: #242424; font-family: var(--bm-fonte), ui-sans-serif, system-ui, sans-serif; }
+.dark .bm-cfg.bm-cfg-tela { color: #f2f6fc; }
+
+/* Linha de lista da agenda usada como opção (encerrar, documentos): texto em 2 linhas. */
+.bm-cfg .bm-cfg-semana-linha:disabled { opacity: 0.55; cursor: not-allowed; }
+.bm-cfg .bm-cfg-semana-linha:disabled:hover { background: var(--cfg-linha); }
+.bm-cfg .bm-cfg-semana-linha:focus-visible,
+.bm-cfg .bm-cfg-aba:focus-visible,
+.bm-cfg .bm-cfg-chip:focus-visible { outline: 3px solid var(--cfg-azul); outline-offset: 2px; }
+/* Abas com mais de 2 opções: rolam na horizontal no celular. */
+.bm-cfg .bm-cfg-abas.bm-cfg-abas-rolar { display: flex; overflow-x: auto; scrollbar-width: none; }
+.bm-cfg .bm-cfg-abas.bm-cfg-abas-rolar::-webkit-scrollbar { display: none; }
+.bm-cfg .bm-cfg-abas.bm-cfg-abas-rolar .bm-cfg-aba { flex: 1 0 auto; padding-inline: 0.9rem; white-space: nowrap; }
+/* Área de texto com o raio e a borda dos campos da agenda. */
+.bm-cfg textarea.bm-cfg-campo { padding-block: 0.65rem; line-height: 1.5; min-height: 88px; }
+.bm-cfg.bm-cfg-tela .bp-entrada { background: var(--cfg-cartao); border-color: var(--cfg-borda-forte); color: inherit; }
+.bm-cfg.bm-cfg .bp-entrada:focus { border-color: var(--cfg-azul); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cfg-azul) 22%, transparent); }
+/* Escolha única (radiogroup) com o mesmo controle segmentado das abas. */
+.bm-cfg .bm-cfg-aba[aria-checked="true"] { background: var(--cfg-azul); color: var(--cfg-azul-texto); }

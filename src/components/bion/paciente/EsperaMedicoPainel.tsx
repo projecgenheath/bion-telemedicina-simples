@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Clock, Loader2, RotateCcw, ShieldAlert, UserRound, XCircle } from "lucide-react";
 import { BotaoPagarStripe } from "./BotaoPagarStripe";
+import { classesAgenda } from "@/components/bion/consulta/agenda-ui";
 import {
   contagemFalada,
   formatarContagem,
@@ -180,8 +181,9 @@ export function EsperaMedicoPainel({
           ? { titulo: "Acesso negado", detalhe: "A conta que está aberta não participa desta consulta. Confira se você entrou com a conta certa." }
           : { titulo: "Sua sessão expirou", detalhe: "A espera parou de atualizar porque o seu acesso venceu. Entre de novo no app para continuar." };
     return (
-      <div className="bpp-animar bpc-veu text-white">
-        <section aria-labelledby="titulo-espera-medico" className="flex w-full max-w-sm flex-col items-center rounded-[1.75rem] bg-[#1a1040]/95 p-6 text-center shadow-[0_24px_60px_rgba(14,8,32,0.4)] ring-1 ring-white/10">
+      <div className="bpp-animar bpc-veu">
+        <div className={`${classesAgenda("paciente", true)} w-full max-w-sm !bg-transparent`}>
+        <section aria-labelledby="titulo-espera-medico" className="bm-cfg-cartao flex w-full flex-col !p-5 shadow-[0_24px_60px_rgba(14,8,32,0.18)]">
           <Cabecalho refTitulo={tituloRef} icone={<ShieldAlert className="size-7" aria-hidden />} titulo={textos.titulo}>
             {textos.detalhe}
           </Cabecalho>
@@ -189,6 +191,7 @@ export function EsperaMedicoPainel({
             <Botao onClick={onSairDaChamada}>Sair da chamada</Botao>
           </Acoes>
         </section>
+        </div>
       </div>
     );
   }
@@ -286,8 +289,9 @@ export function EsperaMedicoPainel({
               ? TEXTO_FALTA_MEDICO_NA_ESPERA
               : "Ele tem até 10 minutos. Se não entrar, você pode cancelar com reembolso integral ou remarcar com outro médico."}
         </Cabecalho>
-        <p className="mt-4 text-4xl font-semibold tabular-nums" aria-hidden>
-          {formatarContagem(s)}
+        <p className="bm-cfg-faixa mt-4 !py-2 !pr-3 justify-between" aria-hidden>
+          <span className="text-sm font-medium">Faltam</span>
+          <span className="text-3xl font-semibold tabular-nums">{formatarContagem(s)}</span>
         </p>
         <p className="sr-only" role="timer" aria-live="off">
           Faltam {contagemFalada(s)}
@@ -326,11 +330,11 @@ export function EsperaMedicoPainel({
           </Cabecalho>
           <div className="mt-4 w-full">
             {carregandoMedicos || medicos === null ? (
-              <p role="status" className="flex items-center justify-center gap-2 text-sm text-white/80">
+              <p role="status" className="flex items-center justify-center gap-2 text-sm bm-cfg-texto-2">
                 <Loader2 className="size-4 animate-spin" aria-hidden /> Procurando médicos livres…
               </p>
             ) : medicos.length === 0 ? (
-              <p role="status" className="text-sm text-white/80">
+              <p role="status" className="text-sm bm-cfg-texto-2">
                 Nenhum médico livre agora. Você pode tentar de novo em instantes ou cancelar com reembolso.
               </p>
             ) : (
@@ -346,11 +350,11 @@ export function EsperaMedicoPainel({
                           setEtapa({ tipo: "confirmar_remarcar", medico: m, diferenca: m.diferencaCentavos ?? 0 });
                         }}
                         aria-label={`${m.nome}, ${dif.curto}`}
-                        className="bion-toque flex w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/50"
+                        className="bion-toque bm-cfg-semana-linha justify-between"
                       >
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-semibold">{m.nome}</span>
-                          <span className="block truncate text-xs text-white/70">{m.especialidade}</span>
+                          <span className="block truncate text-xs bm-cfg-texto-2">{m.especialidade}</span>
                         </span>
                         <span className="shrink-0 text-sm font-semibold tabular-nums">{dif.curto}</span>
                       </button>
@@ -377,10 +381,10 @@ export function EsperaMedicoPainel({
               ? textoConfirmarTrocaMedico(etapa.medico.nome)
               : `Nova consulta agora com ${etapa.medico.nome}.`}
           </Cabecalho>
-          <div className="mt-4 w-full rounded-2xl border border-white/15 bg-white/10 p-4 text-left">
-            <p className="text-xs uppercase tracking-wide text-white/70">Diferença</p>
+          <div className="mt-4 w-full rounded-[16px] bg-[var(--cfg-linha)] p-4 text-left">
+            <p className="bm-cfg-rotulo">Diferença</p>
             <p className="text-2xl font-semibold tabular-nums">{dif.curto}</p>
-            <p className="mt-1 text-sm text-white/80">{dif.detalhe}</p>
+            <p className="mt-1 text-sm bm-cfg-texto-2">{dif.detalhe}</p>
           </div>
           <Acoes>
             <Botao primario onClick={() => void remarcar(etapa.medico, etapa.diferenca)} disabled={enviando} carregando={enviando}>
@@ -406,7 +410,7 @@ export function EsperaMedicoPainel({
                 médico (o servidor recusa) — a opção some e o texto
                 explica que cancelar devolve o direito ao retorno. */}
             {retornoGratis ? (
-              <p className="text-sm text-white/80">
+              <p className="text-sm bm-cfg-texto-2">
                 Este retorno é gratuito e não pode ser remarcado com outro médico. Se cancelar, o seu direito ao retorno grátis volta.
               </p>
             ) : (
@@ -432,7 +436,7 @@ export function EsperaMedicoPainel({
         <Cabecalho refTitulo={tituloRef} icone={<Clock className="size-7" aria-hidden />} titulo="Pague a diferença com cartão">
           {textoDiferenca(valor).curto.replace("+ ", "")} para confirmar a nova consulta. A consulta atual só é cancelada depois que o pagamento for confirmado.
         </Cabecalho>
-        <p className="mt-3 text-sm text-white/80">
+        <p className="mt-3 text-sm bm-cfg-texto-2">
           Horário reservado por <span className="font-semibold tabular-nums" aria-hidden>{formatarContagem(s)}</span>
           <span className="sr-only">{contagemFalada(s)}</span>
         </p>
@@ -445,7 +449,7 @@ export function EsperaMedicoPainel({
             />
           </div>
         ) : null}
-        <p role="status" className="mt-3 text-sm text-white/80">
+        <p role="status" className="mt-3 text-sm bm-cfg-texto-2">
           {cobranca?.status === "confirmado" ? "Pagamento confirmado." : "O pagamento é só com cartão. Depois de pagar, esta tela atualiza sozinha."}
         </p>
         <Acoes>
@@ -494,15 +498,17 @@ export function EsperaMedicoPainel({
   }
 
   return (
-    <div className="bpc-veu text-white">
-      <section aria-labelledby="titulo-espera-medico" className="flex w-full max-w-sm flex-col items-center rounded-[1.75rem] bg-[#1a1040]/95 p-6 text-center shadow-[0_24px_60px_rgba(14,8,32,0.4)] ring-1 ring-white/10">
+    <div className="bpc-veu">
+      <div className={`${classesAgenda("paciente", true)} w-full max-w-sm !bg-transparent`}>
+        <section aria-labelledby="titulo-espera-medico" className="bm-cfg-cartao flex w-full flex-col !p-5 shadow-[0_24px_60px_rgba(14,8,32,0.18)]">
         {conteudo}
         {erro ? (
-          <p role="alert" className="mt-3 rounded-xl bg-red-500/20 px-3 py-2 text-sm text-red-50">
+          <p role="alert" className="bm-cfg-erro mt-3">
             {erro}
           </p>
         ) : null}
       </section>
+        </div>
     </div>
   );
 }
@@ -520,11 +526,17 @@ function Cabecalho({
 }) {
   return (
     <>
-      <div className="grid size-14 place-items-center rounded-full bg-[#c4b5fd]/15 text-[#ddd6fe]">{icone}</div>
-      <h2 id="titulo-espera-medico" ref={refTitulo} tabIndex={-1} className="mt-4 text-lg font-semibold outline-none">
-        {titulo}
-      </h2>
-      <p className="mt-1.5 text-sm leading-relaxed text-white/75">{children}</p>
+      <div className="flex items-start gap-3">
+        <span className="bm-cfg-semana-dia !h-12 !w-12 !rounded-full [&>svg]:!size-6" aria-hidden>
+          {icone}
+        </span>
+        <div className="min-w-0">
+          <h2 id="titulo-espera-medico" ref={refTitulo} tabIndex={-1} className="bm-cfg-titulo !text-[17px] outline-none">
+            {titulo}
+          </h2>
+          <p className="bm-cfg-texto-2 mt-1 leading-relaxed">{children}</p>
+        </div>
+      </div>
     </>
   );
 }
@@ -544,8 +556,8 @@ function Botao({
       type="button"
       {...props}
       aria-busy={carregando || undefined}
-      className={`bion-toque inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/50 disabled:opacity-50 ${
-        primario ? "bg-white text-bion-night hover:bg-white/90" : "border border-white/25 bg-white/10 hover:bg-white/20"
+      className={`bion-toque disabled:opacity-50 ${
+        primario ? "bp-acao bm-cfg-salvar w-full text-sm" : "bm-cfg-botao-sec w-full justify-center"
       }`}
     >
       {carregando ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}

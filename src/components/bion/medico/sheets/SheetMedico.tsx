@@ -18,6 +18,7 @@ export function SheetMedico({
   subtitulo,
   largura = "md:max-w-[430px]",
   className = "",
+  foraFecha,
   children,
   podeFecharArrastando,
 }: {
@@ -29,6 +30,8 @@ export function SheetMedico({
   largura?: string;
   /** Classes extras na folha (ex.: fundo cinza com cartões brancos). */
   className?: string;
+  /** Fecha ao tocar fora (padrão do ModalBion: sim). Formulários longos passam false. */
+  foraFecha?: boolean;
   children: React.ReactNode;
   /** Devolve false enquanto arrastar não pode fechar (ex.: salvando). */
   podeFecharArrastando?: () => boolean;
@@ -39,6 +42,7 @@ export function SheetMedico({
   useArrastarFechar(painelRef, onFechar, podeFecharArrastando, aberto);
   return (
     <ModalBion
+      foraFecha={foraFecha}
       aberto={aberto}
       onFechar={onFechar}
       titulo={titulo}

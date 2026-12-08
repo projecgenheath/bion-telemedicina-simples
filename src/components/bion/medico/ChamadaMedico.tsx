@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { FileText, Pill, Award, X } from "lucide-react";
+import { CalendarDays, ClipboardList, Clock, FileText, FlaskConical, Loader2, MessageSquareText, Pill, RotateCw, TriangleAlert } from "lucide-react";
 import { useBion as useStore } from "@/lib/bion-store";
 import { frequentesDoMedico, type SugestaoMedicamento } from "@/lib/catalogo-medicamentos";
 import type { KitReceita, PacoteExames } from "@/lib/kits-prescricao";
@@ -17,7 +17,7 @@ import {
 import { gerarConteudoDocumento, rotuloPeriodoAfastamento } from "@/lib/conteudo-documento";
 import { diaFusoClinica } from "@/lib/bion-tipos";
 import { CampoCidBusca } from "@/components/bion/medico/campo-cid-busca";
-import { ModalBion } from "@/components/bion/ModalBion";
+import { BotaoRodape, CAMPO, AREA, CartaoAgenda, FolhaConsulta, RodapeFolha, classesAgenda } from "@/components/bion/consulta/agenda-ui";
 import { EncerrarAtendimento, type EscolhaEncerrar } from "@/components/bion/consulta/EncerrarAtendimento";
 import { ConsultaNaoEncontrada, ErroSalaFatal } from "@/components/bion/consulta/SalaConsultaTela";
 // Etapa 4 (ref. 03): apresentação própria do médico; mesmo `sala`, mesmas ações e filhos.
@@ -441,14 +441,21 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
 
   if (pendente) {
     return (
-      <div className={`bms-trava ${poppins.variable} min-h-dvh flex flex-col items-center justify-center p-6 text-center`}>
-        <div className="bms-trava-cartao">
-          <p className="text-lg">Conclua a evolução de {pendente.paciente} para atender o próximo.</p>
-          <p className="bms-trava-sub">Novos atendimentos ficam segurados até a evolução ser concluída.</p>
-          <button type="button" onClick={abrirEvolucao} className="bms-trava-acao">
-            Abrir evolução pendente
-          </button>
-          <button type="button" onClick={onEnd} className="underline text-sm">Voltar</button>
+      <div className={`bms-trava ${classesAgenda("medico", true)} ${poppins.variable} min-h-dvh flex flex-col items-center justify-center p-5`}>
+        <div className="w-full max-w-[26rem] space-y-3">
+          <CartaoAgenda
+            id="sala-trava"
+            icone={ClipboardList}
+            titulo="Evolução pendente"
+            subtitulo={`Conclua a evolução de ${pendente.paciente} para atender o próximo.`}
+          >
+            <p className="bm-cfg-aviso">
+              <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+              <span>Novos atendimentos ficam segurados até a evolução ser concluída.</span>
+            </p>
+          </CartaoAgenda>
+          <BotaoRodape onClick={abrirEvolucao}>Abrir evolução pendente</BotaoRodape>
+          <button type="button" onClick={onEnd} className="bm-cfg-botao-sec w-full justify-center">Voltar</button>
         </div>
         <PainelEvolucao
           consultaId={pendente.consultaId}
@@ -469,14 +476,20 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
   // (o servidor continua recusando com 409 se houver rascunho pendente).
   if (travaErro) {
     return (
-      <div className={`bms-trava ${poppins.variable} min-h-dvh flex flex-col items-center justify-center p-6 text-center`}>
-        <div className="bms-trava-cartao">
-          <p className="text-lg">Não foi possível conferir se você tem evolução pendente.</p>
-          <p className="bms-trava-sub">Sem essa conferência, a sala não abre. Tente de novo em instantes.</p>
-          <button type="button" onClick={tentarTravaDeNovo} className="bms-trava-acao">
-            Tentar de novo
-          </button>
-          <button type="button" onClick={onEnd} className="underline text-sm">Voltar</button>
+      <div className={`bms-trava ${classesAgenda("medico", true)} ${poppins.variable} min-h-dvh flex flex-col items-center justify-center p-5`}>
+        <div className="w-full max-w-[26rem] space-y-3">
+          <CartaoAgenda
+            id="sala-trava-erro"
+            icone={TriangleAlert}
+            titulo="Não deu para conferir"
+            subtitulo="Não foi possível conferir se você tem evolução pendente."
+          >
+            <p className="bm-cfg-texto-2">Sem essa conferência, a sala não abre. Tente de novo em instantes.</p>
+          </CartaoAgenda>
+          <BotaoRodape onClick={tentarTravaDeNovo}>
+            <RotateCw className="h-4 w-4" aria-hidden /> Tentar de novo
+          </BotaoRodape>
+          <button type="button" onClick={onEnd} className="bm-cfg-botao-sec w-full justify-center">Voltar</button>
         </div>
       </div>
     );
@@ -485,9 +498,10 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
   // B-4: conferência da trava em andamento (inclusive no "tentar de novo").
   if (travaCarregando) {
     return (
-      <div className="min-h-dvh flex flex-col items-center justify-center gap-3 p-6 text-center" role="status">
-        <p className="text-lg font-bold">Conferindo evolução pendente…</p>
-        <p className="text-sm text-muted-foreground">Um instante — a sala abre logo em seguida.</p>
+      <div className={`bms-trava ${classesAgenda("medico", true)} ${poppins.variable} min-h-dvh flex flex-col items-center justify-center p-5`} role="status">
+        <div className="w-full max-w-[26rem]">
+          <CartaoAgenda id="sala-trava-carregando" icone={Loader2} titulo="Conferindo evolução pendente…" subtitulo="Um instante — a sala abre logo em seguida." />
+        </div>
       </div>
     );
   }
@@ -511,29 +525,31 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
         onFechar={() => setEscolhaAberta(false)}
         onEscolher={executarEscolha}
       />
-      <ModalBion
+      <FolhaConsulta
         aberto={confirmarSairSemConcluir}
         onFechar={() => setConfirmarSairSemConcluir(false)}
         titulo="Sair sem concluir?"
-        largura="max-w-md"
-        className="bms-modal"
-        overlay="bg-black/70 backdrop-blur-sm"
+        subtitulo="A consulta fica sem desfecho registrado."
         foraFecha={false}
       >
-        <p className="text-sm text-muted-foreground">
+        <p className="bm-cfg-aviso">
+          <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+          <span>
           {sala.resumoStatus === "erro"
             ? "O salvamento automático do resumo desta sala falhou: o texto mais recente ainda NÃO está salvo no servidor e será perdido se você sair sem concluir."
             : "O resumo desta sala ainda está sendo salvo automaticamente: os trechos mais recentes podem se perder se você sair agora."}{" "}
           (O rascunho da evolução, se houver, fica salvo à parte.)
+          </span>
         </p>
-        <div className="flex gap-2 mt-4">
+        <RodapeFolha>
+        <div className="grid gap-2">
           <button
             type="button"
             onClick={() => {
               setConfirmarSairSemConcluir(false);
               setEscolhaAberta(true);
             }}
-            className="px-4 py-3 rounded-2xl border text-sm font-bold flex-1 hover:bg-muted transition"
+            className="bp-acao bm-cfg-salvar w-full text-sm"
           >
             Voltar e concluir
           </button>
@@ -546,197 +562,171 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
               });
               sairDaSala();
             }}
-            className="px-4 py-3 rounded-2xl bg-primary text-primary-foreground text-sm font-bold flex-1 hover:opacity-90 transition"
+            className="bm-cfg-botao-sec w-full justify-center"
           >
             Sair mesmo assim
           </button>
         </div>
-      </ModalBion>
+        </RodapeFolha>
+      </FolhaConsulta>
 
       {/* Modal de Emissão de Receita */}
       {modalReceita && (
-        <ModalBion
+        <FolhaConsulta
           aberto
           onFechar={() => {
             if (emissao?.tipo !== "receita") setModalReceita(false);
           }}
-          titulo="Emitir Receita"
-          largura="max-w-lg"
-          overlay="bg-black/70 backdrop-blur-sm"
+          titulo="Emitir receita"
+          subtitulo="Fica disponível para o paciente assim que for emitida."
+          largura="md:max-w-[560px]"
           foraFecha={false}
-          className="py-4 bms-modal"
         >
           <form
             onSubmit={salvarReceita}
-            className="bg-card text-foreground border rounded-3xl w-full p-6 md:p-8 space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto"
+            className="space-y-3"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold flex items-center gap-2">
-                <Pill className="w-5 h-5 text-primary" /> Emitir Receita
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  if (emissao?.tipo !== "receita") setModalReceita(false);
-                }}
-                className="text-muted-foreground"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <BannerAlergias alergias={dadosSeguranca?.alergias} />
+            <BannerAlergias alergias={dadosSeguranca?.alergias} />
+            <CartaoAgenda id="sala-receita-med" icone={Pill} titulo="Medicamento" subtitulo="Busque pelo nome. Os seus mais usados aparecem primeiro.">
+            <div className="space-y-3">
               <div>
-                <label className="font-bold block mb-1">Título da Receita (opcional)</label>
+                <label className="bm-cfg-rotulo mb-1">Título da receita (opcional)</label>
                 <input
                   aria-label="Título da Receita"
                   value={recTitulo}
                   onChange={(e) => setRecTitulo(e.target.value)}
                   placeholder="Padrão: Receita — <medicamento>"
-                  className="w-full px-3 py-2 rounded-xl border bg-background"
+                  className={CAMPO}
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-3">
                 <div>
-                  <label className="font-bold block mb-1">Medicamento & Dosagem</label>
+                  <label className="bm-cfg-rotulo mb-1">Medicamento e dosagem</label>
                   <CampoMedicamentoBusca
                     valor={recMedicamento}
                     onChange={setRecMedicamento}
                     onSelecionar={aplicarSugestaoMedicamento}
                     frequentes={frequentes}
                     placeholder="Nome, concentração e forma"
-                    className="w-full px-3 py-2 rounded-xl border bg-background"
+                    className={CAMPO}
                     ariaLabel="Medicamento & Dosagem"
                     required
                   />
                 </div>
                 <div>
-                  <label className="font-bold block mb-1">Duração</label>
+                  <label className="bm-cfg-rotulo mb-1">Duração</label>
                   <input
                   aria-label="Duração"
                     value={recDuracao}
                     onChange={(e) => setRecDuracao(e.target.value)}
                     placeholder="Ex.: 7 dias, uso contínuo"
-                    className="w-full px-3 py-2 rounded-xl border bg-background"
+                    className={CAMPO}
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-bold block mb-1">Posologia (Modo de usar)</label>
+                <label className="bm-cfg-rotulo mb-1">Posologia (modo de usar)</label>
                 <input
                   aria-label="Posologia (modo de usar)"
                   value={recPosologia}
                   onChange={(e) => setRecPosologia(e.target.value)}
                   placeholder="Dose, via, frequência e horário"
-                  className="w-full px-3 py-2 rounded-xl border bg-background"
+                  className={CAMPO}
                   required
                 />
               </div>
 
               <div>
-                <label className="font-bold block mb-1">CID (opcional)</label>
+                <label className="bm-cfg-rotulo mb-1">CID (opcional)</label>
                 <CampoCidBusca
                   valor={recCid}
                   onChange={setRecCid}
                   ariaLabel="CID"
                   placeholder="Ex.: J30.1 ou “sinusite”"
-                  className="w-full px-3 py-2 rounded-xl border bg-background"
+                  className={CAMPO}
                 />
               </div>
 
               <AlertasPrescricao medicamento={recMedicamento} dados={dadosSeguranca} />
 
-              <label className="flex items-start gap-2 rounded-xl border bg-background px-3 py-2 cursor-pointer">
+              <label className="flex items-start gap-3 rounded-[14px] bg-[var(--cfg-linha)] px-3 py-3 cursor-pointer text-sm">
                 <input
                   type="checkbox"
                   aria-label="Medicamento controlado"
                   checked={recControlado}
                   onChange={(e) => setRecControlado(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--cfg-azul)]"
                 />
                 <span>
                   <span className="block font-medium">Medicamento controlado</span>
-                  <span className="block opacity-70 mt-0.5">
+                  <span className="block bm-cfg-texto-2 text-xs mt-0.5">
                     Receitas de medicamentos controlados só podem ser renovadas numa
                     chamada com o médico, não pela renovação curta.
                   </span>
                 </span>
               </label>
+            </div>
+            </CartaoAgenda>
 
+            <CartaoAgenda id="sala-receita-obs" icone={MessageSquareText} titulo="Para o paciente" subtitulo="Aparece junto da receita.">
               <div>
-                <label className="font-bold block mb-1">Observações ao Paciente</label>
+                <label className="bm-cfg-rotulo mb-1">Observações ao paciente</label>
                 <textarea
                   aria-label="Observações ao Paciente"
                   value={recObs}
                   onChange={(e) => setRecObs(e.target.value)}
                   rows={2}
-                  className="w-full px-3 py-2 rounded-xl border bg-background"
+                  className={AREA}
                 />
               </div>
-            </div>
+            </CartaoAgenda>
 
+            <div className="bm-cfg-cartao [&>div]:border-0 [&>div]:p-0">
             <SecaoKitsReceita
               medicoId={medicoKitsId}
               atual={{ medicamento: recMedicamento, posologia: recPosologia, duracao: recDuracao, controlado: recControlado }}
               onAplicar={aplicarKitReceita}
             />
+            </div>
 
-            {erroEmissao?.tipo === "receita" ? (
-              <p className="text-sm font-semibold text-red-700 dark:text-red-400" role="alert">
-                {erroEmissao.texto}
-              </p>
-            ) : null}
-            <button
-              type="submit"
-              disabled={emissao?.tipo === "receita"}
-              className="w-full py-3 rounded-2xl bg-primary text-primary-foreground font-bold text-xs shadow-md disabled:opacity-50"
-            >
-              {emissao?.tipo === "receita" ? "Emitindo…" : "Emitir e Disponibilizar ao Paciente"}
-            </button>
+            <RodapeFolha>
+              {erroEmissao?.tipo === "receita" ? (
+                <p className="bm-cfg-erro mb-2" role="alert">
+                  <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+                  <span>{erroEmissao.texto}</span>
+                </p>
+              ) : null}
+              <BotaoRodape type="submit" disabled={emissao?.tipo === "receita"}>
+                {emissao?.tipo === "receita" ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> : null}
+                {emissao?.tipo === "receita" ? "Emitindo…" : "Emitir e enviar ao paciente"}
+              </BotaoRodape>
+            </RodapeFolha>
           </form>
-        </ModalBion>
+        </FolhaConsulta>
       )}
 
       {/* Modal de Emissão de Atestado */}
       {modalAtestado && (
-        <ModalBion
+        <FolhaConsulta
           aberto
           onFechar={() => {
             if (emissao?.tipo !== "atestado") setModalAtestado(false);
           }}
-          titulo="Emitir Atestado Médico"
-          largura="max-w-lg"
-          overlay="bg-black/70 backdrop-blur-sm"
+          titulo="Emitir atestado"
+          subtitulo="Afastamento ou comparecimento."
+          largura="md:max-w-[560px]"
           foraFecha={false}
-          className="py-4 bms-modal"
         >
           <form
             onSubmit={salvarAtestado}
-            className="bg-card text-foreground border rounded-3xl w-full p-6 md:p-8 space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto"
+            className="space-y-3"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold flex items-center gap-2">
-                <Award className="w-5 h-5 text-primary" /> Emitir Atestado Médico
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  if (emissao?.tipo !== "atestado") setModalAtestado(false);
-                }}
-                className="text-muted-foreground"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              {/* Tipo do atestado (item 32): muda os campos exigidos e o
-                  texto gerado; o documento emitido mantém os mesmos campos. */}
-              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de atestado">
+            {/* Tipo do atestado (item 32): muda os campos exigidos e o
+                texto gerado; o documento emitido mantém os mesmos campos. */}
+            <div className="bm-cfg-abas !mb-0" role="radiogroup" aria-label="Tipo de atestado">
                 {(
                   [
                     { id: "afastamento", rotulo: "Afastamento" },
@@ -749,32 +739,38 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
                     role="radio"
                     aria-checked={atestTipo === t.id}
                     onClick={() => setAtestTipo(t.id)}
-                    className={`py-2 rounded-xl border font-bold ${
-                      atestTipo === t.id ? "bg-primary text-primary-foreground" : "bg-background"
-                    }`}
+                    className="bm-cfg-aba"
                   >
+                    {t.id === "afastamento" ? <CalendarDays className="h-4 w-4" aria-hidden /> : <Clock className="h-4 w-4" aria-hidden />}
                     {t.rotulo}
                   </button>
                 ))}
-              </div>
+            </div>
 
+            <CartaoAgenda
+              id="sala-atestado-periodo"
+              icone={CalendarDays}
+              titulo={atestTipo === "afastamento" ? "Período" : "Atendimento"}
+              subtitulo={atestTipo === "afastamento" ? "Quantos dias e a partir de quando." : "O dia em que o paciente foi atendido."}
+            >
+            <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 {atestTipo === "afastamento" && (
                   <div>
-                    <label className="font-bold block mb-1">Dias de Afastamento</label>
+                    <label className="bm-cfg-rotulo mb-1">Dias de afastamento</label>
                     <input
                     aria-label="Dias de Afastamento"
                       value={atestDias}
                       onChange={(e) => setAtestDias(e.target.value)}
                       type="number"
                       min="1"
-                      className="w-full px-3 py-2 rounded-xl border bg-background"
+                      className={CAMPO}
                       required
                     />
                   </div>
                 )}
                 <div>
-                  <label className="font-bold block mb-1">
+                  <label className="bm-cfg-rotulo mb-1">
                     {atestTipo === "afastamento" ? "Início do afastamento" : "Data do atendimento"}
                   </label>
                   <input
@@ -782,7 +778,7 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
                     value={atestInicio}
                     onChange={(e) => setAtestInicio(e.target.value)}
                     type="date"
-                    className="w-full px-3 py-2 rounded-xl border bg-background"
+                    className={CAMPO}
                     required
                   />
                 </div>
@@ -791,112 +787,98 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
                 (() => {
                   const periodo = rotuloPeriodoAfastamento(atestInicio, parseInt(atestDias, 10) || 0);
                   return periodo ? (
-                    <p className="opacity-70">
+                    <p className="bm-cfg-faixa !py-2 text-sm">
                       Período do afastamento: {periodo.inicio} a {periodo.fim}
                     </p>
                   ) : null;
                 })()}
+            </div>
+            </CartaoAgenda>
 
+            <CartaoAgenda id="sala-atestado-texto" icone={FileText} titulo="Conteúdo" subtitulo="O CID só entra com autorização do paciente.">
+            <div className="space-y-3">
               <div>
-                <label className="font-bold block mb-1">CID-10 (opcional)</label>
+                <label className="bm-cfg-rotulo mb-1">CID-10 (opcional)</label>
                 <CampoCidBusca
                   valor={atestCid}
                   onChange={setAtestCid}
                   ariaLabel="CID-10"
                   placeholder="Somente com autorização do paciente"
-                  className="w-full px-3 py-2 rounded-xl border bg-background"
+                  className={CAMPO}
                 />
               </div>
 
               <div>
-                <label className="font-bold block mb-1">
-                  {atestTipo === "afastamento" ? "Justificativa e Recomendações" : "Observações (opcional)"}
+                <label className="bm-cfg-rotulo mb-1">
+                  {atestTipo === "afastamento" ? "Justificativa e recomendações" : "Observações (opcional)"}
                 </label>
                 <textarea
                   aria-label={atestTipo === "afastamento" ? "Justificativa e Recomendações" : "Observações (opcional)"}
                   value={atestObs}
                   onChange={(e) => setAtestObs(e.target.value)}
                   rows={3}
-                  className="w-full px-3 py-2 rounded-xl border bg-background"
+                  className={AREA}
                   required={atestTipo === "afastamento"}
                 />
               </div>
             </div>
+            </CartaoAgenda>
 
-            {erroEmissao?.tipo === "atestado" ? (
-              <p className="text-sm font-semibold text-red-700 dark:text-red-400" role="alert">
-                {erroEmissao.texto}
-              </p>
-            ) : null}
-            <button
-              type="submit"
-              disabled={emissao?.tipo === "atestado"}
-              className="w-full py-3 rounded-2xl bg-primary text-primary-foreground font-bold text-xs shadow-md disabled:opacity-50"
-            >
-              {emissao?.tipo === "atestado" ? "Emitindo…" : "Emitir Atestado"}
-            </button>
+            <RodapeFolha>
+              {erroEmissao?.tipo === "atestado" ? (
+                <p className="bm-cfg-erro mb-2" role="alert">
+                  <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+                  <span>{erroEmissao.texto}</span>
+                </p>
+              ) : null}
+              <BotaoRodape type="submit" disabled={emissao?.tipo === "atestado"}>
+                {emissao?.tipo === "atestado" ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> : null}
+                {emissao?.tipo === "atestado" ? "Emitindo…" : "Emitir atestado"}
+              </BotaoRodape>
+            </RodapeFolha>
           </form>
-        </ModalBion>
+        </FolhaConsulta>
       )}
 
       {/* Modal de Solicitação de Exame */}
       {modalExame && (
-        <ModalBion
+        <FolhaConsulta
           aberto
           onFechar={() => {
             if (emissao?.tipo !== "exame") setModalExame(false);
           }}
-          titulo="Solicitar Exame Complementar"
-          largura="max-w-lg"
-          overlay="bg-black/70 backdrop-blur-sm"
+          titulo="Pedir exame"
+          subtitulo="O pedido vai para o paciente com as instruções de preparo."
+          largura="md:max-w-[560px]"
           foraFecha={false}
-          className="py-4 bms-modal"
         >
           <form
             onSubmit={salvarExame}
-            className="bg-card text-foreground border rounded-3xl w-full p-6 md:p-8 space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto"
+            className="space-y-3"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold flex items-center gap-2">
-                <FileText className="w-5 h-5 text-[#2f62c4] dark:text-[#9dbcf7]" /> Solicitar Exame Complementar
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  if (emissao?.tipo !== "exame") setModalExame(false);
-                }}
-                className="text-muted-foreground"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
+            <CartaoAgenda id="sala-exame-pedido" icone={FlaskConical} titulo="Exames" subtitulo="Escreva o exame ou aplique um pacote salvo.">
+            <div className="space-y-3">
               <div>
-                <label className="font-bold block mb-1">Exame</label>
+                <label className="bm-cfg-rotulo mb-1">Exame</label>
                 <input
                   aria-label="Exame"
                   value={exameNome}
                   onChange={(e) => setExameNome(e.target.value)}
                   placeholder="Ex: Hemograma Completo, Raio-X de Tórax, TGO/TGP"
-                  className="w-full px-3 py-2 rounded-xl border bg-background"
+                  className={CAMPO}
                   required
                 />
               </div>
-              <SecaoPacotesExames medicoId={medicoKitsId} atualExames={exameNome} onAplicar={aplicarPacoteExames} />
               <div>
-                <label className="font-bold block mb-1">Urgência</label>
-                <div className="flex gap-2">
+                <span className="bm-cfg-rotulo mb-1" id="sala-exame-urgencia">Urgência</span>
+                <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="sala-exame-urgencia">
                   {["Rotina", "Prioritário", "Urgente"].map((u) => (
                     <button
                       key={u}
                       type="button"
                       onClick={() => setExameUrgencia(u)}
-                      className={`flex-1 py-2 rounded-xl border font-bold transition ${
-                        exameUrgencia === u
-                          ? "bg-[#2f62c4] dark:bg-[#9dbcf7] border-[#2f62c4] dark:border-[#9dbcf7] text-white dark:text-[#0e1013]"
-                          : "hover:border-[#2f62c4] text-muted-foreground"
-                      }`}
+                      aria-pressed={exameUrgencia === u}
+                      className="bm-cfg-chip !px-2"
                     >
                       {u}
                     </button>
@@ -904,31 +886,36 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
                 </div>
               </div>
               <div>
-                <label className="font-bold block mb-1">Instruções de Preparo</label>
+                <label className="bm-cfg-rotulo mb-1">Instruções de preparo</label>
                 <textarea
                   aria-label="Instruções de Preparo"
                   value={exameObs}
                   onChange={(e) => setExameObs(e.target.value)}
                   rows={3}
-                  className="w-full px-3 py-2 rounded-xl border bg-background"
+                  className={AREA}
                 />
               </div>
             </div>
+            </CartaoAgenda>
 
-            {erroEmissao?.tipo === "exame" ? (
-              <p className="text-sm font-semibold text-red-700 dark:text-red-400" role="alert">
-                {erroEmissao.texto}
-              </p>
-            ) : null}
-            <button
-              type="submit"
-              disabled={emissao?.tipo === "exame"}
-              className="w-full py-3 rounded-2xl bg-[#2f62c4] dark:bg-[#9dbcf7] hover:bg-[#244f9f] text-white dark:text-[#0e1013] font-bold text-xs shadow-md transition disabled:opacity-50"
-            >
-              {emissao?.tipo === "exame" ? "Enviando…" : "Enviar Solicitação ao Paciente"}
-            </button>
+            <div className="bm-cfg-cartao [&>div]:border-0 [&>div]:p-0">
+              <SecaoPacotesExames medicoId={medicoKitsId} atualExames={exameNome} onAplicar={aplicarPacoteExames} />
+            </div>
+
+            <RodapeFolha>
+              {erroEmissao?.tipo === "exame" ? (
+                <p className="bm-cfg-erro mb-2" role="alert">
+                  <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+                  <span>{erroEmissao.texto}</span>
+                </p>
+              ) : null}
+              <BotaoRodape type="submit" disabled={emissao?.tipo === "exame"}>
+                {emissao?.tipo === "exame" ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> : null}
+                {emissao?.tipo === "exame" ? "Enviando…" : "Enviar pedido ao paciente"}
+              </BotaoRodape>
+            </RodapeFolha>
           </form>
-        </ModalBion>
+        </FolhaConsulta>
       )}
     </SalaMedicoTela>
   );

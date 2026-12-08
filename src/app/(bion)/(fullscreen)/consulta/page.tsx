@@ -2,12 +2,13 @@
 
 import { Suspense } from "react";
 import dynamic from "next/dynamic";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CreditCard } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useBion } from "@/lib/bion-store";
 import { TelaCarregando } from "@/components/bion/brand";
 import { ConsultaNaoEncontrada } from "@/components/bion/consulta/SalaConsultaTela";
 import { BotaoPagarStripe } from "@/components/bion/paciente/BotaoPagarStripe";
+import { AvisoTelaConsulta } from "@/components/bion/consulta/agenda-ui";
 
 const Consulta = dynamic(
   () => import("@/components/bion/Consulta").then((m) => m.Consulta),
@@ -42,32 +43,20 @@ function SalaPagamentoPendente({
   const router = useRouter();
   const destino = role === "paciente" ? "/paciente" : "/painel";
   return (
-    <div className="min-h-[100dvh] bg-slate-950 flex items-center justify-center text-white p-6">
-      <div role="alert" className="flex flex-col items-center gap-4 text-center max-w-md">
-        <div className="w-16 h-16 rounded-3xl bg-primary/20 border-2 border-primary/40 flex items-center justify-center">
-          <span className="text-2xl font-extrabold" aria-hidden>
-            R$
-          </span>
-        </div>
-        <div>
-          <h1 className="text-lg font-bold">Pagamento pendente</h1>
-          <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-            Esta consulta ({especialidade} com {medico}) ainda está aguardando pagamento, por isso a sala
-            não pode ser aberta. Depois da confirmação do pagamento, volte aqui para entrar na sala.
-          </p>
-        </div>
-        {role === "paciente" ? (
-          <BotaoPagarStripe consultaId={consultaId} rotulo="Pagar agora" className="w-full" />
-        ) : null}
-        <button
-          type="button"
-          onClick={() => router.replace(destino)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-bold transition"
-        >
-          <ArrowLeft className="w-4 h-4" /> Voltar
-        </button>
-      </div>
-    </div>
+    <AvisoTelaConsulta
+      lado={role === "paciente" ? "paciente" : "medico"}
+      id="sala-pagamento"
+      icone={CreditCard}
+      titulo="Pagamento pendente"
+      detalhe={`Esta consulta (${especialidade} com ${medico}) ainda está aguardando pagamento, por isso a sala não pode ser aberta. Depois da confirmação do pagamento, volte aqui para entrar na sala.`}
+    >
+      {role === "paciente" ? (
+        <BotaoPagarStripe consultaId={consultaId} rotulo="Pagar agora" className="w-full" />
+      ) : null}
+      <button type="button" onClick={() => router.replace(destino)} className="bm-cfg-botao-sec w-full justify-center">
+        <ArrowLeft className="w-4 h-4" aria-hidden /> Voltar
+      </button>
+    </AvisoTelaConsulta>
   );
 }
 

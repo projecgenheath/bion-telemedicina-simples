@@ -18,6 +18,7 @@ import {
   Clock,
   Ellipsis,
   FileText,
+  FlaskConical,
   Hourglass,
   MessageCircle,
   Mic,
@@ -27,6 +28,7 @@ import {
   Phone,
   Pill,
   Shield,
+  TriangleAlert,
   Video,
   VideoOff,
   WifiOff,
@@ -34,7 +36,7 @@ import {
 import { conectadoSemMidiaRemota, textoForaDaJanela, textoSemMidiaRemota } from "@/lib/teleconsulta-logica";
 import { AlertaMidia } from "@/components/bion/consulta/AlertaMidia";
 import { ConsultaPainelLateral } from "@/components/bion/consulta/PainelLateral";
-import { ModalBion } from "@/components/bion/ModalBion";
+import { BotaoRodape, CartaoAgenda, FolhaConsulta, LinhaAgenda, RodapeFolha, classesAgenda } from "@/components/bion/consulta/agenda-ui";
 import type { SalaConsulta } from "@/components/bion/consulta/useSalaConsulta";
 import { poppins } from "../inicio/fonte-medico";
 import "./sala-medico.css";
@@ -125,7 +127,7 @@ export function SalaMedicoTela({
         ) : null}
       </main>
 
-      <div ref={painelRef} className="bms-painel">
+      <div ref={painelRef} className={`bms-painel ${classesAgenda("medico", true)}`}>
         <ConsultaPainelLateral
           role="medico"
           aba={sala.aba}
@@ -155,39 +157,29 @@ export function SalaMedicoTela({
       {/* O1 (mesmo modal da SalaConsultaTela): inserir o modelo de evolução
           com anotações já escritas pede confirmação — a substituição é
           autossalva, então seria definitiva. */}
-      <ModalBion
+      <FolhaConsulta
         aberto={sala.confirmarModeloResumo}
         onFechar={sala.cancelarInsercaoModeloResumo}
-        titulo="Substituir suas anotações pelo modelo de evolução?"
-        largura="max-w-md"
-        className="bms-modal"
-        overlay="bg-black/70 backdrop-blur-sm"
+        titulo="Substituir suas anotações?"
+        subtitulo="Inserir o modelo de evolução apaga o texto atual."
         foraFecha={false}
       >
-        <div className="bg-card text-foreground border rounded-3xl w-full p-6 shadow-2xl">
-          <h3 className="text-base font-bold">Inserir o modelo apaga o texto atual</h3>
-          <p className="text-sm text-muted-foreground mt-2">
+        <p className="bm-cfg-aviso">
+          <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+          <span>
             Você já escreveu o resumo desta consulta. Se inserir o modelo de evolução, o texto atual
             é substituído por ele — e a substituição também é salva automaticamente.
-          </p>
-          <div className="flex gap-2 mt-4">
-            <button
-              type="button"
-              onClick={sala.cancelarInsercaoModeloResumo}
-              className="px-4 py-3 rounded-2xl bg-primary text-primary-foreground text-sm font-bold flex-1 hover:opacity-90 transition"
-            >
-              Manter minhas anotações
-            </button>
-            <button
-              type="button"
-              onClick={sala.confirmarInsercaoModeloResumo}
-              className="px-4 py-3 rounded-2xl border text-sm font-bold flex-1 hover:bg-muted transition"
-            >
+          </span>
+        </p>
+        <RodapeFolha>
+          <div className="grid gap-2">
+            <BotaoRodape onClick={sala.cancelarInsercaoModeloResumo}>Manter minhas anotações</BotaoRodape>
+            <button type="button" onClick={sala.confirmarInsercaoModeloResumo} className="bm-cfg-botao-sec w-full justify-center">
               Substituir pelo modelo
             </button>
           </div>
-        </div>
-      </ModalBion>
+        </RodapeFolha>
+      </FolhaConsulta>
     </div>
   );
 }
@@ -401,7 +393,6 @@ function ControlesMedico({
   onArquivos: (files: FileList | null) => void;
 }) {
   const [maisAberto, setMaisAberto] = useState(false);
-  const maisRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const emCampoEditavel = (el: EventTarget | null) => {
@@ -427,23 +418,6 @@ function ControlesMedico({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onToggleMic, onToggleCam, onToggleTela, semMic, semCamera, semTela]);
-
-  // Menu "Mais" (celular): fecha com Escape ou clique fora.
-  useEffect(() => {
-    if (!maisAberto) return;
-    const fora = (e: PointerEvent) => {
-      if (!maisRef.current?.contains(e.target as Node)) setMaisAberto(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMaisAberto(false);
-    };
-    document.addEventListener("pointerdown", fora);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", fora);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [maisAberto]);
 
   const rotuloMic = semMic ? "Microfone indisponível" : micAtivo ? "Silenciar microfone" : "Ativar microfone";
   const rotuloCam = semCamera ? "Câmera indisponível" : camAtivo ? "Desativar câmera" : "Ativar câmera";
@@ -474,38 +448,47 @@ function ControlesMedico({
         <button type="button" onClick={onAnexar} className="bms-redondo bms-so-largo" title="Enviar exame ou arquivo" aria-label="Enviar exame ou arquivo">
           <Paperclip aria-hidden />
         </button>
-        <div ref={maisRef} className="bms-mais bms-so-estreito">
+        <div className="bms-mais bms-so-estreito">
           <button
             type="button"
-            onClick={() => setMaisAberto((v) => !v)}
+            onClick={() => setMaisAberto(true)}
             className="bms-redondo"
             aria-expanded={maisAberto}
-            aria-haspopup="menu"
+            aria-haspopup="dialog"
             title="Mais ações"
             aria-label="Mais ações: tela, arquivo e documentos"
           >
             <Ellipsis aria-hidden />
           </button>
-          {maisAberto ? (
-            <div className="bms-mais-menu" role="menu" aria-label="Mais ações">
-              <button type="button" role="menuitem" onClick={fechar(onToggleTela)} disabled={semTela}>
-                <MonitorUp aria-hidden /> {compartilhando ? "Parar de compartilhar a tela" : rotuloTela}
-              </button>
-              <button type="button" role="menuitem" onClick={fechar(onAnexar)}>
-                <Paperclip aria-hidden /> Enviar exame ou arquivo
-              </button>
-              <button type="button" role="menuitem" onClick={fechar(onReceita)}>
-                <Pill aria-hidden /> Prescrever receita
-              </button>
-              <button type="button" role="menuitem" onClick={fechar(onAtestado)}>
-                <Award aria-hidden /> Emitir atestado
-              </button>
-              <button type="button" role="menuitem" onClick={fechar(onExame)}>
-                <FileText aria-hidden /> Solicitar exame
-              </button>
-            </div>
-          ) : null}
         </div>
+        {/* Celular: "Mais" abre a folha no visual da agenda (linhas com chevron). */}
+        <FolhaConsulta
+          aberto={maisAberto}
+          onFechar={() => setMaisAberto(false)}
+          titulo="Mais ações"
+          subtitulo="Documentos da consulta e opções da chamada."
+        >
+          <div className="space-y-3">
+            <CartaoAgenda id="sala-mais-docs" icone={FileText} titulo="Documentos" subtitulo="Vão direto para o paciente.">
+              <div className="grid gap-1.5">
+                <LinhaAgenda icone={Pill} titulo="Prescrever receita" sub="Com alerta de alergias e kits" onClick={fechar(onReceita)} />
+                <LinhaAgenda icone={Award} titulo="Emitir atestado" sub="Afastamento ou comparecimento" onClick={fechar(onAtestado)} />
+                <LinhaAgenda icone={FlaskConical} titulo="Solicitar exame" sub="Com urgência e preparo" onClick={fechar(onExame)} />
+              </div>
+            </CartaoAgenda>
+            <CartaoAgenda id="sala-mais-chamada" icone={Video} titulo="Chamada">
+              <div className="grid gap-1.5">
+                <LinhaAgenda
+                  icone={MonitorUp}
+                  titulo={compartilhando ? "Parar de compartilhar a tela" : rotuloTela}
+                  onClick={fechar(onToggleTela)}
+                  disabled={semTela}
+                />
+                <LinhaAgenda icone={Paperclip} titulo="Enviar exame ou arquivo" sub="Fica anexado a esta consulta" onClick={fechar(onAnexar)} />
+              </div>
+            </CartaoAgenda>
+          </div>
+        </FolhaConsulta>
 
         <button
           type="button"

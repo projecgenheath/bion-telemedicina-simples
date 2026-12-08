@@ -183,34 +183,27 @@
 .bpc-pedidos { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 64px); z-index: 24; padding: 0 16px; pointer-events: none; }
 
 /* ---------------- folha de mensagens ---------------- */
+/* Visual da "Minha agenda": a folha também leva .bm-sheet .bm-cfg       */
+/* (fundo cinza, cartões, abas em pílula); aqui só posição e cabeçalho,  */
+/* com as medidas do SheetMedico (alça 48 × 6, título 20, X de 40 px).   */
 .bpc-folha {
-  --primary: #c4b5fd;
-  --primary-foreground: #12034a;
-  --ring: #c4b5fd;
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-  margin: 0 auto; width: 100%; max-width: 28rem; max-height: 80dvh;
+  margin: 0 auto; width: 100%; max-width: 28rem; max-height: 85dvh;
   display: flex; flex-direction: column; overflow: hidden;
-  border-radius: 28px 28px 0 0;
-  background: #140c35; color: #f4f1fd;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 -20px 60px rgba(14, 8, 32, 0.45);
   padding-bottom: env(safe-area-inset-bottom);
-  font-family: var(--bp2-fonte), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   outline: none;
 }
-.bpc-folha-alca { position: absolute; left: 50%; top: 8px; width: 40px; height: 4px; margin-left: -20px; border-radius: 9999px; background: rgba(255, 255, 255, 0.28); }
-.bpc-folha-topo { display: flex; align-items: center; gap: 12px; padding: 22px 14px 12px 18px; }
-.bpc-folha-titulo { font-size: 15px; line-height: 20px; font-weight: 500; }
-.bpc-folha-sub { font-size: 12px; line-height: 16px; color: #c4b5fd; }
-.bpc-folha-fechar { margin-left: auto; width: 44px; height: 44px; flex-shrink: 0; border-radius: 9999px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); color: #f4f1fd; }
-.bpc-folha-fechar:hover { background: rgba(255, 255, 255, 0.16); }
-.bpc-folha-fechar:focus-visible { outline: 3px solid #c4b5fd; outline-offset: 2px; }
-.bpc-folha-fechar svg { width: 18px; height: 18px; }
+.bpc-folha-alca { position: absolute; left: 50%; top: 12px; width: 48px; height: 6px; margin-left: -24px; border-radius: 9999px; background: rgba(36, 36, 36, 0.2); }
+.dark .bpc-folha-alca { background: rgba(255, 255, 255, 0.25); }
+.bpc-folha-topo { display: flex; align-items: flex-start; gap: 12px; padding: 30px 20px 4px; }
+.bpc-folha-titulo { font-size: 20px; line-height: 1.25; font-weight: 500; }
+.bpc-folha-sub { font-size: 14px; line-height: 1.35; margin-top: 2px; color: var(--cfg-texto-2); }
+.bpc-folha-fechar { margin-left: auto; width: 40px; height: 40px; flex-shrink: 0; border-radius: 9999px; display: grid; place-items: center; background: rgba(36, 36, 36, 0.08); color: inherit; }
+.dark .bpc-folha-fechar { background: rgba(255, 255, 255, 0.1); }
+.bpc-folha-fechar:focus-visible { outline: 3px solid var(--cfg-azul); outline-offset: 2px; }
+.bpc-folha-fechar svg { width: 20px; height: 20px; }
 .bpc-folha-corpo { min-height: 0; flex: 1; overflow-y: auto; }
 .bpc-folha-corpo > div { width: 100% !important; border: 0 !important; background: transparent !important; }
-/* Abas do painel comum: sublinhado lilás e toque de 44 px */
-.bpc-folha-corpo > div > div:first-child { margin: 0 12px; border-color: rgba(255, 255, 255, 0.1); }
-.bpc-folha-corpo > div > div:first-child button { min-height: 44px; font-weight: 500; font-size: 12.5px; }
-.bpc-folha-corpo > div > div:first-child button.border-primary { background: transparent; color: #ffffff; }
 .bpc-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(14, 8, 32, 0.42); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 
 /* ---------------- sair, fora da janela ---------------- */
@@ -268,9 +261,9 @@
   .bpc-doca { gap: 8px; padding: 10px 14px 8px; }
   .bpc-botao { width: 56px; height: 56px; }
   .bpc-atalhos { display: block; position: absolute; left: 24px; bottom: 18px; }
-  .bpc-folha { left: auto; right: 20px; top: 20px; bottom: 20px; width: 384px; max-width: none; max-height: none; border-radius: 20px; margin: 0; padding-bottom: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 20px 50px rgba(14, 8, 32, 0.3); }
+  .bpc-folha { left: auto; right: 20px; top: 20px; bottom: 20px; width: 400px; max-width: none; max-height: none; border-radius: 20px; margin: 0; padding-bottom: 0; }
   .bpc-folha-alca { display: none; }
-  .bpc-folha-topo { padding-top: 16px; }
+  .bpc-folha-topo { padding-top: 18px; }
   .bpc-overlay { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .bpc-cartao-acoes { flex-direction: row; }
   .bpc-cartao-acoes > * { flex: 1; }
