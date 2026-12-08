@@ -1,6 +1,6 @@
 -- =====================================================================
 -- BION — Preferências da conta saem do aparelho. Dono: Programador.
--- Migration: 20261208c
+-- Migration: 20261208d
 -- =====================================================================
 -- Pedido do Alisson (08/12): o que é escolha do usuário não pode ficar só
 -- no localStorage do aparelho. Esta tabela guarda, por conta:
@@ -21,7 +21,7 @@
 -- backup. Pode ser aplicada antes OU depois do merge: sem a tabela a rota
 -- responde erro e o app continua usando o que está no aparelho (nada se
 -- perde; a migração do aparelho roda na próxima abertura).
--- Reversão: supabase/rollback/20261208c_preferencia_usuario.down.sql
+-- Reversão: supabase/rollback/20261208d_preferencia_usuario.down.sql
 -- Sem BEGIN/COMMIT (o apply_migration já roda numa transação).
 -- =====================================================================
 
@@ -46,7 +46,7 @@ ALTER TABLE public."PreferenciaUsuario" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public."PreferenciaUsuario" FROM anon, authenticated;
 
 COMMENT ON TABLE public."PreferenciaUsuario" IS
-  'Preferências da conta (tema, densidade, tour, grade da agenda do médico). Migration 20261208c. Só servidor.';
+  'Preferências da conta (tema, densidade, tour, grade da agenda do médico). Migration 20261208d. Só servidor.';
 
 -- Verificação:
 --   SELECT relrowsecurity FROM pg_class WHERE relname = 'PreferenciaUsuario';            -- true

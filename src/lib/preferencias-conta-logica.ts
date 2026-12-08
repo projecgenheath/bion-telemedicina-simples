@@ -4,7 +4,7 @@
  * (lib/preferencias-conta.ts). Testes: bun src/lib/preferencias-conta-logica.teste.ts
  *
  * Antes estas escolhas ficavam só no localStorage do aparelho; agora a
- * fonte é a tabela PreferenciaUsuario (migration 20261208c) e o aparelho
+ * fonte é a tabela PreferenciaUsuario (migration 20261208d) e o aparelho
  * guarda só uma cópia (o tema precisa dela antes do login, no script
  * anti-piscada do app/layout.tsx).
  *

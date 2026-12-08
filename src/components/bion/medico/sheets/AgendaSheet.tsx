@@ -355,7 +355,7 @@ function BloqueioPeriodo({ onExecutando }: { onExecutando: (rodando: boolean) =>
 /**
  * Parâmetros do formulário da grade (início, fim, duração, intervalo e pausa
  * diária). Antes ficavam SÓ neste aparelho (apontado no PR #285); agora vão
- * para a conta (PreferenciaUsuario.agendaGrade, migration 20261208c) e o
+ * para a conta (PreferenciaUsuario.agendaGrade, migration 20261208d) e o
  * localStorage fica como cópia — a sincronização ao abrir o app traz o valor
  * da conta para cá antes de a folha abrir.
  */

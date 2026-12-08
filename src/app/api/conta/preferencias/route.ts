@@ -20,7 +20,7 @@ import {
  *    aparelho SEM sobrescrever chave que a nuvem já tem (a nuvem vence,
  *    mesmo com dois aparelhos migrando ao mesmo tempo).
  *
- * Depende da tabela da migration 20261208c. Sem ela, responde erro e o
+ * Depende da tabela da migration 20261208d. Sem ela, responde erro e o
  * cliente segue com a cópia do aparelho (nada se perde).
  */
 export async function GET() {

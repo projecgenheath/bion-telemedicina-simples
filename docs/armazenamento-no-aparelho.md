@@ -9,7 +9,7 @@ Zustand/persist, Cache API nem SharedPreferences no código. Tudo está abaixo.
 
 | Arquivo | Chave no aparelho | O que guarda | Perfil | Para onde vai | Por quê |
 |---|---|---|---|---|---|
-| `medico/sheets/AgendaSheet.tsx` | `bion-medico-grade:<id>` | início, fim, **duração**, **intervalo** e pausa diária da grade | médico | `PreferenciaUsuario.dados.agendaGrade` (novo, 20261208c) | É configuração da agenda; em outro aparelho o formulário voltava ao "sugerido" (PR #285). |
+| `medico/sheets/AgendaSheet.tsx` | `bion-medico-grade:<id>` | início, fim, **duração**, **intervalo** e pausa diária da grade | médico | `PreferenciaUsuario.dados.agendaGrade` (novo, 20261208d) | É configuração da agenda; em outro aparelho o formulário voltava ao "sugerido" (PR #285). |
 | `layout.tsx`, `TemaToggle.tsx`, `paciente/useTemaHtml.ts`, `medico/PerfilMedicoPainel.tsx`, `admin/ui/preferencias.ts` | `bion-tema` | tema claro/escuro escolhido | todos | `PreferenciaUsuario.dados.tema` (cópia local continua) | Escolha do usuário; a cópia local fica porque o script anti-piscada roda antes do login. |
 | `paciente/PerfilPainel.tsx`, `medico/PerfilMedicoPainel.tsx`, `layout.tsx` | `bion-densidade` | densidade da tela (compacta/confortável/grande) | paciente, médico | `PreferenciaUsuario.dados.densidade` | Preferência de acessibilidade do usuário. |
 | `admin/ui/preferencias.ts` | `bion-admin-densidade` | densidade do painel admin | admin | `PreferenciaUsuario.dados.densidadeAdmin` | Preferência do usuário. |

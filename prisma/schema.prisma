@@ -151,7 +151,7 @@ model AtalhoMedico {
 /// tema, densidade, tour visto e, para o médico, os parâmetros da grade da
 /// agenda (início, fim, duração, intervalo e pausa diária). JSONB com chaves
 /// fixas, validadas no servidor (src/lib/preferencias-conta-logica.ts).
-/// Migração 20261208c — não aplicada até o ok do Alisson. Acesso só pelo
+/// Migração 20261208d — não aplicada até o ok do Alisson. Acesso só pelo
 /// servidor (/api/conta/preferencias), cada usuário só a própria linha.
 model PreferenciaUsuario {
   userId       String   @id
