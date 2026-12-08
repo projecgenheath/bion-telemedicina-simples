@@ -1,6 +1,8 @@
 "use client";
 
+import { useRef } from "react";
 import { X } from "lucide-react";
+import { useArrastarFechar } from "@/components/bion/paciente/useArrastarFechar";
 import { ModalBion } from "@/components/bion/ModalBion";
 import { poppins } from "../inicio/fonte-medico";
 
@@ -17,6 +19,7 @@ export function SheetMedico({
   largura = "md:max-w-[430px]",
   className = "",
   children,
+  podeFecharArrastando,
 }: {
   aberto: boolean;
   onFechar: () => void;
@@ -27,7 +30,13 @@ export function SheetMedico({
   /** Classes extras na folha (ex.: fundo cinza com cartões brancos). */
   className?: string;
   children: React.ReactNode;
+  /** Devolve false enquanto arrastar não pode fechar (ex.: salvando). */
+  podeFecharArrastando?: () => boolean;
 }) {
+  // Arrastar para baixo pela alça/cabeçalho fecha a folha (mesmo gesto das
+  // folhas do paciente). O conteúdo só arrasta se estiver rolado no topo.
+  const painelRef = useRef<HTMLDivElement>(null);
+  useArrastarFechar(painelRef, onFechar, podeFecharArrastando, aberto);
   return (
     <ModalBion
       aberto={aberto}
@@ -39,9 +48,11 @@ export function SheetMedico({
       largura={largura}
       overlay="bg-black/70 bm-sheet-fundo"
     >
-      <div className={`bm-sheet ${className} ${poppins.variable} max-h-[88dvh] overflow-y-auto bp-coluna px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]`}>
-        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-bion-ink/20 dark:bg-white/25 md:hidden" aria-hidden />
-        <div className="flex items-start justify-between gap-3 mb-4">
+      <div ref={painelRef} className={`bm-sheet ${className} ${poppins.variable} max-h-[88dvh] overflow-y-auto bp-coluna px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]`}>
+        <div data-arrastar className="-mx-5 -mt-3 px-5 pt-3 pb-3 touch-none md:hidden">
+          <div className="mx-auto h-1.5 w-12 rounded-full bg-bion-ink/20 dark:bg-white/25" aria-hidden />
+        </div>
+        <div data-arrastar className="flex items-start justify-between gap-3 mb-4">
           <div className="min-w-0">
             <h2 className="text-[20px] font-medium leading-tight">{titulo}</h2>
             {subtitulo ? <p className="text-sm text-bion-ink/75 dark:text-bion-paper/75 mt-0.5">{subtitulo}</p> : null}

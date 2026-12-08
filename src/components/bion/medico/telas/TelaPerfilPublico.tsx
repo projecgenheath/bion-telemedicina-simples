@@ -455,7 +455,7 @@ function PerfilCompletoSheet({
 
   const entrada = "bp-entrada !rounded-2xl w-full px-4 py-3 text-sm";
   return (
-    <SheetMedico aberto onFechar={fechar} titulo="Formação e atuação" subtitulo="Aparece no seu perfil público, abaixo da apresentação.">
+    <SheetMedico aberto onFechar={fechar} podeFecharArrastando={() => !salvando} titulo="Formação e atuação" subtitulo="Aparece no seu perfil público, abaixo da apresentação.">
       <div className="space-y-4">
         <Campo rotulo="Formação e títulos" ajuda={`${formacao.length}/${TAM_TEXTO} caracteres`}>
           <textarea
@@ -539,7 +539,7 @@ function BioSheet({
     else setErro("Não foi possível confirmar o salvamento. Verifique sua conexão e toque em Salvar novamente.");
   };
   return (
-    <SheetMedico aberto onFechar={fechar} titulo="Sua apresentação" subtitulo={`Aparece no perfil público de ${nome}.`}>
+    <SheetMedico aberto onFechar={fechar} podeFecharArrastando={() => !salvando} titulo="Sua apresentação" subtitulo={`Aparece no perfil público de ${nome}.`}>
       <Campo rotulo="Sobre você" erro={erro} ajuda={`${texto.length}/${TAM_BIO} caracteres`}>
         <textarea
           value={texto}

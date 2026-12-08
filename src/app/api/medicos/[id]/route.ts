@@ -7,6 +7,7 @@ import { estaAnonimizado } from "@/lib/server/lgpd";
 import {ok, falha, lerCorpoJson, corpoObjeto} from "@/lib/server/http";
 import { erroGradeVedada, horariosVedadosDaGrade } from "@/lib/server/bloqueio-agenda";
 import { normalizarGrade, serializarGrade, listasDaGrade } from "@/lib/grade-semana";
+import { lerDiasAtendimentoDoCorpo } from "@/lib/dias-atendimento";
 
 type MedicoPatch = {
   acao?: "aprovar" | "suspender" | "atualizar";
@@ -181,9 +182,13 @@ function validarCamposComuns(body: MedicoPatch): string | null {
     }
   }
   if (body.diasAtendimento !== undefined) {
-    if (!Array.isArray(body.diasAtendimento) || body.diasAtendimento.some(d => typeof d !== "number" || d < 0 || d > 6)) {
+    // Aceita dias como texto ("1"), formato antigo gravado em produção, e
+    // troca no próprio corpo pelos números, para gravar já normalizado.
+    const lido = lerDiasAtendimentoDoCorpo(body.diasAtendimento);
+    if (!lido.ok) {
       return "diasAtendimento deve ser um array de números de 0 (Dom) a 6 (Sáb).";
     }
+    body.diasAtendimento = lido.dias;
   }
   if (body.pausasSemanais !== undefined) {
     const erroPausas = validarPausas(body.pausasSemanais);

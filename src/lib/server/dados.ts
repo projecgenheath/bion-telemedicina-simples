@@ -3,6 +3,7 @@ import { adminVeAnamnese, consultaParaPapel, documentoParaPapel } from "@/lib/pr
 import { instanteNoFuso, partesNoFuso } from "./fuso";
 import { normalizarTipoAtendimento } from "@/lib/bion-tipos";
 import { normalizarGrade } from "@/lib/grade-semana";
+import { normalizarDiasAtendimento, normalizarPausasSemanais } from "@/lib/dias-atendimento";
 import { broadcastCanal } from "@/lib/supabase/broadcast";
 import { after } from "next/server";
 import { topicoNotificacoesUsuario } from "./usuario-canal";
@@ -382,8 +383,8 @@ export function medicoWire(m: PerfilMedicoComUser, nota: { avaliacao: number; nu
     // horariosPorDia traz as listas próprias de cada dia ({} = grade plana).
     horariosDisponiveis: normalizarGrade(m.horariosDisponiveis).padrao,
     horariosPorDia: normalizarGrade(m.horariosDisponiveis).dias,
-    diasAtendimento: JSON.parse(m.diasAtendimento || "[]") as number[],
-    pausasSemanais: JSON.parse(m.pausasSemanais || "[]") as { dia: number; inicio: string; fim: string }[],
+    diasAtendimento: normalizarDiasAtendimento(m.diasAtendimento),
+    pausasSemanais: normalizarPausasSemanais(m.pausasSemanais),
   };
 }
 

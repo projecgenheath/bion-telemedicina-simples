@@ -85,6 +85,7 @@ export type {
 import { normalizarTipoAtendimento } from "./bion-tipos";
 import { limparRecusaTermos, mensagemRecusa } from "./aceite-termos";
 import { resolverFeito } from "./lembrete-ciclo";
+import { normalizarDiasAtendimento, normalizarPausasSemanais } from "./dias-atendimento";
 
 export {
   fmtCurta,
@@ -335,7 +336,9 @@ const mapMedico = (m: EstadoFresco["medicos"][number]): Medico => ({
   idiomas: m.idiomas, bio: m.bio, foto: m.foto,
   status: m.status as Medico["status"], horariosDisponiveis: m.horariosDisponiveis,
   horariosPorDia: m.horariosPorDia ?? {},
-  diasAtendimento: m.diasAtendimento ?? [], pausasSemanais: m.pausasSemanais ?? [],
+  // Dias podem vir como texto ("1") de dado antigo: vira número aqui também.
+  diasAtendimento: normalizarDiasAtendimento(m.diasAtendimento ?? []),
+  pausasSemanais: normalizarPausasSemanais(m.pausasSemanais ?? []),
 });
 
 const mapPaciente = (p: EstadoFresco["pacientes"][number]): PacienteRegistro => ({

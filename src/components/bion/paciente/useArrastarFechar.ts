@@ -25,6 +25,12 @@ export function useArrastarFechar(
    * recusava — ficava um véu invisível bloqueando os cliques.
    */
   podeFechar?: () => boolean,
+  /**
+   * Folhas do médico (Radix) ficam montadas com o conteúdo desmontado
+   * enquanto fechadas: passe `aberto` para o gesto ser ligado quando o
+   * painel entra na tela.
+   */
+  aberto = true,
 ) {
   const fecharRef = useRef(onFechar);
   const podeRef = useRef(podeFechar);
@@ -123,5 +129,5 @@ export function useArrastarFechar(
       painel.removeEventListener("touchend", fim);
       painel.removeEventListener("touchcancel", fim);
     };
-  }, [painelRef]);
+  }, [painelRef, aberto]);
 }

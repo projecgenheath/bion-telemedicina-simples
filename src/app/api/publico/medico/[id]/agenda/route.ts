@@ -3,34 +3,17 @@ import { db } from "@/lib/db";
 import { normalizarGrade } from "@/lib/grade-semana";
 import { dateParaDiaIso, diaParaDate, hojeSaoPaulo, somarDiasIso } from "@/lib/server/bloqueio-agenda";
 import { limitarAsync, obterIp, resposta429 } from "@/lib/server/rate-limit";
+import { normalizarDiasAtendimento, normalizarPausasSemanais } from "@/lib/dias-atendimento";
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function diasDaSemana(bruto: string | null): number[] {
-  try {
-    const v = JSON.parse(bruto || "[]") as unknown;
-    if (!Array.isArray(v)) return [];
-    return v.filter((n): n is number => typeof n === "number" && n >= 0 && n <= 6);
-  } catch {
-    return [];
-  }
+  // Aceita dias gravados como texto ("1") — dado antigo em produção.
+  return normalizarDiasAtendimento(bruto);
 }
 
 function pausas(bruto: string | null): { dia: number; inicio: string; fim: string }[] {
-  try {
-    const v = JSON.parse(bruto || "[]") as unknown;
-    if (!Array.isArray(v)) return [];
-    return v.flatMap((p) => {
-      if (!p || typeof p !== "object") return [];
-      const pa = p as { dia?: unknown; inicio?: unknown; fim?: unknown };
-      if (typeof pa.dia !== "number" || pa.dia < 0 || pa.dia > 6) return [];
-      if (typeof pa.inicio !== "string" || !HORA.test(pa.inicio)) return [];
-      if (typeof pa.fim !== "string" || !HORA.test(pa.fim)) return [];
-      return [{ dia: pa.dia, inicio: pa.inicio, fim: pa.fim }];
-    });
-  } catch {
-    return [];
-  }
+  return normalizarPausasSemanais(bruto).filter((pa) => HORA.test(pa.inicio) && HORA.test(pa.fim));
 }
 
 /**

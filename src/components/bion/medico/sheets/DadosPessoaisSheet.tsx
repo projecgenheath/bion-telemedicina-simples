@@ -145,6 +145,7 @@ export function DadosPessoaisSheet({
     <SheetMedico
       aberto={aberto}
       onFechar={fechar}
+      podeFecharArrastando={() => !salvando && !alterado()}
       titulo="Dados pessoais"
       subtitulo="Não aparecem no seu perfil público nem para pacientes."
     >
