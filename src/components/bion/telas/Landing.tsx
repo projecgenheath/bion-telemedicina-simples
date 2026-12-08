@@ -246,11 +246,15 @@ export function Landing() {
   }, []);
 
   const irParaEntrar = () => router.push("/entrar");
+  // Cadastro que já existe no app: /entrar?cadastro=1 abre o "Criar nova conta"
+  // (conta de paciente). Não há cadastro público de médico no app.
+  const irParaCadastroPaciente = () => router.push("/entrar?cadastro=1");
 
   return (
-    // A página segue sempre o tema escuro do app novo: o .dark aqui liga os
+    // A página segue o tema do aparelho (claro ou escuro), aplicado no <html>
+    // pelo SCRIPT_TEMA: os tokens do paciente-v2.css e o logo trocam sozinhos.
     // tokens escuros do paciente-v2.css e o logo claro (logo-escuro.svg).
-    <div className={`dark ${poppinsPaciente.variable}`}>
+    <div className={poppinsPaciente.variable}>
       <div className="bp2-app bl-raiz">
         <div className="bp2-v2">
           {/* ===================== TOPO ===================== */}
@@ -303,7 +307,7 @@ export function Landing() {
               <div className="bl-largura grid items-center gap-8 pb-12 pt-6 lg:grid-cols-[1.08fr_.92fr] lg:gap-12 lg:pb-20 lg:pt-14">
                 <div>
                   <span className="bl-etiqueta bl-entra">
-                    <Heart className="h-3.5 w-3.5 text-[#9dbcf7]" aria-hidden />
+                    <Heart className="h-3.5 w-3.5 text-[var(--bl-azul-icone)]" aria-hidden />
                     Telemedicina simples, humana e segura
                   </span>
 
@@ -325,7 +329,7 @@ export function Landing() {
                   <div className="bl-hero-acoes bl-entra bl-entra-2 mt-7 flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      onClick={irParaEntrar}
+                      onClick={irParaCadastroPaciente}
                       className="bl-botao bl-botao-azul"
                     >
                       Começar agora
@@ -333,7 +337,7 @@ export function Landing() {
                     </button>
                     <a href="#medicos" className="bl-botao bl-botao-borda">
                       <Stethoscope
-                        className="h-[18px] w-[18px] text-[#9dbcf7]"
+                        className="h-[18px] w-[18px] text-[var(--bl-azul-icone)]"
                         aria-hidden
                       />
                       Sou médico
@@ -370,7 +374,7 @@ export function Landing() {
                         <div className="bl-sala-medico mx-auto">
                           <Stethoscope className="h-11 w-11" />
                         </div>
-                        <p className="mt-3 text-[13px] text-[#cfc6ee]">
+                        <p className="mt-3 text-[13px] bl-sala-texto-2">
                           Sala privada e criptografada
                         </p>
                       </div>
@@ -381,11 +385,11 @@ export function Landing() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 text-[14px]">
                           <span className="truncate">Dra. Exemplo</span>
-                          <span className="rounded-full bg-amber-300/15 px-2 py-0.5 text-[10px] text-amber-200">
+                          <span className="rounded-full bg-[var(--bl-ambar-fundo)] px-2 py-0.5 text-[10px] text-[var(--bl-ambar-texto)]">
                             Exemplo
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] text-[#cfc6ee]">
+                        <div className="flex items-center gap-1.5 text-[11px] bl-sala-texto-2">
                           <span className="bl-ponto-vivo" />
                           Ao vivo ·{" "}
                           <span
@@ -400,7 +404,7 @@ export function Landing() {
                     </div>
 
                     <div className="bl-sala-mini">
-                      <UserRound className="h-8 w-8 text-[#9dbcf7]" />
+                      <UserRound className="h-8 w-8 text-[var(--bl-azul-icone)]" />
                       <span>Você</span>
                     </div>
 
@@ -444,7 +448,7 @@ export function Landing() {
                   {DIFERENCIAIS.map((d) => (
                     <li key={d}>
                       <BadgeCheck
-                        className="h-4 w-4 text-[#9dbcf7]"
+                        className="h-4 w-4 text-[var(--bl-azul-icone)]"
                         aria-hidden
                       />
                       {d}
@@ -484,7 +488,7 @@ export function Landing() {
                       <span className="bp2-recorte">
                         <button
                           type="button"
-                          onClick={irParaEntrar}
+                          onClick={irParaCadastroPaciente}
                           aria-label={`${p.titulo}: começar agora`}
                           title="Começar agora"
                           className="bp2-seta grid h-10 w-10 place-items-center rounded-full"
@@ -548,7 +552,7 @@ export function Landing() {
                     <div className="pt-2">
                       <button
                         type="button"
-                        onClick={irParaEntrar}
+                        onClick={irParaCadastroPaciente}
                         className="bl-botao bl-botao-azul"
                       >
                         Criar conta grátis
@@ -562,12 +566,12 @@ export function Landing() {
                     <div className="flex items-center gap-3 border-b border-[var(--bp2-divisor)] px-4 py-3.5">
                       <span className="bp2-avatar relative grid h-10 w-10 place-items-center rounded-full text-[13px]">
                         AB
-                        <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#181b20] bg-[#6fd38a]" />
+                        <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--bl-ponto-anel)] bg-[var(--bl-verde)]" />
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 text-[14px]">
                           Dra. Exemplo
-                          <span className="rounded-full bg-amber-300/15 px-2 py-0.5 text-[10px] text-amber-200">
+                          <span className="rounded-full bg-[var(--bl-ambar-fundo)] px-2 py-0.5 text-[10px] text-[var(--bl-ambar-texto)]">
                             Exemplo
                           </span>
                         </div>
@@ -592,7 +596,7 @@ export function Landing() {
                         Perfeito, obrigada! 🙏
                       </p>
                     </div>
-                    <div className="mx-4 mb-4 flex items-center gap-3 rounded-[0.9rem] bg-[#20242a] px-3 py-2.5">
+                    <div className="mx-4 mb-4 flex items-center gap-3 rounded-[0.9rem] bg-[var(--bl-item)] px-3 py-2.5">
                       <span className="bl-icone bl-icone-p">
                         <FileText className="h-4 w-4" />
                       </span>
@@ -602,7 +606,7 @@ export function Landing() {
                           assinada eletronicamente
                         </div>
                       </div>
-                      <span className="text-[11px] text-[#6fd38a]">Pronta</span>
+                      <span className="text-[11px] text-[var(--bl-verde)]">Pronta</span>
                     </div>
                   </div>
                 </div>
@@ -626,7 +630,7 @@ export function Landing() {
                         className="bl-cartao flex items-center gap-3 px-4 py-3"
                       >
                         <BadgeCheck
-                          className="h-5 w-5 shrink-0 text-[#9dbcf7]"
+                          className="h-5 w-5 shrink-0 text-[var(--bl-azul-icone)]"
                           aria-hidden
                         />
                         <span className="text-[14px] leading-snug">{item}</span>
@@ -644,7 +648,7 @@ export function Landing() {
                     </button>
                     <Link
                       href="/termos-medico"
-                      className="bl-texto-2 text-[14px] underline decoration-white/25 underline-offset-4 hover:text-[#9dbcf7]"
+                      className="bl-texto-2 text-[14px] underline decoration-[var(--bl-sublinhado)] underline-offset-4 hover:text-[var(--bl-azul-icone)]"
                     >
                       Termos do médico
                     </Link>
@@ -681,7 +685,7 @@ export function Landing() {
                   <div className="bl-cartao p-4 lg:p-5">
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
-                        <CalendarCheck className="h-5 w-5 text-[#9dbcf7]" />
+                        <CalendarCheck className="h-5 w-5 text-[var(--bl-azul-icone)]" />
                         <span className="text-[14px]">Agenda de hoje</span>
                       </div>
                       <span className="bl-cfg-chip">exemplo</span>
@@ -693,7 +697,7 @@ export function Landing() {
                           <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--bp2-texto-2)]">
                             {item.paciente}
                           </span>
-                          <span className="text-[11px] text-[#6fd38a]">
+                          <span className="text-[11px] text-[var(--bl-verde)]">
                             {item.estado}
                           </span>
                         </li>
@@ -757,7 +761,7 @@ export function Landing() {
                   <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                     <button
                       type="button"
-                      onClick={irParaEntrar}
+                      onClick={irParaCadastroPaciente}
                       className="bl-botao bl-botao-escuro"
                     >
                       Sou paciente
@@ -800,16 +804,16 @@ export function Landing() {
                 className="bl-texto-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-[14px]"
                 aria-label="Links jurídicos"
               >
-                <Link href="/termos-de-uso" className="hover:text-[#9dbcf7]">
+                <Link href="/termos-de-uso" className="hover:text-[var(--bl-azul-icone)]">
                   Termos de uso
                 </Link>
                 <Link
                   href="/politica-de-privacidade"
-                  className="hover:text-[#9dbcf7]"
+                  className="hover:text-[var(--bl-azul-icone)]"
                 >
                   Privacidade
                 </Link>
-                <Link href="/termos-medico" className="hover:text-[#9dbcf7]">
+                <Link href="/termos-medico" className="hover:text-[var(--bl-azul-icone)]">
                   Termos do médico
                 </Link>
               </nav>
@@ -844,7 +848,7 @@ export function Landing() {
               <li>
                 <button
                   type="button"
-                  onClick={irParaEntrar}
+                  onClick={irParaCadastroPaciente}
                   aria-label="Começar agora"
                   className="bp2-barra-mais"
                 >

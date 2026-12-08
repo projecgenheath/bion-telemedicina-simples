@@ -14,10 +14,75 @@
   color: var(--bp2-texto);
   -webkit-font-smoothing: antialiased;
 }
+/* Cores próprias da página que mudam com o tema (valores do escuro; o claro
+   usa os tons do tema claro do paciente-v2.css e da sala clara .bpc). */
+.bl-raiz {
+  --bl-topo: rgba(14, 16, 19, 0.86);
+  --bl-borda-botao: rgba(255, 255, 255, 0.16);
+  --bl-borda-botao-hover: rgba(255, 255, 255, 0.28);
+  --bl-azul-icone: #9dbcf7;
+  --bl-icone-fundo: #23324a;
+  --bl-icone-cor: #c9dafb;
+  --bl-balao-pac: #23324a;
+  --bl-balao-pac-texto: #e6eefc;
+  --bl-linha: #22272e;
+  --bl-chip-fundo: #23324a;
+  --bl-chip-texto: #cfe0ff;
+  --bl-barra: #23324a;
+  --bl-verde: #6fd38a;
+  --bl-ambar-fundo: rgba(252, 211, 77, 0.15);
+  --bl-ambar-texto: #fde68a;
+  --bl-sublinhado: rgba(255, 255, 255, 0.25);
+  --bl-foco: #9dbcf7;
+  --bl-ponto-anel: #181b20;
+  --bl-item: #20242a;
+  --bl-vidro: rgba(26, 16, 64, 0.78);
+  --bl-vidro-borda: rgba(255, 255, 255, 0.12);
+  --bl-sala-fundo: radial-gradient(115% 85% at 50% 32%, #3a2a78 0%, #24185a 50%, #140c35 100%);
+  --bl-sala-texto: #f4f1fd;
+  --bl-sala-texto-2: #cfc6ee;
+  --bl-sala-avatar: #2c1f63;
+  --bl-sala-avatar-texto: #c4b5fd;
+  --bl-sala-botao: rgba(255, 255, 255, 0.08);
+  --bl-mini: linear-gradient(160deg, #23324a, #181b20);
+  --bl-borda-sala: rgba(255, 255, 255, 0.08);
+}
+:root:not(.dark) .bl-raiz {
+  --bl-topo: rgba(239, 243, 244, 0.86);
+  --bl-borda-botao: rgba(36, 36, 36, 0.18);
+  --bl-borda-botao-hover: rgba(36, 36, 36, 0.34);
+  --bl-azul-icone: #2f62c4;
+  --bl-icone-fundo: #dee8f4;
+  --bl-icone-cor: #1f4ea8;
+  --bl-balao-pac: #e8effc;
+  --bl-balao-pac-texto: #242424;
+  --bl-linha: #f6f8f9;
+  --bl-chip-fundo: #dee8f4;
+  --bl-chip-texto: #1f4a9c;
+  --bl-barra: #dee8f4;
+  --bl-verde: #1e7a34;
+  --bl-ambar-fundo: #fff4e0;
+  --bl-ambar-texto: #7a4100;
+  --bl-sublinhado: rgba(36, 36, 36, 0.3);
+  --bl-foco: #2f62c4;
+  --bl-ponto-anel: #ffffff;
+  --bl-item: #f8f8f8;
+  /* sala de vídeo no tema claro da .bpc */
+  --bl-vidro: rgba(255, 255, 255, 0.82);
+  --bl-vidro-borda: rgba(255, 255, 255, 0.7);
+  --bl-sala-fundo: radial-gradient(115% 85% at 50% 32%, #ffffff 0%, #ece4fc 42%, #cbb9f3 100%);
+  --bl-sala-texto: #1a1040;
+  --bl-sala-texto-2: #4a4170;
+  --bl-sala-avatar: #ece4fc;
+  --bl-sala-avatar-texto: #24058d;
+  --bl-sala-botao: rgba(36, 5, 141, 0.07);
+  --bl-mini: linear-gradient(160deg, #dee8f4, #ffffff);
+  --bl-borda-sala: rgba(36, 36, 36, 0.08);
+}
 .bl-raiz .bp2-v2 svg.lucide { stroke-width: 1.6; }
 .bl-raiz a:focus-visible,
 .bl-raiz button:focus-visible,
-.bl-raiz summary:focus-visible { outline: 2px solid #9dbcf7; outline-offset: 3px; }
+.bl-raiz summary:focus-visible { outline: 2px solid var(--bl-foco); outline-offset: 3px; }
 .bl-largura { width: 100%; max-width: 72rem; margin-inline: auto; padding-inline: 1rem; }
 @media (min-width: 768px) { .bl-largura { padding-inline: 1.5rem; } }
 
@@ -25,7 +90,7 @@
 .bl-topo {
   position: sticky; top: 0; z-index: 40;
   padding-top: env(safe-area-inset-top);
-  background: rgba(14, 16, 19, 0.86);
+  background: var(--bl-topo);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   backdrop-filter: blur(14px) saturate(1.2);
   border-bottom: 1px solid transparent;
@@ -48,8 +113,8 @@
 .bl-hero-acoes .bl-botao-azul { justify-content: space-between; }
 @media (min-width: 640px) { .bl-hero-acoes .bl-botao { flex: 0 0 auto; } }
 .bl-botao-azul:hover { background: #8fb3f6; }
-.bl-botao-borda { border: 1px solid rgba(255, 255, 255, 0.16); color: var(--bp2-texto); padding: 0 1.35rem; }
-.bl-botao-borda:hover { background: var(--bp2-cartao); border-color: rgba(255, 255, 255, 0.28); }
+.bl-botao-borda { border: 1px solid var(--bl-borda-botao); color: var(--bp2-texto); padding: 0 1.35rem; }
+.bl-botao-borda:hover { background: var(--bp2-cartao); border-color: var(--bl-borda-botao-hover); }
 .bl-botao-escuro { background: #242424; color: #ffffff; }
 .bl-botao-escuro:hover { background: #343434; }
 .bl-botao-contorno { border: 1px solid rgba(36, 36, 36, 0.35); color: #242424; padding: 0 1.35rem; }
@@ -79,7 +144,7 @@
 
 /* ---------------- cartões ---------------- */
 .bl-cartao { background: var(--bp2-cartao); border: 1px solid var(--bp2-borda); border-radius: 1.5rem; }
-.bl-icone { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: #23324a; color: #c9dafb; flex-shrink: 0; }
+.bl-icone { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: var(--bl-icone-fundo); color: var(--bl-icone-cor); flex-shrink: 0; }
 .bl-icone-p { width: 2.25rem; height: 2.25rem; }
 /* cartões pastel do Início (Mensagens/Documentos) usados no "Como funciona" */
 .bl-raiz .bp2-cor { min-height: 13.5rem; padding: 1.15rem 1.15rem 1.2rem; }
@@ -102,34 +167,35 @@
 @media (min-width: 1024px) { .bl-faixa { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; } }
 
 /* ---------------- mockup da sala de vídeo (padrão .bpc escuro) ---------------- */
-.bl-sala { position: relative; overflow: hidden; border-radius: 1.75rem; aspect-ratio: 4 / 5; border: 1px solid rgba(255, 255, 255, 0.08);
-  background: radial-gradient(115% 85% at 50% 32%, #3a2a78 0%, #24185a 50%, #140c35 100%); color: #f4f1fd; }
+.bl-sala { position: relative; overflow: hidden; border-radius: 1.75rem; aspect-ratio: 4 / 5; border: 1px solid var(--bl-borda-sala);
+  background: var(--bl-sala-fundo); color: var(--bl-sala-texto); }
 @media (min-width: 640px) { .bl-sala { aspect-ratio: 4 / 4.2; } }
-.bl-sala-vidro { background: rgba(26, 16, 64, 0.78); border: 1px solid rgba(255, 255, 255, 0.12); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.bl-sala-vidro { background: var(--bl-vidro); border: 1px solid var(--bl-vidro-borda); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .bl-sala-pilula { position: absolute; top: 0.9rem; left: 0.9rem; right: 0.9rem; display: flex; align-items: center; gap: 0.7rem; padding: 0.45rem 0.9rem 0.45rem 0.45rem; border-radius: 999px; }
-.bl-sala-avatar { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 999px; background: #2c1f63; color: #c4b5fd; font-size: 14px; font-weight: 500; flex-shrink: 0; }
+.bl-sala-avatar { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 999px; background: var(--bl-sala-avatar); color: var(--bl-sala-avatar-texto); font-size: 14px; font-weight: 500; flex-shrink: 0; }
 .bl-sala-centro { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 4rem; }
 .bl-sala-medico { display: grid; place-items: center; width: 6.5rem; height: 6.5rem; border-radius: 999px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); color: #c4b5fd; }
 .bl-sala-mini { position: absolute; right: 0.9rem; bottom: 5rem; width: 5rem; height: 6.6rem; border-radius: 14px; overflow: hidden; display: grid; place-items: center;
-  background: linear-gradient(160deg, #23324a, #181b20); border: 1px solid rgba(255, 255, 255, 0.14); }
+  background: var(--bl-mini); border: 1px solid var(--bl-vidro-borda); }
 .bl-sala-mini span { position: absolute; left: 0.4rem; bottom: 0.4rem; font-size: 10px; padding: 0.1rem 0.45rem; border-radius: 999px; background: rgba(0, 0, 0, 0.45); }
 .bl-sala-doca { position: absolute; left: 50%; bottom: 0.9rem; transform: translateX(-50%); display: flex; gap: 0.55rem; padding: 0.45rem; border-radius: 999px; }
-.bl-sala-botao { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #f4f1fd; }
+.bl-sala-botao { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 999px; background: var(--bl-sala-botao); color: var(--bl-sala-texto); }
+.bl-sala-texto-2 { color: var(--bl-sala-texto-2); }
 .bl-sala-botao-fim { background: #e5242a; color: #fff; }
-.bl-ponto-vivo { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: #6fd38a; box-shadow: 0 0 0 0 rgba(111, 211, 138, 0.6); animation: bl-pulso 2s ease-out infinite; }
+.bl-ponto-vivo { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--bl-verde); box-shadow: 0 0 0 0 rgba(111, 211, 138, 0.6); animation: bl-pulso 2s ease-out infinite; }
 @keyframes bl-pulso { 0% { box-shadow: 0 0 0 0 rgba(111, 211, 138, 0.55); } 70% { box-shadow: 0 0 0 0.5rem rgba(111, 211, 138, 0); } 100% { box-shadow: 0 0 0 0 rgba(111, 211, 138, 0); } }
 
 /* ---------------- conversa (balões do paciente-v2) ---------------- */
 .bl-balao { max-width: 84%; padding: 0.6rem 0.9rem; font-size: 13px; line-height: 1.4; border-radius: 1.1rem; }
-.bl-balao-pac { margin-left: auto; background: #23324a; color: #e6eefc; border-bottom-right-radius: 0.35rem; }
+.bl-balao-pac { margin-left: auto; background: var(--bl-balao-pac); color: var(--bl-balao-pac-texto); border-bottom-right-radius: 0.35rem; }
 .bl-balao-med { margin-right: auto; background: #76a1f3; color: #242424; border-bottom-left-radius: 0.35rem; }
 
 /* ---------------- agenda do médico (padrão bm-cfg escuro) ---------------- */
-.bl-cfg-linha { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.8rem; border-radius: 0.9rem; background: #22272e; }
+.bl-cfg-linha { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.8rem; border-radius: 0.9rem; background: var(--bl-linha); }
 .bl-cfg-hora { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--bp2-texto); width: 2.9rem; flex-shrink: 0; }
-.bl-cfg-chip { font-size: 11px; padding: 0.15rem 0.55rem; border-radius: 999px; background: #23324a; color: #cfe0ff; }
+.bl-cfg-chip { font-size: 11px; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--bl-chip-fundo); color: var(--bl-chip-texto); }
 .bl-barras { display: flex; align-items: flex-end; gap: 6px; height: 6.5rem; }
-.bl-barras span { flex: 1; border-radius: 6px 6px 3px 3px; background: #23324a; }
+.bl-barras span { flex: 1; border-radius: 6px 6px 3px 3px; background: var(--bl-barra); }
 .bl-barras span:last-child { background: #76a1f3; }
 
 /* ---------------- dúvidas ---------------- */

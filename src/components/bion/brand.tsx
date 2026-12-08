@@ -10,22 +10,28 @@ const TAMANHOS = {
  * Marca oficial (dez/2026): círculo com "BION" em pontos de cruz. Traço preto
  * no fundo claro (/logo.svg) e branco no fundo escuro (/logo-escuro.svg),
  * trocados pelo tema (.dark).
+ *
+ * Tamanhos pequenos usam a versão simplificada (mesmas letras, pontos em x
+ * maiores e mais grossos, para o "BION" continuar legível): sm (40 px) e
+ * abaixo. md (56 px) e lg (112 px) usam a versão completa.
  */
 export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
+  const simples = size === "sm";
   return (
     <span
       className={`relative inline-flex shrink-0 items-center justify-center ${TAMANHOS[size]}`}
       role="img"
       aria-label="BION"
+      data-logo={simples ? "simples" : "completo"}
     >
       <img
-        src="/logo.svg"
+        src={simples ? "/logo-simples.svg" : "/logo.svg"}
         alt=""
         className="block h-full w-full dark:hidden"
         draggable={false}
       />
       <img
-        src="/logo-escuro.svg"
+        src={simples ? "/logo-simples-escuro.svg" : "/logo-escuro.svg"}
         alt=""
         className="hidden h-full w-full dark:block"
         draggable={false}

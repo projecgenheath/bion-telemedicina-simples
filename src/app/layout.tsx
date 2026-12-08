@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     icon: [
       // Logo novo (dez/2026): círculo com "BION" em pontos de cruz, sobre disco
       // branco para aparecer em aba clara e escura.
-      { url: "/icone.svg", type: "image/svg+xml" },
+      { url: "/icone-simples.svg", type: "image/svg+xml" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
     apple: "/apple-touch-icon.png",
