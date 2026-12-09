@@ -9,6 +9,7 @@ import { textoRetornoStripe } from "./retorno-stripe";
 import { OfertaInstalarApp } from "./OfertaInstalarApp";
 import { DESTINO_VER_CONSULTAS_PAGAMENTO } from "./destino-status-pagamento";
 import { useBion } from "@/lib/bion-store";
+import { useSincronizarPagamento } from "./consultas/useSincronizarPagamento";
 import { poppinsPaciente } from "./inicio/fonte-paciente";
 import "./paciente.css";
 import "./paciente-v2.css";
@@ -86,6 +87,9 @@ export function StatusPagamentoStripe({ volta }: { volta: "sucesso" | "cancelado
   const chip = visual === "ok" ? "Pago" : visual === "pendente" ? "Aguardando confirmação" : "Não concluído";
   // Resumo da consulta só com o que o app já carregou (dados reais do paciente).
   const { consultas } = useBion();
+  // A lista de consultas vive na memória do app. Sem isto, "Ver minhas consultas"
+  // continuava "Aguardando pagamento" mesmo com o cartão já confirmado.
+  useSincronizarPagamento(consultaId ? [consultaId] : []);
   const consulta = consultaId ? consultas.find((c) => c.id === consultaId) : undefined;
 
   return (
