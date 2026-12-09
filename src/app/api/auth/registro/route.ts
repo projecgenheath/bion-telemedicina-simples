@@ -18,6 +18,7 @@ import {
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
 import { validarDadosPaciente, validarNome } from "@/lib/cadastro/regras";
+import { urlRetornoAuth } from "@/lib/cadastro/retorno-auth";
 import { criarContaPaciente, desfazerAuth, ERRO_CADASTRO_GENERICO } from "@/lib/server/cadastro";
 import { cpfEmUsoPorOutroPaciente } from "@/lib/server/cpf-paciente";
 import { validarAceiteTermos } from "@/lib/aceite-termos";
@@ -88,10 +89,13 @@ export async function POST(req: NextRequest) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password: senha,
-        // O link do e-mail de confirmação volta para /auth/callback, que troca
-        // o código pela sessão e já entra no app (precisa estar nas Redirect
-        // URLs do Supabase; sem isso o Supabase usa a Site URL).
-        options: { data: { nome }, emailRedirectTo: `${req.nextUrl.origin}/auth/callback` },
+        // O link abre no celular. Localhost e hostname vazio não servem:
+        // a URL https pública também precisa estar nas Redirect URLs do
+        // Supabase; sem isso o Supabase usa a Site URL.
+        options: {
+          data: { nome },
+          emailRedirectTo: urlRetornoAuth(req.nextUrl.origin, process.env.NEXT_PUBLIC_APP_URL),
+        },
       });
       if (error || !data.user) {
         // B3: nunca repassar o error.message cru do Supabase (ele distingue

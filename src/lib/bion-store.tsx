@@ -505,9 +505,10 @@ async function api<T>(url: string, init?: RequestInit): Promise<T | null> {
 type RespostaAuth = {
   ok: boolean;
   role?: Sessao["role"];
-  /** Cadastro criado, mas o Auth exige confirmacao de e-mail: ainda nao ha sessao. */
+  /** Cadastro criado, ou login com senha certa e e-mail ainda não confirmado. */
   precisaConfirmarEmail?: boolean;
   mensagem?: string;
+  erro?: string;
 };
 
 type RespostaSenha = { ok: boolean; erro?: string };
@@ -851,15 +852,42 @@ export function BionProvider({ children }: { children: ReactNode }) {
 
   const entrar = useCallback(
     async (email: string, senha: string): Promise<RespostaAuth> => {
-      const dados = await api<EstadoFresco>("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, senha }),
-      });
-      if (!dados) return { ok: false };
-      aplicar(dados);
-      setErroCarga(false);
-      setAutenticado(true);
-      return { ok: true, role: dados.usuario.role.toLowerCase() as Sessao["role"] };
+      // Não passa por api(): o 403 de e-mail não confirmado precisa chegar
+      // inteiro na tela. api() descarta o corpo e mostra um toast genérico.
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, senha }),
+        });
+        const json = (await res.json().catch(() => null)) as
+          | (EstadoFresco & { erro?: unknown; precisaConfirmarEmail?: boolean })
+          | null;
+        if (json && json.precisaConfirmarEmail) {
+          const texto =
+            typeof json.erro === "string"
+              ? json.erro
+              : "Confirme seu e-mail para entrar. Abra o link que enviamos no cadastro.";
+          return { ok: false, precisaConfirmarEmail: true, mensagem: texto, erro: texto };
+        }
+        if (!res.ok || !json || !json.usuario) {
+          return {
+            ok: false,
+            erro:
+              typeof json?.erro === "string"
+                ? json.erro
+                : res.status === 429
+                  ? "Muitas tentativas. Aguarde alguns minutos e tente de novo."
+                  : "Não foi possível entrar. Verifique e-mail e senha.",
+          };
+        }
+        aplicar(json);
+        setErroCarga(false);
+        setAutenticado(true);
+        return { ok: true, role: json.usuario.role.toLowerCase() as Sessao["role"] };
+      } catch {
+        return { ok: false, erro: "Falha de conexão com o servidor." };
+      }
     },
     [aplicar],
   );

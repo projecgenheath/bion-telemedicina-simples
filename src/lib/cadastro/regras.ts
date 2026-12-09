@@ -7,6 +7,7 @@
  * Testes: bun src/lib/cadastro/regras.teste.ts
  */
 import { validarCpf, validarDataNascimento, validarTelefone, type ResultadoValidacao } from "@/lib/server/validar-perfil";
+import { validarCnpj } from "@/lib/server/validar-perfil-medico";
 import { idadeDeNascimento, isoParaDataNascimento } from "@/lib/idade";
 
 export { validarCpf, validarTelefone };
@@ -50,6 +51,16 @@ export function mascaraCpf(v: string): string {
   if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
   if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
   return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+}
+
+/** CNPJ numérico ou alfanumérico: "00.000.000/0000-00" (14 posições). */
+export function mascaraCnpj(v: string): string {
+  const c = v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 14);
+  if (c.length <= 2) return c;
+  if (c.length <= 5) return `${c.slice(0, 2)}.${c.slice(2)}`;
+  if (c.length <= 8) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5)}`;
+  if (c.length <= 12) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8)}`;
+  return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
 }
 
 export function mascaraTelefone(v: string): string {
@@ -103,6 +114,21 @@ export function validarCpfObrigatorio(v: unknown): ResultadoValidacao<string> {
   const r = validarCpf(v);
   if (!r.ok) return { ok: false, erro: r.erro, campo: "cpf" };
   if (!r.valor) return falha("cpf", "Informe seu CPF.");
+  return r;
+}
+
+/**
+ * CNPJ obrigatório no cadastro do médico. Reusa o validador do perfil
+ * (numérico ou alfanumérico) e grava os 14 caracteres normalizados.
+ * "" no perfil limpa o campo; aqui o vazio é erro.
+ */
+export function validarCnpjObrigatorio(v: unknown): ResultadoValidacao<string> {
+  if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) {
+    return falha("cnpj", "Informe o CNPJ.");
+  }
+  const r = validarCnpj(v);
+  if (!r.ok) return { ok: false, erro: r.erro, campo: "cnpj" };
+  if (!r.valor) return falha("cnpj", "Informe o CNPJ.");
   return r;
 }
 
@@ -281,7 +307,8 @@ export function validarDadosPaciente(
 }
 
 export type DadosCadastroMedico = {
-  cpf: string;
+  /** 14 caracteres normalizados, o mesmo formato de PerfilMedico.cnpj. */
+  cnpj: string;
   dataNascimento: Date;
   genero: string;
   telefone: string;
@@ -291,25 +318,28 @@ export type DadosCadastroMedico = {
   rqe: string;
 };
 
-/** Dados profissionais e pessoais do médico (sem nome/e-mail/senha). */
+/**
+ * Dados profissionais e pessoais do médico (sem nome/e-mail/senha).
+ * O documento é o CNPJ. Um CPF enviado no corpo é ignorado.
+ */
 export function validarDadosMedico(
   b: Record<string, unknown>,
   agora: Date = new Date(),
 ): { ok: true; valor: DadosCadastroMedico } | Falha {
-  const cpf = validarCpfObrigatorio(b.cpf);
+  const cnpj = validarCnpjObrigatorio(b.cnpj);
   const nasc = validarNascimentoObrigatorio(b.dataNascimento, IDADE_MINIMA_MEDICO, agora);
   const genero = validarGenero(b.genero);
   const tel = validarTelefoneObrigatorio(b.telefone);
   const crm = validarCrm(b.crmNumero, b.crmUf);
   const esp = validarEspecialidade(b.especialidade, b.especialidadeOutra);
   const rqe = validarRqe(b.rqe);
-  const f = primeiraFalha(cpf, nasc, genero, tel, crm, esp, rqe);
+  const f = primeiraFalha(cnpj, nasc, genero, tel, crm, esp, rqe);
   if (f) return f;
   const c = (crm as { valor: { crm: string; uf: Uf } }).valor;
   return {
     ok: true,
     valor: {
-      cpf: (cpf as { valor: string }).valor,
+      cnpj: (cnpj as { valor: string }).valor,
       dataNascimento: (nasc as { valor: Date }).valor,
       genero: (genero as { valor: string }).valor,
       telefone: (tel as { valor: string }).valor,

@@ -14,8 +14,8 @@ import {
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
 import { validarDadosMedico, validarEmail, validarNome } from "@/lib/cadastro/regras";
+import { urlRetornoAuth } from "@/lib/cadastro/retorno-auth";
 import {
-  cpfEmUsoPorOutroMedico,
   crmEmUso,
   criarContaMedico,
   desfazerAuth,
@@ -33,7 +33,8 @@ import { auditarAceiteCadastro, type LinhasAceite } from "@/lib/server/aceite-te
  * Aceite obrigatório do Contrato de Intermediação (Termos do Médico) e da
  * Política de Privacidade, nas versões vigentes. Mesmas proteções do
  * cadastro do paciente: rate-limit por IP, senha forte e erro genérico
- * para e-mail/CPF/CRM repetido (B3, sem enumeração).
+ * para e-mail ou CRM repetido (B3, sem enumeração). O documento gravado
+ * é o CNPJ (PerfilMedico.cnpj), não o CPF.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -61,7 +62,6 @@ export async function POST(req: NextRequest) {
 
     if (
       (await db.user.findUnique({ where: { email }, select: { id: true } })) ||
-      (await cpfEmUsoPorOutroMedico(dados.cpf)) ||
       (await crmEmUso(dados.crm))
     ) {
       return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 409 });
@@ -75,7 +75,11 @@ export async function POST(req: NextRequest) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password: senha,
-        options: { data: { nome }, emailRedirectTo: `${req.nextUrl.origin}/auth/callback` },
+        // Mesma regra do paciente: o celular não abre localhost.
+        options: {
+          data: { nome },
+          emailRedirectTo: urlRetornoAuth(req.nextUrl.origin, process.env.NEXT_PUBLIC_APP_URL),
+        },
       });
       if (error || !data.user) {
         if (error) console.error("[registro-medico] Supabase Auth recusou o cadastro:", error.message);

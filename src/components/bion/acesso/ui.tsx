@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode, type InputHTMLAttributes } from "react";
+import { useRef, useState, type ReactNode, type InputHTMLAttributes } from "react";
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/bion/brand";
 import { poppinsPaciente } from "@/components/bion/paciente/inicio/fonte-paciente";
@@ -133,8 +133,28 @@ export function BotaoPrincipal({
   type?: "submit" | "button";
   onClick?: () => void;
 }) {
+  const ultimoToque = useRef(0);
   return (
-    <button type={type} className="bac-botao" disabled={disabled || carregando} onClick={onClick} aria-busy={carregando || undefined}>
+    <button
+      type={type}
+      className="bac-botao"
+      disabled={disabled || carregando}
+      onClick={onClick}
+      aria-busy={carregando || undefined}
+      onPointerDown={(ev) => {
+        // No celular o primeiro toque fecha o teclado e o botão sobe; o clique
+        // cai no vazio. O pointerdown manda o formulário antes disso.
+        if (ev.pointerType !== "touch" && ev.pointerType !== "pen") return;
+        if (disabled || carregando) return;
+        ev.preventDefault();
+        const agora = Date.now();
+        if (agora - ultimoToque.current < 700) return;
+        ultimoToque.current = agora;
+        const form = ev.currentTarget.form;
+        if (type === "submit" && form) form.requestSubmit();
+        else onClick?.();
+      }}
+    >
       <span>{carregando ? "Aguarde…" : children}</span>
       <span className="bac-bolinha" aria-hidden>
         <ArrowUpRight className="h-[1.1rem] w-[1.1rem]" />

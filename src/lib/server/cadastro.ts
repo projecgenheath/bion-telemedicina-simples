@@ -15,8 +15,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/server";
  */
 
 /**
- * B3: mesma resposta genérica para e-mail, CPF ou CRM repetido (não confirma
- * a um visitante anônimo que o dado tem conta na BION).
+ * B3: mesma resposta genérica para e-mail, CPF de paciente ou CRM repetido
+ * (não confirma a um visitante anônimo que o dado tem conta na BION).
+ * O CNPJ do médico não entra nessa trava: dois médicos podem atender pela mesma empresa.
  */
 export const ERRO_CADASTRO_GENERICO =
   "Não foi possível concluir o cadastro com os dados informados. Se você já tem uma conta, faça login; se o problema continuar, fale com o suporte.";
@@ -38,17 +39,6 @@ export function dadosPerfilPaciente(d: DadosCadastroPaciente) {
     cidade: d.endereco.cidade,
     uf: d.endereco.uf,
   };
-}
-
-/** CPF já usado por OUTRO médico (com ou sem máscara). */
-export async function cpfEmUsoPorOutroMedico(cpfFormatado: string): Promise<boolean> {
-  if (!cpfFormatado) return false;
-  const digitos = cpfFormatado.replace(/\D/g, "");
-  const outro = await db.perfilMedico.findFirst({
-    where: { cpf: { in: [cpfFormatado, digitos] } },
-    select: { id: true },
-  });
-  return outro !== null;
 }
 
 /** CRM + UF já cadastrado (compara "12345/GO" em qualquer formato salvo). */
@@ -109,7 +99,8 @@ export async function criarContaMedico(
           crm: dados.crm,
           especialidade: dados.especialidade,
           rqe: dados.rqe,
-          cpf: dados.cpf,
+          cnpj: dados.cnpj,
+          cpf: "",
           dataNascimento: dados.dataNascimento,
           genero: dados.genero,
           telefone: dados.telefone,
