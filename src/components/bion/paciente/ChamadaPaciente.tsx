@@ -338,6 +338,7 @@ export function TelaChamadaPaciente({
       <FolhaMensagens aberta={mensagensAbertas} onFechar={fecharMensagens} contraparteNome={sala.contraparteNome}>
         <ConsultaPainelLateral
           role="paciente"
+          soMensagens
           aba={sala.aba}
           setAba={sala.setAba}
           anamneseAtual={sala.anamneseAtual}

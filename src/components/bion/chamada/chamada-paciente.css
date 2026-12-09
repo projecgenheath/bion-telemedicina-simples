@@ -211,6 +211,10 @@
 .bpc-folha-corpo > div > div:first-child { margin: 0 12px; border-color: rgba(255, 255, 255, 0.1); }
 .bpc-folha-corpo > div > div:first-child button { min-height: 44px; font-weight: 500; font-size: 12.5px; }
 .bpc-folha-corpo > div > div:first-child button.border-primary { background: transparent; color: #ffffff; }
+/* Folha só com o chat: o primeiro bloco é a lista, não as abas. */
+.bpc-folha-corpo > .bpc-so-chat { display: flex; flex-direction: column; min-height: 100%; }
+.bpc-folha-corpo > .bpc-so-chat > div:first-child { margin: 0; border: 0; }
+.bpc-folha-corpo > .bpc-so-chat form button { min-height: 40px; }
 .bpc-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(14, 8, 32, 0.42); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 
 /* ---------------- sair, fora da janela ---------------- */
