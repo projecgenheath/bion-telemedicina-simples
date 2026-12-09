@@ -151,11 +151,11 @@ export function ChatBion({
   } = useAgendamentoPaciente();
   const [anamneseAtiva, setAnamneseAtiva] = useState<AnamneseAtiva | null>(null);
   const [enviandoLaudo, setEnviandoLaudo] = useState(false);
-  // Laudo escolhido aguardando o aceite do aviso de envio à NVIDIA (LGPD).
+  // Laudo escolhido aguardando o aceite do aviso de envio à DeepSeek (LGPD).
   const [laudoPendente, setLaudoPendente] = useState<File | null>(null);
-  // Novo aceite da IA (NVIDIA) pendente: o que repetir depois do aceite.
+  // Novo aceite da IA (DeepSeek) pendente: o que repetir depois do aceite.
   const [aceiteIaPendente, setAceiteIaPendente] = useState<{ texto?: string; arquivo?: File } | null>(null);
-  // Trava do aceite (NVIDIA): null = verificando; false = card de aceite no
+  // Trava do aceite (DeepSeek): null = verificando; false = card de aceite no
   // topo e entrada bloqueada; true = liberado. O servidor também recusa (403).
   const [iaLiberada, setIaLiberada] = useState<boolean | null>(null);
   // A IA é opcional: a paciente escolheu "Usar o app sem a IA" (só nesta

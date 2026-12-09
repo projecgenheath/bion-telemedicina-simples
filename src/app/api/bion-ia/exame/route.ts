@@ -17,6 +17,7 @@ import { notificacaoNovoExame } from "@/lib/server/notificar-resultado";
 import { limitarAsync, resposta429 } from "@/lib/server/rate-limit";
 import { nomeCorresponde } from "@/lib/nome-laudo";
 import { iaPausada, respostaIaPausada } from "@/lib/server/llm";
+import { deepseekConfigurado, visaoLaudoDeepseek } from "@/lib/server/llm-deepseek";
 import { visaoLaudoNvidia } from "@/lib/server/llm-nvidia";
 import { supabaseServiceRoleKey } from "@/lib/supabase/env";
 import { garantirBuckets, uploadDocumento } from "@/lib/supabase/storage";
@@ -35,9 +36,9 @@ import { garantirBuckets, uploadDocumento } from "@/lib/supabase/storage";
  *
  * Fluxo de segurança (LGPD / integridade do prontuário):
  *  1. A IA transcreve o laudo e extrai o NOME COMPLETO do paciente impresso no documento;
- *     visão SÓ na NVIDIA (decisão de 29/11/2026): esta rota não tem caminho
- *     para o Gemini. Se a NVIDIA falhar (ou o arquivo for PDF, formato que a
- *     visão dela não recebe), o original fica salvo em Exames para o médico;
+ *     visão no DeepSeek (Alibaba, Singapura) quando a chave está configurada.
+ *     Sem essa chave, a leitura antiga de imagem fica na NVIDIA. Não há caminho
+ *     para o Gemini. Se a leitura falhar, o original fica salvo em Exames;
  *  2. O servidor compara o nome extraído com o nome da conta autenticada
  *     (lib/nome-laudo: normalizado, ≥2 tokens e TODOS os tokens da conta —
  *     primeiro, meio e último — precisam constar no documento);
@@ -127,7 +128,7 @@ export async function POST(req: NextRequest) {
     if (!tetoHora.permitido) return resposta429(tetoHora.restanteSeg);
     // Pausa da BION IA (opt-in): o laudo nem é lido, nada vai à IA.
     if (iaPausada()) return respostaIaPausada();
-    // Portão jurídico: sem o aceite geral da IA (NVIDIA) nada é enviado.
+    // Portão jurídico: sem o aceite geral da IA nada é enviado.
     const pendente = await exigirConsentimentoIa(usuario);
     if (pendente) return pendente;
 
@@ -139,7 +140,7 @@ export async function POST(req: NextRequest) {
     if (!consentimentoIaExameValido(form.get(CAMPO_CONSENTIMENTO_IA_EXAME))) {
       return Response.json(
         {
-          erro: "Para ler o laudo pela BION IA, confirme antes que concorda com o envio do arquivo à NVIDIA (EUA).",
+          erro: "Para ler o laudo pela BION IA, confirme antes que concorda com o envio do arquivo à DeepSeek (Alibaba Cloud, Singapura).",
           motivo: "consentimento_necessario",
           versao: VERSAO_CONSENTIMENTO_IA_EXAME,
         },
@@ -175,7 +176,7 @@ export async function POST(req: NextRequest) {
       categoria: "consentimento",
       entidade: "consentimento",
       entidadeId: VERSAO_CONSENTIMENTO_IA_EXAME,
-      detalhes: `Aceite do envio de laudo à NVIDIA (EUA) — versão ${VERSAO_CONSENTIMENTO_IA_EXAME} em ${new Date().toISOString()}`,
+      detalhes: `Aceite do envio de laudo à DeepSeek (Alibaba Cloud, Singapura) — versão ${VERSAO_CONSENTIMENTO_IA_EXAME} em ${new Date().toISOString()}`,
     });
 
     if (!auditAceite) {
@@ -201,12 +202,14 @@ export async function POST(req: NextRequest) {
       return ok({ ok: true, documentoRegistrado: true, leituraFalhou: true, arquivoId: salvo.id, mensagem: texto, dados });
     };
 
-    // Leitura SÓ na NVIDIA (decisão de 29/11/2026): esta rota não tem caminho
-    // para o Gemini nem para o SDK do sandbox. Falhou (sem liberação ou chave,
-    // PDF — a visão da NVIDIA recebe imagem —, erro ou prazo), o original fica
-    // salvo em Exames para o paciente e o médico verem.
+    // Leitura no DeepSeek (Alibaba, Singapura) quando a chave está configurada.
+    // Sem essa chave, fica a leitura antiga de imagem na NVIDIA. Não há caminho
+    // para o Gemini. Se a leitura falhar, o original fica salvo em Exames.
     const promptExtracao = PROMPT_EXTRACAO.replace("{HOJE}", dataIsoClinica()); // dia em São Paulo, não em UTC
-    const texto = (await visaoLaudoNvidia(mime, base64Puro, promptExtracao, { timeoutMs: TIMEOUT_MS })) ?? "";
+    const texto =
+      (await (deepseekConfigurado()
+        ? visaoLaudoDeepseek(mime, base64Puro, promptExtracao, { timeoutMs: TIMEOUT_MS })
+        : visaoLaudoNvidia(mime, base64Puro, promptExtracao, { timeoutMs: TIMEOUT_MS }))) ?? "";
 
     const laudo = extrairJson(texto);
     if (!laudo || !Array.isArray(laudo.exames)) {

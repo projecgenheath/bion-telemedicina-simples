@@ -26,7 +26,7 @@ globalThis.fetch = (async (url: string, init?: { body?: string }) => {
 }) as typeof fetch;
 
 function ambiente(v: Record<string, string | undefined>) {
-  for (const k of ["NVIDIA_API_KEY", "BION_LLM_NVIDIA_ATIVO", "BION_LLM_NVIDIA", "BION_LLM_RESERVA_GEMINI", "VERCEL_ENV", "GEMINI_API_KEY"]) delete process.env[k];
+  for (const k of ["NVIDIA_API_KEY", "BION_LLM_NVIDIA_ATIVO", "BION_LLM_NVIDIA", "BION_LLM_RESERVA_GEMINI", "VERCEL_ENV", "GEMINI_API_KEY", "BION_LLM_DEEPSEEK_API_KEY"]) delete process.env[k];
   Object.assign(process.env, v);
 }
 
@@ -62,6 +62,8 @@ async function main() {
   igual("ordem prod", ordemCanais(), ["nvidia"]);
   ambiente({ BION_LLM_RESERVA_GEMINI: "true" });
   igual("ordem com reserva", ordemCanais(), ["nvidia", "gemini", "env", "sdk"]);
+  ambiente({ BION_LLM_DEEPSEEK_API_KEY: "chave-teste-deepseek", VERCEL_ENV: "production" });
+  igual("ordem com deepseek", ordemCanais(), ["deepseek"]);
 
   // 5) bloqueio do Gemini (listar / mensagens)
   ambiente({ VERCEL_ENV: "production" });

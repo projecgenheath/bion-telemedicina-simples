@@ -1,6 +1,6 @@
 ---
 title: "Política de Privacidade — BION Telemedicina (Pacientes, Médicos e Visitantes)"
-subtitle: "Versão provisória v3 — 09/11/2026"
+subtitle: "Versão provisória v4 — 09/12/2026"
 lang: pt-BR
 ---
 
@@ -9,11 +9,11 @@ lang: pt-BR
 # Resumo em linguagem simples
 
 - **Quem cuida dos seus dados:** o mantenedor da BION, pessoa física (**[NOME E CPF DO MANTENEDOR]**), na qualidade de controlador, e, no que é prontuário, o médico que atende você.
-- **Onde ficam:** no **Brasil (São Paulo)**, nos servidores da Supabase e da Vercel. Algumas partes passam pelo exterior: a **IA da NVIDIA** (quando você usa a BION IA ou quando um médico usa o BION Copilot), servidores de conexão da chamada (**Cloudflare e Google**, que recebem o seu IP) e os **serviços de notificação** do seu navegador.
+- **Onde ficam:** no **Brasil (São Paulo)**, nos servidores da Supabase e da Vercel. Algumas partes passam pelo exterior: a **IA da DeepSeek, pela Alibaba Cloud (Singapura)** (quando você usa a BION IA, quando um laudo é lido pela IA ou quando um médico usa o BION Copilot), servidores de conexão da chamada (**Cloudflare e Google**, que recebem o seu IP) e os **serviços de notificação** do seu navegador.
 - **Dados de saúde** são usados para o seu atendimento, por médicos, com sigilo. **A administração da BION não vê o conteúdo clínico, não entra na sala e não lê o chat da consulta**, mas vê seus dados de cadastro (nome, e-mail, telefone, CPF, data de nascimento) para operar a plataforma.
 - **O médico que atende você vê todo o seu histórico na BION**, inclusive com outros médicos. Médicos que nunca atenderam você não veem nada.
 - **A videochamada não é gravada.** O chat da consulta vai para o prontuário.
-- **A BION IA** só é usada se você consentir. Antes de enviar suas mensagens à NVIDIA, **tentamos remover automaticamente** seu nome, e-mail, CPF, telefone, CEP, datas, endereço e nomes de outras pessoas (**a remoção pode falhar**). Os médicos vão só como código (M1, M2…) e especialidade. **Laudos de exame** enviados à IA **vão com o conteúdo como está** (inclusive o seu nome impresso) e **sempre pedem o seu consentimento antes de cada envio** — você pode recusar.
+- **A BION IA** só é usada se você consentir. Antes de enviar suas mensagens à DeepSeek, pela Alibaba Cloud (Singapura), **tentamos remover automaticamente** seu nome, e-mail, CPF, telefone, CEP, datas, endereço e nomes de outras pessoas (**a remoção pode falhar**). Os médicos vão só como código (M1, M2…) e especialidade. **Laudos de exame** enviados à IA **vão com o conteúdo como está** (inclusive o seu nome impresso) e **sempre pedem o seu consentimento antes de cada envio** — você pode recusar.
 - **Não vendemos seus dados. Não usamos rastreadores de publicidade.** Só cookies de login.
 - Você pode **ver, corrigir, baixar e excluir** seus dados. O botão **"Excluir minha conta"** está no seu perfil. O prontuário fica guardado **20 anos** sem o seu nome, porque a lei exige.
 - **Encarregado de dados:** **[NOME DO MANTENEDOR]**, pelo e-mail **oxygenbiomedical@gmail.com** (LGPD, arts. 18 e 41; confirmação e acesso em até **15 dias**). O encarregado é o próprio mantenedor. Correspondência: **[ENDEREÇO PARA CORRESPONDÊNCIA]**.
@@ -57,7 +57,7 @@ Anexo — Mapa de dados por tabela/funcionalidade
 | Cadastro, login, pagamentos, reembolsos, suporte, avaliações, segurança, logs | **BION** | Supabase, Vercel, gateway etc. | A BION decide por que e como tratar esses dados para oferecer a Plataforma. |
 | Prontuário (evolução, CID, conduta, receitas, atestados, triagem, chat da sala, arquivos da consulta) | **Médico** que atendeu | **BION** (e seus suboperadores) | O registro clínico é dever e decisão técnica do médico (CFM; Lei 13.787/2018); a BION guarda e protege seguindo as instruções dele. |
 | Compartilhamento do histórico entre médicos que atendem você | **BION e médicos, em conjunto** | — | A regra de compartilhamento é definida pela BION, com o seu consentimento, para o cuidado da sua saúde. |
-| BION IA, leitura de exames, lembretes, IMC, medições por conta própria | **BION** | NVIDIA (IA), Supabase, Vercel, serviços de push | São funcionalidades oferecidas pela própria BION. |
+| BION IA, leitura de exames, lembretes, IMC, medições por conta própria | **BION** | Alibaba Cloud (DeepSeek), Supabase, Vercel, serviços de push | São funcionalidades oferecidas pela própria BION. |
 | Dados pessoais do médico (cadastro, conta Stripe conectada, recebimentos) | **BION**; a **Stripe** é controladora própria dos dados de verificação de identidade (KYC) que coleta no cadastro da conta conectada | Supabase, Vercel, Stripe | Necessários ao contrato com o médico. |
 | NFS-e/recibo emitido ao paciente | **Médico** | BION (se autorizada a emitir em nome do médico — recurso futuro) | A obrigação fiscal é do médico. |
 
@@ -148,13 +148,13 @@ Quando a base é o consentimento, você pode **retirá-lo a qualquer momento**, 
 
 # 7. Inteligência artificial e decisões automatizadas
 
-7.1. **Provedor.** A BION IA usa o modelo Nemotron, da **NVIDIA Corporation** (EUA), pela API da NVIDIA. Hoje a BION usa essa API na modalidade de avaliação, e nessa modalidade a NVIDIA **pode guardar e usar o conteúdo enviado** conforme os termos dela. Por isso, tentamos remover automaticamente seus identificadores diretos das mensagens antes do envio (a remoção pode falhar). A BION vai migrar para uma contratação que proíba o uso dos dados para treinar modelos, e esta política será atualizada quando isso acontecer. Se a NVIDIA não responder, entram respostas automáticas pré-programadas. A BION não usa outro provedor sem antes avisar você nesta política.
+7.1. **Provedor.** A BION IA usa o modelo DeepSeek, pela **Alibaba Cloud** (Singapura). A Alibaba Cloud **pode guardar e usar o conteúdo enviado** conforme os termos dela. Por isso, tentamos remover automaticamente seus identificadores diretos das mensagens antes do envio (a remoção pode falhar). Nesta versão **não há contrato com cláusulas-padrão** com a Alibaba Cloud. Se o DeepSeek não responder, entram respostas automáticas pré-programadas. A BION não usa outro provedor sem antes avisar você nesta política.
 
 7.2. **Chat e triagem com IA.** A BION IA é **opcional**. Antes do envio, um filtro automático **tenta remover** seu nome, e-mail, CPF, telefone, CEP, datas, endereço e nomes de outras pessoas. **O filtro de nomes é aproximado e pode falhar**, por isso evite digitar dados que identifiquem você ou terceiros. Vão o texto que você digita (no máximo as **12 últimas mensagens**) e um contexto clínico: idade e sexo, medicamentos, alergias, condições, as próximas consultas e as anteriores (com especialidade, data e motivo), os títulos e datas dos exames enviados e a queixa resumida das triagens. Os médicos aparecem só pela especialidade e por um código interno (M1, M2…), **nunca pelo nome**. A conversa do chat **não é guardada** pela BION: fica só na tela do seu aparelho, e guardamos apenas dados técnicos de funcionamento (horário, tempo de resposta, modelo, tamanho do texto e erros), sem o conteúdo. A triagem fica no prontuário. Você pode **revogar o consentimento** a qualquer momento em **Perfil > Privacidade**, e a revogação vale para os envios seguintes.
 
-7.3. **Leitura de exames.** **Antes de cada envio pedimos a sua autorização específica**, e você pode **recusar**. **A imagem ou o PDF do laudo vai à NVIDIA como está**, sem filtro, inclusive com o seu nome e outros dados impressos, porque a IA precisa ler o documento e conferir se ele é seu. Quando possível, removemos o nome do arquivo e metadados técnicos, **mas não garantimos a anonimização do conteúdo**. O arquivo original não é guardado por essa função; ficam os valores extraídos.
+7.3. **Leitura de exames.** **Antes de cada envio pedimos a sua autorização específica**, e você pode **recusar**. **A imagem ou o PDF do laudo vai à DeepSeek, pela Alibaba Cloud (Singapura), como está**, sem filtro, inclusive com o seu nome e outros dados impressos, porque a IA precisa ler o documento e conferir se ele é seu. Quando possível, removemos o nome do arquivo e metadados técnicos, **mas não garantimos a anonimização do conteúdo**. O arquivo original não é guardado por essa função; ficam os valores extraídos.
 
-7.4. **BION Copilot dos médicos.** Os médicos podem usar, de forma opcional, um assistente de IA (NVIDIA, nos EUA) para apoio ao trabalho. O sistema não envia ao Copilot os seus dados guardados na BION, como prontuário, triagem, exames ou identificação. Os termos dos médicos os proíbem de digitar ou colar no Copilot dados que identifiquem pacientes, e um filtro automático tenta remover nomes, CPF, contatos, datas e endereços, mas pode falhar. Administradores da BION não usam a IA com dados de pacientes.
+7.4. **BION Copilot dos médicos.** Os médicos podem usar, de forma opcional, um assistente de IA (DeepSeek, pela Alibaba Cloud, em Singapura) para apoio ao trabalho. O sistema não envia ao Copilot os seus dados guardados na BION, como prontuário, triagem, exames ou identificação. Os termos dos médicos os proíbem de digitar ou colar no Copilot dados que identifiquem pacientes, e um filtro automático tenta remover nomes, CPF, contatos, datas e endereços, mas pode falhar. Administradores da BION não usam a IA com dados de pacientes.
 
 7.5. **O que a IA não faz.** A IA **não diagnostica, não prescreve e não decide** sobre o seu atendimento. Nenhuma decisão que afete seus interesses é tomada **unicamente** por tratamento automatizado. Você pode pedir **explicação e revisão** de qualquer resultado automatizado (LGPD, art. 20) pelo Encarregado.
 
@@ -166,7 +166,7 @@ Quando a base é o consentimento, você pode **retirá-lo a qualquer momento**, 
 |---|---|---|---|
 | **Supabase** | Banco de dados, login, arquivos, mensagens em tempo real | Todos os dados da Plataforma | **Brasil — São Paulo (sa-east-1)** |
 | **Vercel** | Hospedagem do site/app e das APIs; registros de execução | Tudo o que trafega; logs com IP, URL e *user agent* | Processamento em **São Paulo (gru1)**; logs da plataforma podem ficar no **exterior (EUA)** 🌐 |
-| **NVIDIA Corporation — API NVIDIA (Nemotron)** | BION IA (chat, triagem assistida, leitura de exames, Copilot do médico) | Mensagens sem identificadores diretos; **laudos completos (com consentimento)**; contexto clínico | **Exterior** 🌐 |
+| **Alibaba Cloud — API DeepSeek** | BION IA (chat, triagem assistida, leitura de exames, Copilot do médico) | Mensagens sem identificadores diretos; **laudos completos (com consentimento)**; contexto clínico | **Singapura** 🌐 |
 | **Google — STUN** | Estabelecer a conexão da videochamada | **Endereço IP** | **Exterior** 🌐 |
 | **Cloudflare** | STUN/TURN: conexão e retransmissão da chamada quando a conexão direta falha | **Endereço IP**; áudio e vídeo **criptografados em trânsito** (não acessíveis à Cloudflare, não gravados) | **Global/exterior** 🌐 |
 | **Serviços de push** (Google FCM, Apple, Mozilla etc., conforme o seu navegador) | Entregar notificações | Mensagem **genérica e criptografada**, endereço técnico do aparelho | **Exterior** 🌐 |
@@ -185,9 +185,9 @@ Quando a base é o consentimento, você pode **retirá-lo a qualquer momento**, 
 
 # 9. Transferência internacional de dados
 
-9.1. Há transferência internacional para **NVIDIA** (IA), **Stripe** (pagamentos com cartão), **Google** (STUN), **Cloudflare** (STUN/TURN), **serviços de push**, **Vercel** (logs), **WhatsApp/Meta** (canal de médicos interessados) e, quando houver, **Upstash**.
+9.1. Há transferência internacional para a **Alibaba Cloud (DeepSeek, Singapura)** (IA), **Stripe** (pagamentos com cartão), **Google** (STUN), **Cloudflare** (STUN/TURN), **serviços de push**, **Vercel** (logs), **WhatsApp/Meta** (canal de médicos interessados) e, quando houver, **Upstash**.
 
-9.2. Para os demais fornecedores (Stripe, Supabase, Vercel, Google, Cloudflare, serviços de push, WhatsApp/Meta e, quando houver, Upstash), as transferências ocorrem com base no **art. 33 da LGPD**, nas garantias contratuais oferecidas por cada fornecedor **[A CONFIRMAR: quais fornecedores adotam as cláusulas-padrão da ANPD (Resolução CD/ANPD nº 19/2024)]**. Para a BION IA e a leitura de exames, a transferência à **NVIDIA (EUA)** se baseia **exclusivamente no seu consentimento específico e destacado** (art. 33, VIII, da LGPD). Hoje **não há contrato com cláusulas-padrão com a NVIDIA**, e ela pode guardar e usar o conteúdo conforme os termos dela. Para o BION Copilot, a transferência dos dados profissionais do médico à NVIDIA se baseia no consentimento específico do médico, dado ao ativar o Copilot (art. 33, VIII).
+9.2. Para os demais fornecedores (Stripe, Supabase, Vercel, Google, Cloudflare, serviços de push, WhatsApp/Meta e, quando houver, Upstash), as transferências ocorrem com base no **art. 33 da LGPD**, nas garantias contratuais oferecidas por cada fornecedor **[A CONFIRMAR: quais fornecedores adotam as cláusulas-padrão da ANPD (Resolução CD/ANPD nº 19/2024)]**. Para a BION IA e a leitura de exames, a transferência à **DeepSeek, pela Alibaba Cloud (Singapura)**, se baseia **exclusivamente no seu consentimento específico e destacado** (art. 33, VIII, da LGPD). Hoje **não há contrato com cláusulas-padrão com a Alibaba Cloud**, e ela pode guardar e usar o conteúdo conforme os termos dela. Para o BION Copilot, a transferência dos dados profissionais do médico à DeepSeek, pela Alibaba Cloud (Singapura), se baseia no consentimento específico do médico, dado ao ativar o Copilot (art. 33, VIII).
 
 9.3. Você pode pedir informações sobre as garantias de cada transferência ao Encarregado.
 
@@ -321,15 +321,15 @@ Podemos atualizar esta política. Mudanças relevantes serão avisadas no app co
 |---|---|---|---|---|---|
 | `User`, `Sessao`, Supabase Auth | todos | não | próprio, admin; médico vê nome | Supabase | conta; anonimiza na exclusão |
 | `PerfilPaciente` (cadastro) | paciente | não | próprio, admin (completo), médico vinculado (CPF mascarado) | Supabase | conta |
-| `PerfilPaciente` (alergias, comorbidades, medicamentos, tipo sanguíneo, peso, altura) | paciente | **sim** | próprio, médico vinculado | Supabase; NVIDIA (alergias e medicamentos no contexto da IA) | prontuário 20 anos |
+| `PerfilPaciente` (alergias, comorbidades, medicamentos, tipo sanguíneo, peso, altura) | paciente | **sim** | próprio, médico vinculado | Supabase; DeepSeek, pela Alibaba Cloud (Singapura) (alergias e medicamentos no contexto da IA) | prontuário 20 anos |
 | `Consulta`, `EventoConsulta`, `RemarcacaoPendente`, `EsperaMedico` | paciente/médico | motivo/resumo: **sim** | paciente, médico; admin sem conteúdo clínico | Supabase | prontuário 20 anos |
-| `Anamnese` | paciente | **sim** | paciente, médico | Supabase; NVIDIA se a triagem com IA estiver ativa | 20 anos |
+| `Anamnese` | paciente | **sim** | paciente, médico | Supabase; DeepSeek, pela Alibaba Cloud (Singapura), se a triagem com IA estiver ativa | 20 anos |
 | `Evolucao` (CID, conduta, exames, medicamentos) | paciente | **sim** | médico autor e médicos vinculados; paciente (documentos) | Supabase | 20 anos |
 | `Documento`, `PedidoRenovacao` | paciente | **sim** | paciente, médicos vinculados; admin só tipo/título/data | Supabase | 20 anos |
 | `Arquivo` + bucket privado `documentos` | paciente | **sim** | paciente, médicos vinculados | Supabase | 20 anos (clínico) |
-| `ExameLaboratorial` | paciente | **sim** | paciente, médicos vinculados | NVIDIA (no envio, com consentimento) | 20 anos |
+| `ExameLaboratorial` | paciente | **sim** | paciente, médicos vinculados | DeepSeek, pela Alibaba Cloud (Singapura) (no envio, com consentimento) | 20 anos |
 | `Medicao`, `PedidoMedicao` | paciente | **sim** | paciente, médicos vinculados | Supabase | 20 anos |
-| `MedicamentoEmUso`, `Lembrete` | paciente | **sim** | paciente, médicos vinculados | NVIDIA (nomes no contexto da IA); push | medicamentos 20 anos; lembretes até a exclusão |
+| `MedicamentoEmUso`, `Lembrete` | paciente | **sim** | paciente, médicos vinculados | DeepSeek, pela Alibaba Cloud (Singapura) (nomes no contexto da IA); push | medicamentos 20 anos; lembretes até a exclusão |
 | `SinalSala` | paciente/médico | chat: **sim**; IP | sistema | Supabase | 30 min após consumido |
 | `ChatConsulta` | paciente/médico | **sim** | paciente, médico; **admin não** | Supabase | prontuário 20 anos (não apagável) |
 | `PresencaSala`, `ChamadaConsulta` | paciente/médico | não | paciente, médico; admin status | Supabase; push | 1 h após desfecho (presença) |

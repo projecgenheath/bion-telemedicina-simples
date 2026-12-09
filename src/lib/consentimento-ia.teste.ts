@@ -1,5 +1,5 @@
 /**
- * Testes do portão jurídico da BION IA (novo aceite da versão NVIDIA).
+ * Testes do portão jurídico da BION IA (aceite da versão DeepSeek).
  * Rodar: bun --conditions react-server src/lib/consentimento-ia.teste.ts
  */
 import {
@@ -25,14 +25,14 @@ function igual(nome: string, obtido: unknown, esperado: unknown) {
   }
 }
 
-igual("versões v3", [VERSAO_PRIVACIDADE, VERSAO_TERMOS_PACIENTE], ["privacidade-v3-2026-11-09", "termos-paciente-v3-2026-11-09"]);
-igual("finalidade com prefixo e NVIDIA, SEM amarrar Termos/Política (v3: separado)", [
+igual("versões v4", [VERSAO_PRIVACIDADE, VERSAO_TERMOS_PACIENTE], ["privacidade-v4-2026-12-09", "termos-paciente-v4-2026-12-09"]);
+igual("finalidade com prefixo e DeepSeek, SEM amarrar Termos/Política", [
   FINALIDADE_CONSENTIMENTO_IA.startsWith(PREFIXO_FINALIDADE_IA),
-  FINALIDADE_CONSENTIMENTO_IA.includes("NVIDIA"),
+  FINALIDADE_CONSENTIMENTO_IA.includes("DeepSeek"),
   FINALIDADE_CONSENTIMENTO_IA.includes(VERSAO_PRIVACIDADE),
   FINALIDADE_CONSENTIMENTO_IA.includes(VERSAO_TERMOS_PACIENTE),
 ], [true, true, false, false]);
-igual("versão do consentimento da IA", VERSAO_CONSENTIMENTO_IA, "ia-nvidia-v3-2026-11-03");
+igual("versão do consentimento da IA", VERSAO_CONSENTIMENTO_IA, "ia-deepseek-v4-2026-12-09");
 igual(
   "aceite v2 (clique único Termos + IA): pendente, precisa consentir de novo",
   consentimentoIaVigente({
@@ -41,9 +41,9 @@ igual(
   }),
   false,
 );
-igual("caixa cita NVIDIA, EUA, saúde e revogação", [
-  TEXTO_CAIXA_CONSENTIMENTO_IA.includes("NVIDIA"),
-  TEXTO_CAIXA_CONSENTIMENTO_IA.includes("EUA"),
+igual("caixa cita DeepSeek, Singapura, saúde e revogação", [
+  TEXTO_CAIXA_CONSENTIMENTO_IA.includes("DeepSeek"),
+  TEXTO_CAIXA_CONSENTIMENTO_IA.includes("Singapura"),
   TEXTO_CAIXA_CONSENTIMENTO_IA.includes("saúde"),
   TEXTO_CAIXA_CONSENTIMENTO_IA.includes("revogar"),
   TEXTO_CAIXA_CONSENTIMENTO_IA.includes("opcional"),

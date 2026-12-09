@@ -12,6 +12,7 @@ import {
   modeloReservaGemini,
   reservaGeminiAtiva,
 } from "@/lib/server/llm-nvidia";
+import { chatDeepseek, deepseekConfig, deepseekConfigurado, streamDeepseek } from "@/lib/server/llm-deepseek";
 
 /**
  * Camada única de acesso à IA GENERATIVA para as rotas da BION IA.
@@ -69,7 +70,7 @@ export type Msg = { role: "user" | "assistant"; content: string };
 
 export type AnonNomes = { nome: string; substituto: string }[];
 
-export type FonteLlm = "nvidia" | "gemini" | "env" | "sdk";
+export type FonteLlm = "deepseek" | "nvidia" | "gemini" | "env" | "sdk";
 
 type ClienteEnv = { tipo: "env"; baseUrl: string; apiKey: string; model?: string };
 type ClienteSdk = { tipo: "sdk"; zai: Awaited<ReturnType<typeof ZAI.create>> };
@@ -868,16 +869,34 @@ export async function chatComFonte(
       erro: r.texto ? null : ultimo?.erro ?? "sem texto",
       requestId,
       origem: "servidor",
-      fallback: tentouNvidia && r.fonte !== "nvidia" && r.fonte !== null,
+      fallback: tentouNvidia && r.fonte !== "nvidia" && r.fonte !== "deepseek" && r.fonte !== null,
     });
     return { ...r, requestId, registros };
   };
   const prazo = Date.now() + Math.max(timeoutMs, 5_000);
   const retries = Math.max(0, Math.min(3, opcoes?.retries ?? 0));
   const somente = opcoes?.somenteGemini === true;
-
-  // 0) NVIDIA (primário). Sem NVIDIA_API_KEY → pulado em silêncio.
   const tentouNvidia = nvidiaConfigurado();
+
+  // 0) DeepSeek (Alibaba, Singapura). Sem a chave → pulado, e a cadeia antiga segue.
+  if (deepseekConfigurado()) {
+    const { texto, raciocinio } = await chatDeepseek(mensagens, {
+      timeoutMs: restante(prazo),
+      maxTokens: opcoes?.maxTokens,
+    });
+    if (texto) {
+      return devolver({
+        texto,
+        fonte: "deepseek",
+        modelo: deepseekConfig().model,
+        ...(raciocinio ? { raciocinio } : {}),
+      });
+    }
+    // Chave presente: não manda o mesmo texto à NVIDIA nem ao Gemini.
+    return devolver({ texto: null, fonte: null });
+  }
+
+  // 1) NVIDIA. Sem NVIDIA_API_KEY → pulado em silêncio.
   if (tentouNvidia) {
     const regNv: RegistroNvidia[] = [];
     const { texto, raciocinio } = await chatNvidiaComRaciocinio(mensagens, {
@@ -965,11 +984,39 @@ export async function* chatStreamComFonte(
       erro: ok ? null : ultimo?.erro ?? "sem texto",
       requestId,
       origem: "servidor",
-      fallback: tentouNvidia && fonte !== "nvidia" && fonte !== null,
+      fallback: tentouNvidia && fonte !== "nvidia" && fonte !== "deepseek" && fonte !== null,
     });
   };
 
   const tentouNvidia = nvidiaConfigurado();
+  if (deepseekConfigurado()) {
+    const modelo = deepseekConfig().model;
+    let len = 0;
+    try {
+      for await (const pedaco of streamDeepseek(mensagens, {
+        timeoutMs: restante(prazo) - 1_000,
+        primeiroTokenMs: opcoes.primeiroTokenMs ?? Math.round(restante(prazo) * 0.5),
+      })) {
+        if (pedaco.canal === "raciocinio") {
+          yield { tipo: "raciocinio", texto: pedaco.texto };
+          continue;
+        }
+        len += pedaco.texto.length;
+        yield { tipo: "delta", texto: pedaco.texto };
+      }
+      if (len > 0) {
+        marcar(true, "deepseek", modelo, len);
+        yield { tipo: "fim", fonte: "deepseek", modelo, requestId };
+        return;
+      }
+    } catch {
+      // Sem texto.
+    }
+    marcar(false, "deepseek", modelo, len);
+    yield { tipo: "erro", registros, requestId };
+    return;
+  }
+
   if (tentouNvidia) {
     const regNv: RegistroNvidia[] = [];
     let len = 0;
@@ -1031,6 +1078,7 @@ export async function chatCompleto(mensagens: Msg[], timeoutMs: number, anon?: A
 /* ---------------------------- diagnóstico (admin) ---------------------------- */
 
 export type EstadoCanais = {
+  deepseek: { configurado: boolean; modelo: string };
   nvidia: { configurado: boolean; liberado: boolean; modelo: string; visao: boolean };
   gemini: { configurado: boolean; modelo: string; reserva: string[] };
   env: { configurado: boolean; modelo: string | null };
@@ -1041,6 +1089,7 @@ export function estadoCanais(): EstadoCanais {
   const gem = geminiConfig();
   const env = clienteEnv();
   return {
+    deepseek: { configurado: deepseekConfigurado(), modelo: deepseekConfig().model },
     nvidia: { configurado: nvidiaConfigurado(), liberado: nvidiaLiberado(), modelo: nvidiaConfig().model, visao: nvidiaConfigurado() },
     gemini: { configurado: geminiHabilitado() && !!gem.apiKey, modelo: gem.model, reserva: modelosReserva() },
     env: { configurado: !!env, modelo: process.env.BION_LLM_MODEL?.trim() || null },
