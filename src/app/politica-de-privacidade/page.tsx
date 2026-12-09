@@ -9,7 +9,7 @@ export default function PaginaPoliticaDePrivacidade() {
   return (
     <PaginaDocumentoJuridico
       versao={VERSAO_PRIVACIDADE}
-      data="2026-11-09"
+      data="2026-12-09"
       arquivos={["03-politica-de-privacidade.md", "06-politica-de-cookies.md"]}
     />
   );

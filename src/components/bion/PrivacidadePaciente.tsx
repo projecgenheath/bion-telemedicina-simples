@@ -75,7 +75,7 @@ export function PrivacidadePaciente() {
     }
   };
 
-  // Consentimento GERAL da BION IA (NVIDIA, EUA): separado dos Termos,
+  // Consentimento GERAL da BION IA (DeepSeek, Singapura): separado dos Termos,
   // opcional e revogável aqui. Ativar é só pelo card da BION IA (caixa própria).
   const [iaGeral, setIaGeral] = useState<{ vigente: boolean; em: string | null } | null>(null);
   const [iaGeralErro, setIaGeralErro] = useState(false);
@@ -105,7 +105,7 @@ export function PrivacidadePaciente() {
     setRevogandoIaGeral(false);
     if (ok) {
       setIaGeral({ vigente: false, em: new Date().toISOString() });
-      toast.success("BION IA desativada. Nada mais será enviado à NVIDIA. O resto do app continua igual.");
+      toast.success("BION IA desativada. Nada mais será enviado à DeepSeek. O resto do app continua igual.");
     } else {
       toast.error("Não foi possível revogar agora. Tente novamente.");
     }
@@ -375,7 +375,7 @@ export function PrivacidadePaciente() {
           </h2>
           <p className="text-sm text-muted-foreground">
             A BION IA é opcional. Quando ativada, o que você escreve, inclusive dados sobre a sua saúde, é enviado à
-            NVIDIA Corporation, nos EUA. Sem ela, o app funciona normalmente.
+            DeepSeek, pela Alibaba Cloud, em Singapura. Sem ela, o app funciona normalmente.
           </p>
           <p className="text-sm" aria-live="polite">
             {iaGeral === null
@@ -397,7 +397,8 @@ export function PrivacidadePaciente() {
             </button>
           ) : null}
           <p className="text-xs text-muted-foreground">
-            Revogar não apaga o que já foi enviado. O que a NVIDIA já recebeu segue os termos da NVIDIA. A BION não guarda
+            Revogar não apaga o que já foi enviado. O que a DeepSeek já recebeu segue os termos da Alibaba Cloud. Envios
+            anteriores à NVIDIA seguem os termos dela. A BION não guarda
             as conversas do chat. As triagens ficam no seu prontuário. Para pedir acesso ou exclusão, fale com o
             Encarregado pelo canal de privacidade do app.
           </p>
@@ -411,7 +412,7 @@ export function PrivacidadePaciente() {
           </h2>
           <p className="text-sm text-muted-foreground">
             Quando você envia um laudo, o arquivo inteiro, com o seu nome e os dados impressos nele, vai para a
-            NVIDIA (EUA) para leitura, e ela pode guardá-lo conforme os termos dela. A BION pede sua autorização a cada envio.
+            DeepSeek (Alibaba Cloud, Singapura) para leitura, e ela pode guardá-lo conforme os termos dela. A BION pede sua autorização a cada envio.
           </p>
           <p className="text-sm" aria-live="polite">
             {consIa === null
@@ -447,8 +448,8 @@ export function PrivacidadePaciente() {
             </button>
           ) : null}
           <p className="text-xs text-muted-foreground">
-            Revogar não apaga os resultados que já foram importados. Arquivos já lidos pela NVIDIA seguem os termos da
-            NVIDIA.
+            Revogar não apaga os resultados que já foram importados. Arquivos já lidos pela DeepSeek seguem os termos da
+            Alibaba Cloud. Leituras anteriores feitas pela NVIDIA seguem os termos dela.
           </p>
         </section>
       ) : null}

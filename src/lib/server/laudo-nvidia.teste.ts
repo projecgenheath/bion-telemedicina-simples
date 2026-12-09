@@ -1,12 +1,13 @@
 /**
- * Laudo lido SÓ na NVIDIA (decisão do Alisson, 29/11/2026).
+ * Leitura antiga do laudo na NVIDIA: só entra quando a chave do DeepSeek
+ * não está configurada. A rota prefere visaoLaudoDeepseek.
  *
  * Prova duas coisas:
- *  1. a rota /api/bion-ia/exame não tem mais caminho para o Gemini nem para o
- *     SDK do sandbox — importa `visaoLaudoNvidia` e nada de `visaoGemini`;
- *  2. o comportamento: com a NVIDIA liberada e a chave, a imagem vai para a
- *     base da NVIDIA e o texto volta; PDF (a visão dela recebe imagem) e
- *     ambiente sem liberação/chave devolvem null sem nenhuma chamada de rede.
+ *  1. a rota /api/bion-ia/exame não tem caminho para o Gemini nem para o
+ *     SDK do sandbox — importa o DeepSeek e, na falta da chave, a NVIDIA;
+ *  2. o comportamento da NVIDIA: com ela liberada e a chave, a imagem vai
+ *     para a base dela; PDF e ambiente sem liberação/chave devolvem null
+ *     sem nenhuma chamada de rede.
  *
  * Rodar: node --loader <loader> src/lib/server/laudo-nvidia.teste.ts
  */
@@ -42,6 +43,8 @@ async function principal() {
   // ---- 1. A rota perdeu o caminho do Gemini ----
   const rota = readFileSync("src/app/api/bion-ia/exame/route.ts", "utf8");
   igual("rota importa visaoLaudoNvidia", rota.includes("visaoLaudoNvidia") && rota.includes('from "@/lib/server/llm-nvidia"'), true);
+  igual("rota importa visaoLaudoDeepseek", rota.includes("visaoLaudoDeepseek") && rota.includes('from "@/lib/server/llm-deepseek"'), true);
+  igual("rota escolhe o DeepSeek quando a chave existe", rota.includes("deepseekConfigurado()"), true);
   igual("rota não chama visaoGemini", /visaoGemini/.test(rota), false);
   igual("rota não usa nada do canal Gemini", /geminiConfig|geminiPost|reservaGemini|generativelanguage/i.test(rota), false);
   igual("rota não usa o SDK do sandbox", /z-ai-web-dev-sdk|\bZAI\b/.test(rota), false);

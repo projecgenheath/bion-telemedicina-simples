@@ -44,8 +44,8 @@ export function ConsentimentoLaudoIA({
 
         <div id="texto-consentimento-laudo" className="mt-4 rounded-2xl border bpp-sheet-borda bpp-sheet-cartao p-4 text-sm bpp-sheet-suave space-y-2">
           <p>
-            O conteúdo deste laudo, inclusive o seu nome impresso, será enviado à NVIDIA (EUA), que pode guardá-lo
-            conforme os termos dela. Você pode recusar e anexar o exame direto à consulta.
+            O conteúdo deste laudo, inclusive o seu nome impresso, será enviado à DeepSeek, pela Alibaba Cloud, em
+            Singapura, que pode guardá-lo conforme os termos dela. Você pode recusar e anexar o exame direto à consulta.
           </p>
         </div>
 
