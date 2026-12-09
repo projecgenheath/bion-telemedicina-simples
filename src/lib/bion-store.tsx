@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { EVENTOS_CHAMADA, lerEventoChamada } from "@/lib/chamada-recebida-logica";
 import { emitirEventoChamada } from "@/lib/chamada-eventos";
+import { statusDeConsultaPaga } from "@/lib/sincronizar-pagamento";
 
 /* ==================================================================== */
 /* Tipos públicos, formatação e constantes vazias vivem em bion-tipos.ts */
@@ -610,6 +611,11 @@ type Store = {
   adicionarMedico: (m: Omit<Medico, "id" | "avaliacao" | "numAvaliacoes">) => void;
   excluirMedico: (id: string) => void;
   atualizarConsulta: (id: string, dados: Partial<Consulta>) => void;
+  /**
+   * O servidor já disse que esta consulta está paga (leitura).
+   * Só atualiza a tela. Não chama a API e não grava `pago`.
+   */
+  refletirPagamentoConsulta: (id: string, status: string) => void;
 };
 
 const BionContext = createContext<Store | null>(null);
@@ -1729,6 +1735,12 @@ export function BionProvider({ children }: { children: ReactNode }) {
     [mutar],
   );
 
+  const refletirPagamentoConsulta = useCallback((id: string, status: string) => {
+    const st = statusDeConsultaPaga(status);
+    if (!st) return;
+    setConsultas((prev) => prev.map((c) => (c.id === id && c.pago !== true ? { ...c, pago: true, status: st } : c)));
+  }, []);
+
   const atualizarConsulta = useCallback(
     (id: string, dados: Partial<Consulta>) => {
       // Médico identificado por ID (nunca por nome — homônimos existem).
@@ -1921,6 +1933,7 @@ export function BionProvider({ children }: { children: ReactNode }) {
       adicionarMedico,
       excluirMedico,
       atualizarConsulta,
+      refletirPagamentoConsulta,
     }),
     [
       sessao, autenticado, carregando, erroCarga, tentarNovamenteCarga, precisaTrocarSenha, trocarSenha, entrar, cadastrar, sair,
@@ -1936,7 +1949,7 @@ export function BionProvider({ children }: { children: ReactNode }) {
       pacientes, medicoes, exames, registrarMedicao, aplicarEstadoFresco, aplicarDelta, excluirExame,
       anamneses, concluirAnamnese, pularAnamnese, registrarDocAnamnese,
       adicionarPaciente, atualizarPaciente, excluirPaciente,
-      adicionarMedico, excluirMedico, atualizarConsulta,
+      adicionarMedico, excluirMedico, atualizarConsulta, refletirPagamentoConsulta,
     ],
   );
 

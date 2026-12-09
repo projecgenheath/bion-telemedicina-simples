@@ -111,7 +111,7 @@ export function useRecarregarEstado() {
   const { aplicarEstadoFresco } = useBion();
   return useCallback(async () => {
     try {
-      const res = await fetch("/api/bootstrap", { headers: { "Content-Type": "application/json" } });
+      const res = await fetch("/api/bootstrap", { headers: { "Content-Type": "application/json" }, cache: "no-store" });
       if (!res.ok) return false;
       return aplicarEstadoFresco(await res.json());
     } catch {
