@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, HeartPulse, Stethoscope } from "lucide-react";
+import { ArrowUpRight, HeartPulse, MailCheck, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
 import { useBion } from "@/lib/bion-store";
 import { destinoDepoisDeEntrar } from "@/lib/agendar-publico";
@@ -37,6 +37,7 @@ export function TelaLogin({
   const [enviando, setEnviando] = useState(false);
   const [abrindoGoogle, setAbrindoGoogle] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [confirmarEmail, setConfirmarEmail] = useState<string | null>(null);
 
   // Erro devolvido pelo /auth/callback (Google cancelado, conta suspensa…).
   useEffect(() => {
@@ -58,9 +59,13 @@ export function TelaLogin({
       if (r.ok) {
         toast.success("Bem-vindo(a) de volta!");
         router.replace(destinoDepoisDeEntrar(r.role, voltar));
-      } else {
-        setErro("Não foi possível entrar. Verifique e-mail e senha.");
+        return;
       }
+      if (r.precisaConfirmarEmail) {
+        setConfirmarEmail(email.trim());
+        return;
+      }
+      setErro(r.erro ?? r.mensagem ?? "Não foi possível entrar. Verifique e-mail e senha.");
     } catch {
       // M-01: se `entrar` lançar, o botão não pode ficar preso em "Aguarde…".
       setErro("Não foi possível entrar agora. Tente de novo em instantes.");
@@ -78,6 +83,29 @@ export function TelaLogin({
       setErro(r.erro ?? "Não foi possível abrir o Google.");
     }
   };
+
+  if (confirmarEmail) {
+    return (
+      <MolduraAcesso onVoltar={() => setConfirmarEmail(null)} rotuloVoltar="Voltar para o login">
+        <div className="mt-6 space-y-5">
+          <div className="bac-escolha bac-escolha-azul" style={{ minHeight: "11rem" }}>
+            <MailCheck className="h-8 w-8" aria-hidden />
+            <div className="space-y-1">
+              <p className="bac-escolha-titulo">Confirme seu e-mail</p>
+              <p className="bac-escolha-texto">
+                A senha está certa. Falta abrir o link que enviamos para <strong>{confirmarEmail}</strong>. Depois
+                disso, entre de novo.
+              </p>
+            </div>
+          </div>
+          <p className="bac-sub">Não chegou? Confira a caixa de spam ou promoções.</p>
+          <BotaoPrincipal type="button" onClick={() => setConfirmarEmail(null)}>
+            Voltar ao login
+          </BotaoPrincipal>
+        </div>
+      </MolduraAcesso>
+    );
+  }
 
   return (
     <MolduraAcesso onVoltar={noApp ? null : () => router.push("/")} rotuloVoltar="Voltar para a página inicial">

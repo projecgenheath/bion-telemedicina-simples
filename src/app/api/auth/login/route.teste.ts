@@ -50,5 +50,16 @@ checa(
     !/console\.warn\([^)]*,\s*(emailNormado|senha|legado\.email)/.test(legado),
 );
 
+const antesDoLegado = rota.slice(0, rota.indexOf("Conta legada Prisma"));
+const trechoEmail = antesDoLegado.slice(antesDoLegado.lastIndexOf("erroEhEmailNaoConfirmado"));
+checa(
+  "e-mail não confirmado é recusado antes da conta legada",
+  antesDoLegado.includes("erroEhEmailNaoConfirmado") && trechoEmail.includes("precisaConfirmarEmail"),
+);
+checa(
+  "e-mail não confirmado não incrementa o contador de falhas",
+  trechoEmail.length > 0 && !/limitarAsync/.test(trechoEmail),
+);
+
 console.log(`${ok} ok, ${falhas} falha(s)`);
 if (falhas) process.exit(1);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { MailCheck, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import {
   ESPECIALIDADE_OUTRA,
   IDADE_MINIMA_MEDICO,
   IDADE_MINIMA_PACIENTE,
+  validarCnpjObrigatorio,
   validarCpfObrigatorio,
   validarCrm,
   validarEmail,
@@ -44,6 +45,7 @@ const FORM_INICIAL = {
   senha: "",
   confirma: "",
   cpf: "",
+  cnpj: "",
   dataNascimento: "",
   genero: "",
   telefone: "",
@@ -54,7 +56,6 @@ const FORM_INICIAL = {
   bairro: "",
   cidade: "",
   uf: "",
-  convenio: "",
   alergias: "",
   crmNumero: "",
   crmUf: "",
@@ -104,10 +105,10 @@ const SUBTITULOS: Record<PerfilCadastro, string[]> = {
 /** Em qual etapa fica cada campo que o servidor pode recusar. */
 const ETAPA_DO_CAMPO: Record<string, number> = {
   nome: 0, email: 0, senha: 0, confirma: 0,
-  cpf: 1, dataNascimento: 1, genero: 1, telefone: 1,
+  cpf: 1, cnpj: 1, dataNascimento: 1, genero: 1, telefone: 1,
   cep: 2, logradouro: 2, numero: 2, complemento: 2, bairro: 2, cidade: 2, uf: 2,
   crmNumero: 2, crmUf: 2, especialidade: 2, especialidadeOutra: 2, rqe: 2,
-  convenio: 3, alergias: 3, aceiteTermos: 3,
+  alergias: 3, aceiteTermos: 3,
 };
 
 function errosDaEtapa(perfil: PerfilCadastro, etapa: number, f: Form, google: boolean): Erros {
@@ -124,7 +125,8 @@ function errosDaEtapa(perfil: PerfilCadastro, etapa: number, f: Form, google: bo
       else if (f.senha !== f.confirma) e.confirma = "As senhas não coincidem.";
     }
   } else if (etapa === 1) {
-    pega(validarCpfObrigatorio(f.cpf), "cpf");
+    if (perfil === "medico") pega(validarCnpjObrigatorio(f.cnpj), "cnpj");
+    else pega(validarCpfObrigatorio(f.cpf), "cpf");
     pega(
       validarNascimentoObrigatorio(f.dataNascimento, perfil === "medico" ? IDADE_MINIMA_MEDICO : IDADE_MINIMA_PACIENTE),
       "dataNascimento",
@@ -162,17 +164,28 @@ export function FormularioCadastro({
   const router = useRouter();
   const { cadastrar } = useBion();
   const googleDisponivel = useGoogleDisponivel();
+  const semGuardar: (keyof Form)[] = perfil === "medico" ? ["senha", "confirma", "cpf"] : ["senha", "confirma"];
   const { valor: f, setValor, etapa, setEtapa, limpar } = useRascunho<Form>(
     `bion-cadastro-${perfil}${google ? "-google" : ""}`,
     google ? { ...FORM_INICIAL, nome: google.nome, email: google.email } : FORM_INICIAL,
-    ["senha", "confirma"],
+    semGuardar,
   );
   const [erros, setErros] = useState<Erros>({});
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [abrindoGoogle, setAbrindoGoogle] = useState(false);
   const [confirmarEmail, setConfirmarEmail] = useState<string | null>(null);
+  const [cepBuscando, setCepBuscando] = useState(false);
+  const [esperandoCep, setEsperandoCep] = useState(false);
+  const cepBuscandoRef = useRef(false);
+  const seguirDepoisDoCep = useRef(false);
+  const etapaDoToque = useRef(0);
+  const ultimoAvanco = useRef(0);
   const total = ETAPAS[perfil].length;
+  const marcarCep = useCallback((v: boolean) => {
+    cepBuscandoRef.current = v;
+    setCepBuscando(v);
+  }, []);
 
   const mudar = <K extends keyof Form>(campo: K, v: Form[K]) => {
     setValor((atual) => ({ ...atual, [campo]: v }));
@@ -192,12 +205,13 @@ export function FormularioCadastro({
     setErroGeral(null);
     const corpo: Record<string, unknown> = {
       nome: form.nome,
-      cpf: form.cpf,
       dataNascimento: form.dataNascimento,
       genero: form.genero,
       telefone: form.telefone,
       aceiteTermos: aceiteTermosPayload(perfil === "medico" ? "MEDICO" : "PACIENTE", form.marketing),
     };
+    if (perfil === "medico") corpo.cnpj = form.cnpj;
+    else corpo.cpf = form.cpf;
     if (!google) {
       corpo.email = form.email;
       corpo.senha = form.senha;
@@ -214,7 +228,6 @@ export function FormularioCadastro({
         cidade: form.cidade,
         uf: form.uf,
       };
-      corpo.convenio = form.convenio;
       corpo.alergias = form.alergias;
     } else {
       corpo.crmNumero = form.crmNumero;
@@ -256,18 +269,48 @@ export function FormularioCadastro({
     }
   };
 
-  const avancar = (ev: FormEvent) => {
-    ev.preventDefault();
-    if (enviando) return;
+  const seguirEtapa = () => {
     const e = errosDaEtapa(perfil, etapa, form, !!google);
     if (Object.values(e).some(Boolean)) {
       setErros(e);
+      setEsperandoCep(false);
       setTimeout(() => document.querySelector<HTMLElement>('.bac-raiz [aria-invalid="true"]')?.focus(), 30);
       return;
     }
     setErros({});
+    setEsperandoCep(false);
     if (etapa < total - 1) irPara(etapa + 1);
     else void enviar();
+  };
+
+  const continuarDepoisDoCep = useRef(seguirEtapa);
+  continuarDepoisDoCep.current = () => {
+    if (!seguirDepoisDoCep.current) return;
+    seguirDepoisDoCep.current = false;
+    if (etapaDoToque.current !== etapa) {
+      setEsperandoCep(false);
+      return;
+    }
+    seguirEtapa();
+  };
+
+  useEffect(() => {
+    if (!cepBuscando) continuarDepoisDoCep.current();
+  }, [cepBuscando]);
+
+  const avancar = (ev: FormEvent) => {
+    ev.preventDefault();
+    if (enviando || esperandoCep) return;
+    const agora = Date.now();
+    if (agora - ultimoAvanco.current < 450) return;
+    ultimoAvanco.current = agora;
+    if (cepBuscandoRef.current && perfil === "paciente" && etapa === 2) {
+      seguirDepoisDoCep.current = true;
+      etapaDoToque.current = etapa;
+      setEsperandoCep(true);
+      return;
+    }
+    seguirEtapa();
   };
 
   const comGoogle = async () => {
@@ -323,21 +366,17 @@ export function FormularioCadastro({
 
         <div className="bac-cartao">
           {etapa === 0 && <PassoConta form={form} mudar={mudar} erros={erros} emailFixo={!!google} />}
-          {etapa === 1 && <PassoPessoal form={form} mudar={mudar} erros={erros} />}
-          {etapa === 2 && perfil === "paciente" && <PassoEndereco form={form} mudar={mudar} erros={erros} />}
+          {etapa === 1 && (
+            <PassoPessoal form={form} mudar={mudar} erros={erros} documento={perfil === "medico" ? "cnpj" : "cpf"} />
+          )}
+          {etapa === 2 && perfil === "paciente" && (
+            <PassoEndereco form={form} mudar={mudar} erros={erros} onBuscando={marcarCep} />
+          )}
           {etapa === 2 && perfil === "medico" && <PassoProfissional form={form} mudar={mudar} erros={erros} />}
           {etapa === 3 && (
             <div className="space-y-5">
               {perfil === "paciente" ? (
                 <>
-                  <Campo id="cad-convenio" rotulo="Convênio" opcional dica="A BION atende particular; o convênio fica no seu prontuário.">
-                    <input
-                      {...propsCampo("cad-convenio", erros.convenio, true)}
-                      value={form.convenio}
-                      onChange={(e) => mudar("convenio", e.target.value)}
-                      placeholder="Particular"
-                    />
-                  </Campo>
                   <Campo id="cad-alergias" rotulo="Alergias" opcional erro={erros.alergias} dica="Separe por vírgula. Ex.: dipirona, camarão.">
                     <textarea
                       {...propsCampo("cad-alergias", erros.alergias, true)}
@@ -373,7 +412,7 @@ export function FormularioCadastro({
         {erroGeral && <AvisoErro>{erroGeral}</AvisoErro>}
 
         <div className="mt-auto space-y-3 pt-2">
-          <BotaoPrincipal carregando={enviando}>
+          <BotaoPrincipal carregando={enviando || esperandoCep}>
             {etapa < total - 1
               ? "Continuar"
               : perfil === "medico"
@@ -398,7 +437,7 @@ function Resumo({ perfil, form }: { perfil: PerfilCadastro; form: Form }) {
   const linhas: [string, string][] = [
     ["Nome", form.nome],
     ["E-mail", form.email],
-    ["CPF", form.cpf],
+    perfil === "medico" ? ["CNPJ", form.cnpj] : ["CPF", form.cpf],
     ["Celular", form.telefone],
   ];
   if (perfil === "paciente") {

@@ -86,10 +86,10 @@ input[type="date"].bac-entrada { -webkit-appearance: none; appearance: none; lin
   display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
   width: 100%; height: 3.35rem; padding-left: 1.4rem; padding-right: 0.45rem; border-radius: 999px;
   background: #76a1f3; color: #242424; font-size: 15px; font-weight: 500;
+  touch-action: manipulation;
   transition: background-color 0.18s ease, transform 0.12s ease, opacity 0.18s;
 }
 .bac-botao:hover { background: #8fb3f6; }
-.bac-botao:active { transform: scale(0.98); }
 .bac-botao:disabled { opacity: 0.55; transform: none; }
 .bac-botao-centro { justify-content: center; padding-right: 1.4rem; }
 .bac-bolinha { display: grid; place-items: center; width: 2.45rem; height: 2.45rem; border-radius: 999px; background: #242424; color: #ffffff; transition: transform 0.2s ease; }
@@ -98,10 +98,9 @@ input[type="date"].bac-entrada { -webkit-appearance: none; appearance: none; lin
   display: flex; align-items: center; justify-content: center; gap: 0.7rem;
   width: 100%; height: 3.35rem; border-radius: 999px; padding-inline: 1.2rem;
   background: var(--bp2-cartao); border: 1px solid var(--bac-campo-borda); color: var(--bp2-texto);
-  font-size: 15px; font-weight: 500; transition: border-color 0.18s, transform 0.12s;
+  font-size: 15px; font-weight: 500; touch-action: manipulation; transition: border-color 0.18s, transform 0.12s;
 }
 .bac-botao-google:hover { border-color: var(--bac-campo-foco); }
-.bac-botao-google:active { transform: scale(0.98); }
 .bac-botao-google:disabled { opacity: 0.6; }
 .bac-botao-texto { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: 14px; font-weight: 500; color: var(--bp2-t-azul); }
 .bac-ou { display: flex; align-items: center; gap: 0.75rem; font-size: 12px; color: var(--bp2-texto-2); }
@@ -140,6 +139,11 @@ input[type="date"].bac-entrada { -webkit-appearance: none; appearance: none; lin
 .bac-resumo dd { text-align: right; color: var(--bp2-texto); overflow-wrap: anywhere; }
 
 .bac-rodape { font-size: 12px; color: var(--bp2-texto-2); text-align: center; line-height: 1.5; }
+
+@media (hover: hover) and (pointer: fine) {
+  .bac-botao:active { transform: scale(0.98); }
+  .bac-botao-google:active { transform: scale(0.98); }
+}
 
 @media (min-width: 640px) {
   .bac-coluna { padding-inline: 1.5rem; }

@@ -125,8 +125,8 @@ model PerfilMedico {
   dataNascimento      DateTime? @db.Date
   genero              String? // Feminino | Masculino | Outro | Prefiro não informar (CHECK no banco)
   telefone            String  @default("")
-  cnpj                String  @default("") // 14 caracteres normalizados (numérico ou alfanumérico); "" = não informado
-  /// CPF do médico (cadastro público, dez/2026), "000.000.000-00"; "" = não informado.
+  cnpj                String  @default("") // 14 caracteres normalizados (numérico ou alfanumérico); o cadastro público exige um válido; "" = não informado no perfil
+  /// Legado: contas criadas quando o cadastro público pedia CPF. Contas novas gravam "" e usam cnpj.
   cpf                 String  @default("")
   /// RQE (Registro de Qualificação de Especialista), opcional.
   rqe                 String  @default("")

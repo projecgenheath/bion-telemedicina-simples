@@ -9,6 +9,7 @@ import {
   UFS,
   enderecoDaViaCep,
   mascaraCep,
+  mascaraCnpj,
   mascaraCpf,
   mascaraNumero,
   mascaraTelefone,
@@ -89,21 +90,58 @@ export function PassoConta({
 
 /* --------------------------- dados pessoais --------------------------- */
 
-export type FormPessoal = { cpf: string; dataNascimento: string; genero: string; telefone: string };
+export type FormPessoal = {
+  cpf: string;
+  cnpj: string;
+  dataNascimento: string;
+  genero: string;
+  telefone: string;
+};
 
-export function PassoPessoal({ form, mudar, erros }: { form: FormPessoal; mudar: Mudar<FormPessoal>; erros: Erros }) {
+export function PassoPessoal({
+  form,
+  mudar,
+  erros,
+  documento = "cpf",
+}: {
+  form: FormPessoal;
+  mudar: Mudar<FormPessoal>;
+  erros: Erros;
+  /** Paciente informa CPF. Médico informa CNPJ. */
+  documento?: "cpf" | "cnpj";
+}) {
   return (
     <div className="space-y-4">
-      <Campo id="cad-cpf" rotulo="CPF" erro={erros.cpf} dica="Usado nas receitas, nos atestados e no seu prontuário.">
-        <input
-          {...propsCampo("cad-cpf", erros.cpf, true)}
-          inputMode="numeric"
-          autoComplete="off"
-          value={form.cpf}
-          onChange={(e) => mudar("cpf", mascaraCpf(e.target.value))}
-          placeholder="000.000.000-00"
-        />
-      </Campo>
+      {documento === "cnpj" ? (
+        <Campo
+          id="cad-cnpj"
+          rotulo="CNPJ"
+          erro={erros.cnpj}
+          dica="Número da empresa. Fica privado: pacientes não veem. Pode ter só números ou números e letras."
+        >
+          <input
+            {...propsCampo("cad-cnpj", erros.cnpj, true)}
+            inputMode="text"
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={18}
+            value={form.cnpj}
+            onChange={(e) => mudar("cnpj", mascaraCnpj(e.target.value))}
+            placeholder="00.000.000/0000-00"
+          />
+        </Campo>
+      ) : (
+        <Campo id="cad-cpf" rotulo="CPF" erro={erros.cpf} dica="Usado nas receitas, nos atestados e no seu prontuário.">
+          <input
+            {...propsCampo("cad-cpf", erros.cpf, true)}
+            inputMode="numeric"
+            autoComplete="off"
+            value={form.cpf}
+            onChange={(e) => mudar("cpf", mascaraCpf(e.target.value))}
+            placeholder="000.000.000-00"
+          />
+        </Campo>
+      )}
       <Campo id="cad-nasc" rotulo="Data de nascimento" erro={erros.dataNascimento}>
         <input
           {...propsCampo("cad-nasc", erros.dataNascimento)}
@@ -153,7 +191,18 @@ export type FormEndereco = {
 };
 
 /** CEP com preenchimento pela ViaCEP (pública, sem chave). Falhou? Digita à mão. */
-export function PassoEndereco({ form, mudar, erros }: { form: FormEndereco; mudar: Mudar<FormEndereco>; erros: Erros }) {
+export function PassoEndereco({
+  form,
+  mudar,
+  erros,
+  onBuscando,
+}: {
+  form: FormEndereco;
+  mudar: Mudar<FormEndereco>;
+  erros: Erros;
+  /** Avisa o formulário enquanto a ViaCEP responde, para o Continuar esperar o endereço. */
+  onBuscando?: (buscando: boolean) => void;
+}) {
   const [buscando, setBuscando] = useState(false);
   const [avisoCep, setAvisoCep] = useState<string | null>(null);
   const ultimo = useRef("");
@@ -161,6 +210,7 @@ export function PassoEndereco({ form, mudar, erros }: { form: FormEndereco; muda
 
   const ctrlRef = useRef<AbortController | null>(null);
   useEffect(() => () => ctrlRef.current?.abort(), []);
+  useEffect(() => () => onBuscando?.(false), [onBuscando]);
 
   const buscarCep = (d: string) => {
     if (d.length !== 8 || d === ultimo.current) return;
@@ -169,6 +219,7 @@ export function PassoEndereco({ form, mudar, erros }: { form: FormEndereco; muda
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
     setBuscando(true);
+    onBuscando?.(true);
     setAvisoCep(null);
     fetch(`/api/cep/${d}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
@@ -187,7 +238,10 @@ export function PassoEndereco({ form, mudar, erros }: { form: FormEndereco; muda
         if (!ctrl.signal.aborted) setAvisoCep("Não deu para buscar o CEP agora. Preencha o endereço abaixo.");
       })
       .finally(() => {
-        if (ctrlRef.current === ctrl) setBuscando(false);
+        if (ctrlRef.current === ctrl) {
+          setBuscando(false);
+          onBuscando?.(false);
+        }
       });
   };
 
