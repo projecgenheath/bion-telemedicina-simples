@@ -4,9 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ClipboardList, X, Check, Ruler, Download, ChevronDown, ChevronRight, Bookmark, Trash2 } from "lucide-react";
 import { useBion } from "@/lib/bion-store";
+import { formatarAltura, formatarPeso } from "@/lib/medidas-paciente";
 import { gerarDocumentoPDF } from "@/lib/receita-pdf";
 import { BotaoDitado } from "@/components/bion/BotaoDitado";
+import { ROTULOS_ANAMNESE } from "@/components/bion/consulta/rotulos-anamnese";
 import { CampoCidBusca } from "@/components/bion/medico/campo-cid-busca";
+import { ehCampoInternoColeta, rotuloCampoColeta, textoValorColeta } from "@/components/bion/medico/triagem-valor";
+import { poppins } from "../inicio/fonte-medico";
+import "../sala/sala-medico.css";
 import {
   adicionarModelo,
   fonteDoHistorico,
@@ -20,9 +25,10 @@ import { lerHistoricoClinico, type ItemHistoricoClinico } from "../historico-out
 import { AvisoConsentimentoHistorico, CartaoHistoricoClinico } from "../cartao-historico-clinico";
 
 /**
- * Painel da Evolução do médico (Teleconsulta v2). Gaveta que entra pela
- * direita: abre pelo BOTÃO VISÍVEL "Evolução" na borda direita da tela da
- * consulta, ou ao DESLIZAR da borda direita para a esquerda. Autosave do
+ * Painel da Evolução do médico. Folha no mesmo visual da ficha da sala:
+ * entra de baixo no celular e, em tela larga, fica ao lado. Abre pelo
+ * BOTÃO VISÍVEL "Evolução" na borda direita, ou ao DESLIZAR da borda
+ * direita para a esquerda. Autosave do
  * rascunho no servidor (PUT /api/medico/consultas/[id]/evolucao, 1,2 s
  * depois da última edição). Histórico do paciente com outros médicos:
  * somente leitura.
@@ -60,9 +66,26 @@ type DocumentoPainel = {
   createdAt: string;
   deOutroMedico: boolean;
 };
+type AnamnesePainel = {
+  status: string;
+  coleta: Record<string, unknown>;
+  documentos: unknown[];
+  atualizadaEm?: string;
+};
+
 type Estado = {
   evolucao: null | { status: "rascunho" | "concluida"; cid: string | null } & Record<Secao, { texto?: string }>;
-  paciente: { nome: string; alergias: string[]; comorbidades: string[]; peso: string | null; altura: string | null };
+  paciente: {
+    nome: string;
+    idade?: number | null;
+    genero?: string | null;
+    dataNascimento?: string | null;
+    alergias: string[];
+    comorbidades: string[];
+    peso: string | null;
+    altura: string | null;
+  };
+  anamnese?: AnamnesePainel | null;
   medicoes: { id: string; tipo: string; valor1: number; valor2: number | null; criadoEm: string }[];
   exames: { id: string; titulo: string; dataColeta: string; itens: ItemExamePainel[] }[];
   documentos: DocumentoPainel[];
@@ -107,6 +130,41 @@ const ROTULO_MEDICAO: Record<string, { rotulo: string; unidade: string }> = {
   pa: { rotulo: "Pressão", unidade: "mmHg" },
 };
 
+function nascimentoVisivel(iso: string | null | undefined): string {
+  if (!iso) return "Não informada";
+  const [ano, mes, dia] = iso.slice(0, 10).split("-");
+  if (!ano || !mes || !dia || ano.length !== 4) return "Não informada";
+  return `${dia}/${mes}/${ano}`;
+}
+
+function blocosDaColeta(coleta: unknown): { etapa: string; linhas: { campo: string; texto: string }[] }[] {
+  if (!coleta || typeof coleta !== "object" || Array.isArray(coleta)) return [];
+  return Object.entries(coleta)
+    .map(([etapa, campos]) => {
+      const pares =
+        campos && typeof campos === "object" && !Array.isArray(campos)
+          ? Object.entries(campos as Record<string, unknown>)
+          : [["registro", campos] as [string, unknown]];
+      const linhas = pares
+        .filter(([campo]) => !ehCampoInternoColeta(campo))
+        .map(([campo, valor]) => ({ campo, texto: textoValorColeta(valor) }))
+        .filter((linha) => linha.texto !== "");
+      return { etapa, linhas };
+    })
+    .filter((bloco) => bloco.linhas.length > 0);
+}
+
+function nomesAnexos(bruto: unknown): string[] {
+  if (!Array.isArray(bruto)) return [];
+  return bruto
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      if (item && typeof item === "object" && "nome" in item && typeof item.nome === "string") return item.nome.trim();
+      return "";
+    })
+    .filter((nome) => nome.length > 0);
+}
+
 function textoMedicao(m: { tipo: string; valor1: number; valor2: number | null }): string {
   const u = ROTULO_MEDICAO[m.tipo]?.unidade ?? "";
   const base = m.valor2 != null ? `${m.valor1}/${m.valor2}` : `${m.valor1}`;
@@ -135,7 +193,7 @@ export function PainelEvolucao({
 }) {
   const base = `/api/medico/consultas/${encodeURIComponent(consultaId)}/evolucao`;
   const [estado, setEstado] = useState<Estado | null>(null);
-  const [aba, setAba] = useState<AbaPainel>("dados");
+  const [aba, setAba] = useState<AbaPainel>("conduta");
   const [examesAbertos, setExamesAbertos] = useState<ReadonlySet<string>>(new Set());
   // Documentos completos do store (com conteúdo) para gerar o PDF dos
   // documentos listados pela API — a API da evolução devolve só os
@@ -294,9 +352,9 @@ export function PainelEvolucao({
   // Ditado por voz na seção aberta: o trecho entra no FIM do texto da
   // seção (anexa, nunca substitui) e segue o mesmo autosave da digitação.
   const anexarDitado = (trecho: string) => {
-    if (aba === "historico" || aba === "documentos") return;
-    const atual = textos[aba];
-    editar(aba, atual + (atual && !/\s$/.test(atual) ? " " : "") + trecho);
+    if (aba !== "conduta") return;
+    const atual = textos.conduta;
+    editar("conduta", atual + (atual && !/\s$/.test(atual) ? " " : "") + trecho);
   };
 
   // Exames com itens começam abertos quando a lista é curta (o comum);
@@ -534,14 +592,15 @@ export function PainelEvolucao({
         </button>
       ) : null}
       <aside
-        className={`fixed inset-y-0 right-0 z-50 w-full max-w-md bg-card text-foreground border-l shadow-2xl flex flex-col transition-transform duration-300 ${aberto ? "translate-x-0" : "translate-x-full"}`}
+        className={`bms-evo ${poppins.variable} bms-ficha fixed inset-x-0 bottom-0 z-[60] w-full rounded-t-3xl border-t shadow-2xl transition-transform duration-300 lg:inset-y-0 lg:left-auto lg:right-0 lg:max-w-md lg:rounded-none lg:border-l lg:border-t-0 ${aberto ? "translate-y-0 lg:translate-x-0" : "pointer-events-none translate-y-full lg:translate-y-0 lg:translate-x-full"}`}
         aria-hidden={!aberto}
         inert={!aberto}
         aria-label="Evolução"
       >
+        <div className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-black/15 lg:hidden" aria-hidden />
         <header className="flex items-center justify-between px-4 py-3 border-b">
           <div>
-            <div className="font-bold">Evolução {estado?.paciente.nome ? `— ${estado.paciente.nome}` : ""}</div>
+            <div className="font-bold">{estado?.paciente.nome ? `Evolução de ${estado.paciente.nome}` : "Evolução"}</div>
             <div className="text-xs opacity-70 flex items-center gap-2">
               {concluida ? "Concluída" : erroCarga ? "Não carregou" : salvo === "salvando" ? "Salvando…" : salvo === "erro" ? "Não salvou" : "Rascunho salvo"}
               {salvo === "erro" && !concluida ? (
@@ -563,10 +622,10 @@ export function PainelEvolucao({
           </div>
           <button type="button" onClick={onFechar} aria-label="Fechar evolução"><X className="w-5 h-5" /></button>
         </header>
-        <nav className="flex gap-1 overflow-x-auto px-2 py-2 border-b text-sm">
+        <nav className="bms-ficha-abas bms-evo-abas" role="tablist" aria-label="Seções da evolução">
           {ABAS.map((a) => (
-            <button key={a.id} type="button" onClick={() => setAba(a.id)}
-              className={`px-3 py-1 rounded-full whitespace-nowrap ${aba === a.id ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+            <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)}
+              className="bms-ficha-aba">
               {a.rotulo}
             </button>
           ))}
@@ -627,12 +686,17 @@ export function PainelEvolucao({
             </p>
           </div>
         ) : null}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 text-sm">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-3 text-sm">
           {estado && aba === "dados" ? (
-            <div className="space-y-2">
-              <div>Peso: {estado.paciente.peso ?? "—"} · Altura: {estado.paciente.altura ?? "—"}</div>
+            <div className="bms-ficha-cartao space-y-2">
+              <h2 className="bms-ficha-titulo">Dados do paciente</h2>
+              <div>Idade: {typeof estado.paciente.idade === "number" && estado.paciente.idade > 0 ? `${estado.paciente.idade} anos` : "—"}</div>
+              <div>Nascimento: {nascimentoVisivel(estado.paciente.dataNascimento)}</div>
+              <div>Gênero: {estado.paciente.genero?.trim() || "—"}</div>
+              <div>Peso: {formatarPeso(estado.paciente.peso) || "—"} · Altura: {formatarAltura(estado.paciente.altura) || "—"}</div>
               <div>Alergias: {estado.paciente.alergias.join(", ") || "nenhuma"}</div>
               <div>Comorbidades: {estado.paciente.comorbidades.join(", ") || "nenhuma"}</div>
+              {textos.dados.trim() ? <p className="bms-ficha-nota">Anotação salva: {textos.dados}</p> : null}
               {/* Medições COM data e unidade: a linha corrida antiga
                   ("peso 80 · pressao 120/80") não dizia quando foi
                   medido — valor sem data não orienta conduta. */}
@@ -674,6 +738,36 @@ export function PainelEvolucao({
                   {!concluida ? <button type="button" onClick={() => void cancelarPedido(p.id)} className="underline">cancelar</button> : null}
                 </div>
               ))}
+            </div>
+          ) : null}
+          {estado && aba === "triagem" ? (
+            <div className="bms-ficha-cartao space-y-3">
+              <h2 className="bms-ficha-titulo">O que o paciente respondeu</h2>
+              {estado.anamnese ? (
+                <p className="bms-ficha-nota">{estado.anamnese.status === "concluida" ? "Triagem concluída" : "Triagem em andamento"}</p>
+              ) : (
+                <p className="bms-ficha-nota">Esta consulta ainda não tem triagem.</p>
+              )}
+              {nomesAnexos(estado.anamnese?.documentos).map((nome) => (
+                <p key={nome} className="text-sm font-semibold">{nome}</p>
+              ))}
+              {blocosDaColeta(estado.anamnese?.coleta).map((bloco) => (
+                <section key={bloco.etapa}>
+                  <h3 className="bms-ficha-rotulo">{ROTULOS_ANAMNESE[bloco.etapa] ?? bloco.etapa}</h3>
+                  <dl className="mt-1 space-y-0.5">
+                    {bloco.linhas.map((linha) => (
+                      <div key={linha.campo}>
+                        <dt className="inline opacity-70">{rotuloCampoColeta(linha.campo)}: </dt>
+                        <dd className="inline">{linha.texto}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              ))}
+              {estado.anamnese && blocosDaColeta(estado.anamnese.coleta).length === 0 && nomesAnexos(estado.anamnese.documentos).length === 0 ? (
+                <p className="bms-ficha-nota">O paciente ainda não respondeu a triagem desta consulta.</p>
+              ) : null}
+              {textos.triagem.trim() ? <p className="bms-ficha-nota">Anotação salva: {textos.triagem}</p> : null}
             </div>
           ) : null}
           {estado && aba === "exames" ? (
@@ -725,6 +819,7 @@ export function PainelEvolucao({
                 );
               })}
               {estado.exames.length === 0 ? <div className="text-xs opacity-70">Nenhum exame.</div> : null}
+              {textos.exames.trim() ? <p className="bms-ficha-nota">Anotação salva: {textos.exames}</p> : null}
             </div>
           ) : null}
           {estado && aba === "documentos" ? (
@@ -776,30 +871,30 @@ export function PainelEvolucao({
             <ul className="text-xs space-y-1">
               {estado.medicamentosEmUso.map((m) => <li key={m.id}>{m.nome}{m.dose ? ` ${m.dose}` : ""}{m.controlado ? " (controlado)" : ""}</li>)}
               {estado.medicamentosEmUso.length === 0 ? <li className="opacity-70">Nenhum medicamento em uso.</li> : null}
+              {textos.medicamentos.trim() ? <li className="bms-ficha-nota">Anotação salva: {textos.medicamentos}</li> : null}
             </ul>
           ) : null}
-          {aba !== "historico" && aba !== "documentos" ? (
-            <>
+          {aba === "conduta" ? (
+            <div className="bms-ficha-cartao space-y-3">
+              <h2 className="bms-ficha-titulo">Conduta desta consulta</h2>
               {podeEditar ? (
                 <div className="flex justify-end">
                   <BotaoDitado onTexto={anexarDitado} rotuloParado="Ditar" />
                 </div>
               ) : null}
               <textarea
-                value={textos[aba]}
-                onChange={(e) => editar(aba, e.target.value)}
+                value={textos.conduta}
+                onChange={(e) => editar("conduta", e.target.value)}
                 readOnly={!podeEditar}
                 rows={8}
                 maxLength={8000}
-                placeholder={`Anotações de ${ABAS.find((a) => a.id === aba)?.rotulo.toLowerCase()}`}
+                placeholder="Anotações de conduta"
                 className="w-full rounded-2xl border bg-background p-3"
               />
-            </>
-          ) : null}
-          {aba === "conduta" ? (
-            <CampoCidBusca valor={cid} onChange={editarCid} readOnly={!podeEditar} maxLength={20}
-              placeholder="CID-10 — digite o código ou o diagnóstico" ariaLabel="CID-10"
-              className="w-full rounded-2xl border bg-background p-3" />
+              <CampoCidBusca valor={cid} onChange={editarCid} readOnly={!podeEditar} maxLength={20}
+                placeholder="CID-10 — digite o código ou o diagnóstico" ariaLabel="CID-10"
+                className="w-full rounded-2xl border bg-background p-3" />
+            </div>
           ) : null}
           {estado && aba === "historico" ? (
             <div className="space-y-2">
