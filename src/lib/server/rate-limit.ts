@@ -1,5 +1,6 @@
 import "server-only";
 import type { NextRequest } from "next/server";
+import { ipDosCabecalhos } from "@/lib/ip-cliente";
 
 /**
  * Rate limiting — janela fixa.
@@ -157,12 +158,7 @@ export async function resetarAsync(chave: string): Promise<void> {
 }
 
 export function obterIp(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  if (fwd) {
-    const primeiro = fwd.split(",")[0]?.trim();
-    if (primeiro) return primeiro;
-  }
-  return req.headers.get("x-real-ip")?.trim() || "desconhecido";
+  return ipDosCabecalhos((nome) => req.headers.get(nome));
 }
 
 /* M-02: a regra de senha forte morava só no servidor; agora o formulário usa
