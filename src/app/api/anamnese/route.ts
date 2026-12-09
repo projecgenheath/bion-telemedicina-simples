@@ -454,6 +454,7 @@ export async function POST(req: NextRequest) {
             return { remetente: textoDoCorpo(o?.remetente) ?? "", texto: textoDoCorpo(o?.texto) ?? "" } as MsgEntrada;
           })
         : undefined,
+      cartao: brutoPost.cartao === true,
     };
 
     if (!body.consultaId) {
@@ -561,7 +562,9 @@ export async function POST(req: NextRequest) {
     // semIa = a IA estaria ligada, mas falta o consentimento (ausente, v2 ou
     // revogado): a triagem segue no motor local (sem 403) e o app mostra o aviso.
     const semIa = iaLigadaNoServidor && (await exigirConsentimentoIa(usuario)) !== null;
-    const tentarLlm = iaLigadaNoServidor && !semIa;
+    // O card não mostra a resposta da IA. Seguir o modelo aqui deixa o
+    // atalho curto ("Falta de ar", "Há alguns dias") sem fechar a etapa.
+    const tentarLlm = iaLigadaNoServidor && !semIa && !body.cartao;
 
     if (tentarLlm && !fugaCurta && (historico.length > 0 || Boolean(mensagem))) {
       const instrucaoAbertura = mensagem
@@ -629,7 +632,7 @@ export async function POST(req: NextRequest) {
     /* ------- caminho 2: motor determinístico (funciona em qualquer lugar) ------- */
     if (!parsed) {
       viaMotor = true;
-      parsed = turnoMotor({ mensagem, etapa: etapaAtual, coleta: coletaAtual, ctx: ctxMotor }) as RespostaLLM;
+      parsed = turnoMotor({ mensagem, etapa: etapaAtual, coleta: coletaAtual, ctx: ctxMotor, cartao: body.cartao }) as RespostaLLM;
     }
 
     const texto = parsed.resposta?.trim() || "Deixa eu organizar as ideias e a gente segue — pode repetir a última mensagem?";

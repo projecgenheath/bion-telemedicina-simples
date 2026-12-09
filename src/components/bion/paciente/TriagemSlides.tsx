@@ -147,7 +147,7 @@ export function TriagemSlides({
         const res = await fetch("/api/anamnese", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ consultaId, historico: [] }),
+          body: JSON.stringify({ consultaId, historico: [], cartao: true }),
         });
         const json = (await res.json()) as RespostaAnamnese;
         if (!vivo) return;
@@ -180,7 +180,7 @@ export function TriagemSlides({
       const res = await fetch("/api/anamnese", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ consultaId, mensagem: t, historico: [] }),
+        body: JSON.stringify({ consultaId, mensagem: t, historico: [], cartao: true }),
       });
       const json = (await res.json()) as RespostaAnamnese;
       if (!res.ok) throw new Error(json.erro ?? "Falha");

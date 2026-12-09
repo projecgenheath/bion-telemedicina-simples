@@ -39,7 +39,6 @@ export function linhasPerfilTriagem(p: PerfilTriagem | null | undefined): LinhaP
   por("Peso", formatarPeso(p.peso));
   por("Altura", formatarAltura(p.altura));
   por("Telefone", limpo(p.telefone));
-  por("Convênio", limpo(p.convenio));
   por("Profissão", limpo(p.profissao));
   por("Alergias", juntar(p.alergias));
   por("Doenças no perfil", juntar(p.comorbidades));

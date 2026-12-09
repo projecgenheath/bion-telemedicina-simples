@@ -29,6 +29,14 @@ describe("linhasPerfilTriagem", () => {
     expect(texto).not.toContain("mail");
   });
 
+  test("não mostra convênio ao paciente, nem o Particular automático", () => {
+    const linhas = linhasPerfilTriagem({ idade: 30, convenio: "Particular" });
+    const texto = linhas.map((l) => `${l.rotulo}: ${l.valor}`).join(" | ");
+    expect(texto).toContain("Idade: 30 anos");
+    expect(texto).not.toContain("Convênio");
+    expect(texto).not.toContain("Particular");
+  });
+
   test("não repete a unidade quando o peso já vem com kg", () => {
     const peso = linhasPerfilTriagem({ peso: "62 kg" }).find((l) => l.rotulo === "Peso");
     expect(peso?.valor).toBe("62 kg");

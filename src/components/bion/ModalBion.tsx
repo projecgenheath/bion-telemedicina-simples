@@ -25,6 +25,8 @@ type ModalBionProps = {
   foraFecha?: boolean;
   /** Classes extras no container do conteúdo */
   className?: string;
+  /** Camada acima de folhas fixas (a evolução usa z-60). */
+  camada?: string;
   children: React.ReactNode;
 };
 
@@ -46,6 +48,7 @@ export function ModalBion({
   overlay = "bg-black/60 backdrop-blur-sm",
   foraFecha = true,
   className,
+  camada = "z-50",
   children,
 }: ModalBionProps) {
   return (
@@ -56,14 +59,15 @@ export function ModalBion({
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className={cn("fixed inset-0 z-50", overlay)} />
+        <DialogPrimitive.Overlay className={cn("fixed inset-0", camada, overlay)} />
         <DialogPrimitive.Content
           aria-describedby={undefined}
           onInteractOutside={(e) => {
             if (!foraFecha) e.preventDefault();
           }}
           className={cn(
-            "z-50 outline-none",
+            camada,
+            "outline-none",
             sheet
               ? cn(
                   "fixed inset-x-0 bottom-0 w-full",

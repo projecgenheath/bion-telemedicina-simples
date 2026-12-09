@@ -78,12 +78,17 @@ export function EmitirDocumentoSheet({
   pacienteNome,
   consultaId,
   base,
+  inicial,
+  acima = false,
 }: {
   onFechar: () => void;
   pacienteId: string;
   pacienteNome: string;
   consultaId?: string;
   base?: Documento;
+  /** Aba aberta ao entrar pela evolução (Receita, Atestado, Exame, Arquivo). */
+  inicial?: TipoEmissao;
+  acima?: boolean;
 }) {
   const { emitirDocumento, adicionarArquivo, sessao, documentos, arquivos } = useBion();
   // Prescrição assistida (melhorias nº 14–16): segurança do paciente pelo
@@ -119,7 +124,7 @@ export function EmitirDocumentoSheet({
   };
   // "exame" é o tipo legado (B-15): renovação de documento antigo desse tipo
   // emite como "exame_solicitado" (o seletor nunca oferece "exame").
-  const [tipo, setTipo] = useState<TipoEmissao>(base?.tipo === "exame" ? "exame_solicitado" : (base?.tipo ?? "receita"));
+  const [tipo, setTipo] = useState<TipoEmissao>(base?.tipo === "exame" ? "exame_solicitado" : (base?.tipo ?? inicial ?? "receita"));
   const [titulo, setTitulo] = useState(base ? tituloBase(base.titulo) : "");
   const [medicamento, setMedicamento] = useState(base?.medicamento ?? "");
   const [posologia, setPosologia] = useState(base?.posologia ?? "");
@@ -481,6 +486,7 @@ export function EmitirDocumentoSheet({
       podeFecharArrastando={() => !emitindo}
       titulo={base ? "Renovar receita" : "Emitir para o paciente"}
       subtitulo={`Paciente: ${pacienteNome}`}
+      acima={acima}
     >
       <div role="radiogroup" aria-label="Tipo" className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-bion-ink/8 dark:bg-white/10 mb-4">
         {OPCOES_SELETOR.map((t) => (

@@ -20,6 +20,7 @@ export function SheetMedico({
   className = "",
   children,
   podeFecharArrastando,
+  acima = false,
 }: {
   aberto: boolean;
   onFechar: () => void;
@@ -32,6 +33,8 @@ export function SheetMedico({
   children: React.ReactNode;
   /** Devolve false enquanto arrastar não pode fechar (ex.: salvando). */
   podeFecharArrastando?: () => boolean;
+  /** Fica acima da folha de evolução (z-60). */
+  acima?: boolean;
 }) {
   // Arrastar para baixo pela alça/cabeçalho fecha a folha (mesmo gesto das
   // folhas do paciente). O conteúdo só arrasta se estiver rolado no topo.
@@ -47,6 +50,7 @@ export function SheetMedico({
       sheetAte="md"
       largura={largura}
       overlay="bg-black/70 bm-sheet-fundo"
+      camada={acima ? "z-[80]" : "z-50"}
     >
       <div ref={painelRef} className={`bm-sheet ${className} ${poppins.variable} max-h-[88dvh] overflow-y-auto bp-coluna px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]`}>
         <div data-arrastar className="-mx-5 -mt-3 px-5 pt-3 pb-3 touch-none md:hidden">

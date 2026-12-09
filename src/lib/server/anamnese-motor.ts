@@ -49,6 +49,8 @@ export type MotorEntrada = {
   etapa: string;
   coleta: Record<string, Record<string, unknown>>;
   ctx: MotorCtx;
+  /** Card da triagem: uma resposta fecha a etapa. O card não mostra a pergunta seguinte. */
+  cartao?: boolean;
 };
 
 export type MotorSaida = {
@@ -475,7 +477,7 @@ function etapaIdentificacao(mensagem: string, coleta: Record<string, Record<stri
   };
 }
 
-function etapaQueixa(mensagem: string, coleta: Record<string, Record<string, unknown>>, ctx: MotorCtx): MotorSaida {
+function etapaQueixa(mensagem: string, coleta: Record<string, Record<string, unknown>>, ctx: MotorCtx, cartao = false): MotorSaida {
   const n = contador(coleta, "queixa");
   const atual = { ...(coleta.queixa ?? {}) };
 
@@ -490,7 +492,9 @@ function etapaQueixa(mensagem: string, coleta: Record<string, Record<string, unk
   }
 
   const rica = mensagem.trim().length >= 15;
-  if (!rica && n < 3) {
+  // No card, "Falta de ar" já é a resposta. Pedir mais detalhe deixa o
+  // paciente parado: a pergunta seguinte não aparece e Continuar fica mudo.
+  if (!cartao && !rica && n < 3) {
     return {
       resposta: `Pode me dar um pouquinho mais de detalhe? O que você sente, e **há quanto tempo**?`,
       etapa_concluida: false,
@@ -503,7 +507,7 @@ function etapaQueixa(mensagem: string, coleta: Record<string, Record<string, unk
   return fecharComPonte("queixa", ack, { ...coleta, queixa: atual }, ctx);
 }
 
-function etapaHistoria(mensagem: string, coleta: Record<string, Record<string, unknown>>, ctx: MotorCtx): MotorSaida {
+function etapaHistoria(mensagem: string, coleta: Record<string, Record<string, unknown>>, ctx: MotorCtx, cartao = false): MotorSaida {
   const n = contador(coleta, "historia");
   const atual = { ...(coleta.historia ?? {}) };
 
@@ -513,6 +517,21 @@ function etapaHistoria(mensagem: string, coleta: Record<string, Record<string, u
 
   const t = normalizar(mensagem);
   const vazio = naoSei(t) || pular(t);
+
+  // O card pergunta uma vez. Quatro voltas deixam "Há alguns dias" preso.
+  if (cartao && n >= 1) {
+    if (vazio) {
+      if (!atual.inicio) atual.inicio = "não informado";
+    } else {
+      const tempo = extrairTempo(t);
+      if (tempo) atual.inicio = tempo;
+      const modo = MODO_INICIO.find((m) => m.re.test(t));
+      if (modo) atual.evolucao = modo.rotulo;
+      if (!atual.inicio) atual.inicio = eco(mensagem, 160);
+      atual.detalhes = mensagem.trim().slice(0, 600);
+    }
+    return fecharComPonte("historia", `Anotado: **${eco(mensagem, 80)}**.`, { ...coleta, historia: atual }, ctx);
+  }
 
   // Paciente contou tudo numa narrativa só → registrar e seguir (anti-interrogatório)
   const palavras = mensagem.trim().split(/\s+/).length;
@@ -659,7 +678,7 @@ function etapaGineco(mensagem: string, coleta: Record<string, Record<string, unk
   return fecharComPonte("gineco", "Obrigada pela confiança.", { ...coleta, gineco: atual }, ctx);
 }
 
-function etapaDocumentos(mensagem: string, coleta: Record<string, Record<string, unknown>>, ctx: MotorCtx): MotorSaida {
+function etapaDocumentos(mensagem: string, coleta: Record<string, Record<string, unknown>>, ctx: MotorCtx, cartao = false): MotorSaida {
   const n = contador(coleta, "documentos");
   const atual = { ...(coleta.documentos ?? {}) };
 
@@ -668,6 +687,21 @@ function etapaDocumentos(mensagem: string, coleta: Record<string, Record<string,
   }
 
   const t = normalizar(mensagem);
+  // "Vou enviar depois" não casa com "não tenho" e o card ficava parado.
+  if (cartao && n >= 1) {
+    const querAnexarAgora = /^(sim|tenho|quero enviar|posso enviar)/.test(t);
+    const anexou = /(pronto|enviei|anexei|mandei|enviado)/.test(t);
+    if (!querAnexarAgora || anexou) {
+      atual.anexado = anexou;
+      if (!anexou) atual.registro = mensagem.trim().slice(0, 300);
+      return fecharComPonte(
+        "documentos",
+        anexou ? "Recebi e registrei na anamnese — o médico terá acesso." : "Combinado.",
+        { ...coleta, documentos: atual },
+        ctx,
+      );
+    }
+  }
   if (/(pronto|enviei|anexei|mandei|enviado)/.test(t)) {
     atual.anexado = true;
     return fecharComPonte("documentos", "Recebi e registrei na anamnese — o médico terá acesso.", { ...coleta, documentos: atual }, ctx);
@@ -764,7 +798,8 @@ export function perguntaRetomada(
  * Um turno do motor. `mensagem === ""` abre (ou retoma) a etapa atual.
  * Sinais de alarme têm prioridade absoluta sobre o roteiro.
  */
-export function turnoMotor({ mensagem, etapa, coleta, ctx }: MotorEntrada): MotorSaida {
+export function turnoMotor({ mensagem, etapa, coleta: coletaInicial, ctx, cartao = false }: MotorEntrada): MotorSaida {
+  let coleta = coletaInicial;
   const t = mensagem.trim();
   const etapaValida = (ETAPAS_MOTOR as readonly string[]).includes(etapa) ? etapa : "identificacao";
 
@@ -783,7 +818,13 @@ export function turnoMotor({ mensagem, etapa, coleta, ctx }: MotorEntrada): Moto
 
   if (t) {
     const alarme = sinalDeAlarme(t);
-    if (alarme) {
+    // "Falta de ar" é um atalho do card, não um pedido de SAMU. O card
+    // não mostra o aviso e, se a etapa não fecha, o paciente fica preso.
+    const atalhoFaltaDeAr = cartao && /^(falta de ar|falto de ar)[.!?]?$/.test(normalizar(t));
+    if (alarme && atalhoFaltaDeAr) {
+      coleta = { ...coleta, alarme: { sinal: alarme } };
+    }
+    if (alarme && !atalhoFaltaDeAr) {
       return {
         resposta: MSG_ALARME(alarme),
         etapa_concluida: false,
@@ -809,9 +850,9 @@ export function turnoMotor({ mensagem, etapa, coleta, ctx }: MotorEntrada): Moto
     case "identificacao":
       return etapaIdentificacao(t, coleta, ctx);
     case "queixa":
-      return etapaQueixa(t, coleta, ctx);
+      return etapaQueixa(t, coleta, ctx, cartao);
     case "historia":
-      return etapaHistoria(t, coleta, ctx);
+      return etapaHistoria(t, coleta, ctx, cartao);
     case "sistemas":
       return etapaSimples("sistemas", t, coleta, ctx, "relato", perguntaSistemas);
     case "antecedentes":
@@ -827,7 +868,7 @@ export function turnoMotor({ mensagem, etapa, coleta, ctx }: MotorEntrada): Moto
     case "medicamentos":
       return etapaSimples("medicamentos", t, coleta, ctx, "registro", perguntaMedicamentos);
     case "documentos":
-      return etapaDocumentos(t, coleta, ctx);
+      return etapaDocumentos(t, coleta, ctx, cartao);
     default:
       return etapaFechamento(t, coleta, ctx);
   }
