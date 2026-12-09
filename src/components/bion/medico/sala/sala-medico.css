@@ -229,7 +229,28 @@
   color: var(--bms-texto, #242424);
   font-family: var(--bm-fonte), ui-sans-serif, system-ui, sans-serif;
 }
-.dark .bms-evo.bms-ficha { background: #0e1013; color: #f4f6f8; }
+.dark .bms-evo.bms-ficha {
+  background: #181b20;
+  color: #f2f6fc;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.7);
+}
+.bms-evo-titulo {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+/* Abas no mesmo chip da folha de emitir, não no azul chapado da ficha da sala. */
+.bms-evo .bms-ficha-aba[aria-selected="true"] {
+  background: #fff;
+  color: #242424;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+}
+.dark .bms-evo .bms-ficha-aba[aria-selected="true"] {
+  background: #2a313c;
+  color: #f2f4f7;
+  box-shadow: none;
+}
 /* A folha da evolução não está dentro de .bms. Sem estas regras o cartão
    fica branco e o texto herda #f4f6f8: a conduta some. */
 .dark .bms-evo .bms-ficha-abas { background: rgba(255, 255, 255, 0.08); }
@@ -249,7 +270,7 @@
 @media (min-width: 1024px) {
   .bms-evo.bms-ficha { height: 100%; max-height: none; }
 }
-.bms-evo-abas.bms-ficha-abas { overflow-x: auto; border-radius: 16px; }
+.bms-evo-abas.bms-ficha-abas { overflow-x: auto; border-radius: 16px; margin-left: 20px; margin-right: 20px; }
 .bms-evo-abas .bms-ficha-aba { flex: 0 0 auto; padding-inline: 12px; }
 
 /* Painel da sala no desenho da ficha (Conversa, Triagem, Ficha). */

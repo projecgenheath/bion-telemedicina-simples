@@ -40,14 +40,27 @@ export function useArrastarFechar(
   });
 
   useEffect(() => {
-    const painel = painelRef.current;
-    if (!painel) return;
-    const semMovimento = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!aberto) return;
+    let cancelado = false;
+    let quadro = 0;
+    let tentativas = 0;
+    let limpar = () => {};
 
-    let ativo = false; // toque elegível começou
-    let arrastando: boolean | null = null;
-    let doTopo = false;
-    let x0 = 0, y0 = 0, t0 = 0, ultY = 0, ultT = 0, vel = 0;
+    const ligar = () => {
+      if (cancelado) return;
+      const painel = painelRef.current;
+      // O Radix monta o portal no quadro seguinte. Sem esta espera o
+      // efeito roda com a ref vazia e o puxão nunca fecha a folha.
+      if (!painel) {
+        if (tentativas++ < 30) quadro = requestAnimationFrame(ligar);
+        return;
+      }
+      const semMovimento = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+      let ativo = false; // toque elegível começou
+      let arrastando: boolean | null = null;
+      let doTopo = false;
+      let x0 = 0, y0 = 0, t0 = 0, ultY = 0, ultT = 0, vel = 0;
 
     function bloqueiaConteudo(alvo: Element | null): boolean {
       for (let el = alvo; el && el !== painel; el = el.parentElement) {
@@ -119,15 +132,25 @@ export function useArrastarFechar(
       }
     }
 
-    painel.addEventListener("touchstart", inicio, { passive: true });
-    painel.addEventListener("touchmove", mover, { passive: false });
-    painel.addEventListener("touchend", fim);
-    painel.addEventListener("touchcancel", fim);
+      // Capture: o navegador do celular decide a rolagem antes do borbulhar.
+      // No capture o preventDefault ainda alcança o gesto da alça.
+      painel.addEventListener("touchstart", inicio, { passive: true });
+      painel.addEventListener("touchmove", mover, { passive: false, capture: true });
+      painel.addEventListener("touchend", fim);
+      painel.addEventListener("touchcancel", fim);
+      limpar = () => {
+        painel.removeEventListener("touchstart", inicio);
+        painel.removeEventListener("touchmove", mover, true);
+        painel.removeEventListener("touchend", fim);
+        painel.removeEventListener("touchcancel", fim);
+      };
+    };
+
+    ligar();
     return () => {
-      painel.removeEventListener("touchstart", inicio);
-      painel.removeEventListener("touchmove", mover);
-      painel.removeEventListener("touchend", fim);
-      painel.removeEventListener("touchcancel", fim);
+      cancelado = true;
+      cancelAnimationFrame(quadro);
+      limpar();
     };
   }, [painelRef, aberto]);
 }

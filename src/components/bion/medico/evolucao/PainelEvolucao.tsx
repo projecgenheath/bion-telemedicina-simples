@@ -24,6 +24,7 @@ import { useModelosEvolucaoConta } from "../useAtalhosConta";
 import { lerHistoricoClinico, type ItemHistoricoClinico } from "../historico-outros";
 import { AvisoConsentimentoHistorico, CartaoHistoricoClinico } from "../cartao-historico-clinico";
 import { EmitirDocumentoSheet, type TipoEmissao } from "../sheets/EmitirDocumentoSheet";
+import { useArrastarFechar } from "@/components/bion/paciente/useArrastarFechar";
 
 /**
  * Painel da Evolução do médico. Folha no mesmo visual da ficha da sala:
@@ -239,6 +240,21 @@ export function PainelEvolucao({
   // vazio e a primeira tecla gravaria seções vazias por cima do servidor.
   // Edição só depois de carregar (e nunca na evolução concluída).
   const podeEditar = !concluida && !!estado && !erroCarga;
+  // A folha fica montada o tempo todo (só desliza para fora). O gesto liga
+  // quando ela está na tela. Ao fechar, o transform do puxão sai, senão a
+  // classe que esconde a folha perde para o estilo inline.
+  const painelRef = useRef<HTMLElement>(null);
+  useArrastarFechar(painelRef, onFechar, undefined, aberto);
+  useEffect(() => {
+    const el = painelRef.current;
+    if (!el) return;
+    if (!aberto) {
+      el.style.transition = "none";
+      el.style.transform = "";
+    } else if (!el.style.transform) {
+      el.style.transition = "";
+    }
+  }, [aberto]);
 
   const buscar = useCallback(async (): Promise<Estado | null> => {
     const res = await fetch(base, { cache: "no-store" }).catch(() => null);
@@ -595,35 +611,47 @@ export function PainelEvolucao({
         </button>
       ) : null}
       <aside
+        ref={painelRef}
         className={`bms-evo ${poppins.variable} bms-ficha fixed inset-x-0 bottom-0 z-[60] w-full rounded-t-3xl border-t shadow-2xl transition-transform duration-300 lg:inset-y-0 lg:left-auto lg:right-0 lg:max-w-md lg:rounded-none lg:border-l lg:border-t-0 ${aberto ? "translate-y-0 lg:translate-x-0" : "pointer-events-none translate-y-full lg:translate-y-0 lg:translate-x-full"}`}
         aria-hidden={!aberto}
         inert={!aberto}
         aria-label="Evolução"
       >
-        <div className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-black/15 lg:hidden" aria-hidden />
-        <header className="flex items-center justify-between px-4 py-3 border-b">
-          <div>
-            <div className="font-bold">{estado?.paciente.nome ? `Evolução de ${estado.paciente.nome}` : "Evolução"}</div>
-            <div className="text-xs opacity-70 flex items-center gap-2">
+        <div data-arrastar className="touch-none px-5 pt-3 lg:hidden">
+          <div className="mx-auto h-1.5 w-12 shrink-0 rounded-full bg-black/15 dark:bg-white/25" aria-hidden />
+        </div>
+        <header data-arrastar className="flex touch-none items-start justify-between gap-3 px-5 pb-3 pt-3">
+          <div className="min-w-0">
+            <h2 className="bms-evo-titulo">Evolução</h2>
+            <p className="mt-0.5 text-sm text-bion-ink/75 dark:text-bion-paper/75">
+              {estado?.paciente.nome ?? "Paciente"}
+              {" · "}
               {concluida ? "Concluída" : erroCarga ? "Não carregou" : salvo === "salvando" ? "Salvando…" : salvo === "erro" ? "Não salvou" : "Rascunho salvo"}
               {salvo === "erro" && !concluida ? (
-                // Antes o texto dizia "tente de novo" sem nenhuma ação: o
-                // único retry era digitar de novo e esperar o autosave.
-                // O botão tenta salvar o conteúdo atual na hora.
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (timer.current) clearTimeout(timer.current);
-                    void salvar(textos, cid);
-                  }}
-                  className="underline font-bold"
-                >
-                  Tentar de novo
-                </button>
+                <>
+                  {" · "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (timer.current) clearTimeout(timer.current);
+                      void salvar(textos, cid);
+                    }}
+                    className="underline font-bold"
+                  >
+                    Tentar de novo
+                  </button>
+                </>
               ) : null}
-            </div>
+            </p>
           </div>
-          <button type="button" onClick={onFechar} aria-label="Fechar evolução"><X className="w-5 h-5" /></button>
+          <button
+            type="button"
+            onClick={onFechar}
+            aria-label="Fechar evolução"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-bion-ink/8 dark:bg-white/10"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </header>
         <nav className="bms-ficha-abas bms-evo-abas" role="tablist" aria-label="Seções da evolução">
           {ABAS.map((a) => (
@@ -633,62 +661,6 @@ export function PainelEvolucao({
             </button>
           ))}
         </nav>
-        {!concluida ? (
-          <div className="border-b px-4 py-2 space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-bold flex items-center gap-1">
-                <Bookmark className="w-3.5 h-3.5" /> Modelos
-              </span>
-              <select
-                value={modeloSel}
-                onChange={(e) => setModeloSel(e.target.value)}
-                className="rounded-full border bg-background px-2 py-1 max-w-[180px]"
-                aria-label="Modelo salvo"
-              >
-                <option value="">Selecione…</option>
-                {modelos.map((m) => (
-                  <option key={m.id} value={m.id}>{m.nome}</option>
-                ))}
-              </select>
-              <button type="button" onClick={aplicarModeloSelecionado} disabled={!modeloSel || !podeMexerModelos}
-                className="px-3 py-1 rounded-full border font-bold disabled:opacity-50">
-                Aplicar
-              </button>
-              <button type="button" onClick={() => void excluirModeloSelecionado()} disabled={!modeloSel || enviandoModelo}
-                className="p-1.5 rounded-full border disabled:opacity-50" aria-label="Excluir modelo selecionado">
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-              <button type="button" onClick={() => setSalvandoModelo((v) => !v)} disabled={!podeMexerModelos}
-                className="px-3 py-1 rounded-full border disabled:opacity-50">
-                Salvar atual como modelo
-              </button>
-            </div>
-            {salvandoModelo ? (
-              <div className="flex items-center gap-2 text-xs">
-                <input
-                  value={nomeModelo}
-                  onChange={(e) => setNomeModelo(e.target.value)}
-                  maxLength={60}
-                  placeholder="Nome do modelo (ex.: IVAS — retorno)"
-                  className="flex-1 rounded-full border bg-background px-3 py-1"
-                  aria-label="Nome do modelo"
-                />
-                <button type="button" onClick={() => void salvarComoModelo()} disabled={enviandoModelo}
-                  className="px-3 py-1 rounded-full bg-primary text-primary-foreground font-bold disabled:opacity-50">
-                  {enviandoModelo ? "Salvando…" : "Salvar"}
-                </button>
-                <button type="button" onClick={() => { setSalvandoModelo(false); setNomeModelo(""); }}
-                  className="px-3 py-1 rounded-full border">
-                  Cancelar
-                </button>
-              </div>
-            ) : null}
-            <p className="text-[11px] opacity-75">
-              Modelos são atalhos com o texto das suas seções e ficam salvos na sua conta BION — abrem em qualquer aparelho em que você entrar.
-              {modelosNaConta ? "" : " Sem conexão com a conta agora: o que você salvar pode não subir."}
-            </p>
-          </div>
-        ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-3 text-sm">
           {estado && aba === "dados" ? (
             <div className="bms-ficha-cartao space-y-2">
@@ -821,7 +793,12 @@ export function PainelEvolucao({
                   </div>
                 );
               })}
-              {estado.exames.length === 0 ? <div className="text-xs opacity-70">Nenhum exame enviado pelo paciente. Para pedir um, use Exame aqui embaixo.</div> : null}
+              {estado.exames.length === 0 ? (
+                <div className="bms-ficha-cartao">
+                  <h2 className="bms-ficha-titulo">Nenhum exame</h2>
+                  <p className="bms-ficha-nota">Aqui entram os exames que o paciente já enviou. Para pedir um novo, use Exame aqui embaixo.</p>
+                </div>
+              ) : null}
               {textos.exames.trim() ? <p className="bms-ficha-nota">Anotação salva: {textos.exames}</p> : null}
             </div>
           ) : null}
@@ -866,7 +843,10 @@ export function PainelEvolucao({
                 );
               })}
               {estado.documentos.length === 0 ? (
-                <div className="text-xs opacity-70">Nenhum documento anterior. Receita, atestado e exame saem pelos botões abaixo.</div>
+                <div className="bms-ficha-cartao">
+                  <h2 className="bms-ficha-titulo">Nada emitido ainda</h2>
+                  <p className="bms-ficha-nota">Aqui aparecem receitas, atestados e exames já entregues a este paciente. Se foi outro médico, o cartão diz isso. Para emitir agora, use os botões abaixo.</p>
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -880,6 +860,59 @@ export function PainelEvolucao({
           {aba === "conduta" ? (
             <div className="bms-ficha-cartao space-y-3">
               <h2 className="bms-ficha-titulo">Conduta desta consulta</h2>
+              {!concluida ? (
+                <div className="space-y-2">
+                  <p className="bms-ficha-nota">Texto pronto: a conduta que você guarda na sua conta para usar de novo. Não é receita, atestado nem exame.</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={modeloSel}
+                      onChange={(e) => setModeloSel(e.target.value)}
+                      className="max-w-[180px] rounded-full border bg-background px-3 py-1.5 text-xs"
+                      aria-label="Texto pronto salvo"
+                    >
+                      <option value="">Nenhum salvo</option>
+                      {modelos.map((m) => (
+                        <option key={m.id} value={m.id}>{m.nome}</option>
+                      ))}
+                    </select>
+                    <button type="button" onClick={aplicarModeloSelecionado} disabled={!modeloSel || !podeMexerModelos}
+                      className="rounded-full border px-3 py-1.5 text-xs font-bold disabled:opacity-50">
+                      Usar
+                    </button>
+                    <button type="button" onClick={() => void excluirModeloSelecionado()} disabled={!modeloSel || enviandoModelo}
+                      className="rounded-full border p-1.5 disabled:opacity-50" aria-label="Apagar texto pronto">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button type="button" onClick={() => setSalvandoModelo((v) => !v)} disabled={!podeMexerModelos}
+                      className="rounded-full border px-3 py-1.5 text-xs font-bold disabled:opacity-50">
+                      <Bookmark className="mr-1 inline h-3.5 w-3.5" /> Guardar este texto
+                    </button>
+                  </div>
+                  {salvandoModelo ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={nomeModelo}
+                        onChange={(e) => setNomeModelo(e.target.value)}
+                        maxLength={60}
+                        placeholder="Nome, ex.: retorno de rinite"
+                        className="flex-1 rounded-full border bg-background px-3 py-1.5 text-xs"
+                        aria-label="Nome do texto pronto"
+                      />
+                      <button type="button" onClick={() => void salvarComoModelo()} disabled={enviandoModelo}
+                        className="rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50">
+                        {enviandoModelo ? "Salvando…" : "Salvar"}
+                      </button>
+                      <button type="button" onClick={() => { setSalvandoModelo(false); setNomeModelo(""); }}
+                        className="rounded-full border px-3 py-1.5 text-xs">
+                        Cancelar
+                      </button>
+                    </div>
+                  ) : null}
+                  {modelosNaConta ? null : (
+                    <p className="bms-ficha-nota">Sem conexão com a conta agora: o que você guardar pode não subir.</p>
+                  )}
+                </div>
+              ) : null}
               {podeEditar ? (
                 <div className="flex justify-end">
                   <BotaoDitado onTexto={anexarDitado} rotuloParado="Ditar" />

@@ -36,8 +36,8 @@ export function SheetMedico({
   /** Fica acima da folha de evolução (z-60). */
   acima?: boolean;
 }) {
-  // Arrastar para baixo pela alça/cabeçalho fecha a folha (mesmo gesto das
-  // folhas do paciente). O conteúdo só arrasta se estiver rolado no topo.
+  // Arrastar para baixo pela alça ou pelo título fecha a folha. O miolo
+  // rola à parte: se o puxão nascer na área que rola, o celular engole o gesto.
   const painelRef = useRef<HTMLDivElement>(null);
   useArrastarFechar(painelRef, onFechar, podeFecharArrastando, aberto);
   return (
@@ -52,11 +52,13 @@ export function SheetMedico({
       overlay="bg-black/70 bm-sheet-fundo"
       camada={acima ? "z-[80]" : "z-50"}
     >
-      <div ref={painelRef} className={`bm-sheet ${className} ${poppins.variable} max-h-[88dvh] overflow-y-auto bp-coluna px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]`}>
-        <div data-arrastar className="-mx-5 -mt-3 px-5 pt-3 pb-3 touch-none md:hidden">
+      {/* A alça fica FORA da área que rola. No celular, rolagem e puxão no
+          mesmo elemento: o navegador come o gesto e a folha não fecha. */}
+      <div ref={painelRef} className={`bm-sheet ${className} ${poppins.variable} flex max-h-[88dvh] flex-col overflow-hidden`}>
+        <div data-arrastar className="touch-none px-5 pt-3 pb-2 md:hidden">
           <div className="mx-auto h-1.5 w-12 rounded-full bg-bion-ink/20 dark:bg-white/25" aria-hidden />
         </div>
-        <div data-arrastar className="flex items-start justify-between gap-3 mb-4">
+        <div data-arrastar className="mb-1 flex touch-none items-start justify-between gap-3 px-5 pb-3">
           <div className="min-w-0">
             <h2 className="text-[20px] font-medium leading-tight">{titulo}</h2>
             {subtitulo ? <p className="text-sm text-bion-ink/75 dark:text-bion-paper/75 mt-0.5">{subtitulo}</p> : null}
@@ -70,7 +72,9 @@ export function SheetMedico({
             <X className="w-5 h-5" />
           </button>
         </div>
-        {children}
+        <div className="bp-coluna min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+          {children}
+        </div>
       </div>
     </ModalBion>
   );
