@@ -308,10 +308,27 @@ export function referenciaCliente(e: Pick<EntradaSessao, "consultaId" | "pagamen
   return `pagamento:${e.pagamentoId ?? ""}`;
 }
 
-/** O Pagamento achado pelo metadata é o da sessão? (confere o client_reference_id) */
+/**
+ * O Pagamento achado é o da sessão? Confere o client_reference_id.
+ * Referência vazia NÃO confere: quem cobra na própria conta Stripe pode
+ * omitir esse campo. Sem ela, a confirmação só vale pelo id da sessão
+ * que a BION gravou (podeConfirmarPelaSessao).
+ */
 export function referenciaConfere(ref: string | null | undefined, p: { id: string; consultaId: string | null }): boolean {
-  if (!ref) return true;
-  return p.consultaId ? ref === p.consultaId : ref === `pagamento:${p.id}`;
+  const r = ref?.trim();
+  if (!r) return false;
+  return p.consultaId ? r === p.consultaId : r === `pagamento:${p.id}`;
+}
+
+/**
+ * A sessão do aviso é a que a BION abriu? O id (cs_…) só existe no banco
+ * depois do nosso checkout. Uma sessão criada na conta do médico, mesmo
+ * com o mesmo valor e o id interno da cobrança, não passa.
+ */
+export function podeConfirmarPelaSessao(sessaoId: string | null | undefined, idGravado: string | null | undefined): boolean {
+  const id = sessaoId?.trim();
+  const gravado = idGravado?.trim();
+  return !!id && !!gravado && id === gravado;
 }
 
 /** Remarcação com multa da sessão (metadata.tipo "multa"), ou null. */

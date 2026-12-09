@@ -12,7 +12,7 @@ import { gatewayCheckout } from "@/lib/server/gateway-pagamento";
 import { cobrarTaxasChargebackPlataforma, devolverFeeChargeback, registrarDisputaStripe, transferirFalhaBion } from "@/lib/server/chargeback";
 import { liberarEvento, reivindicarEvento, registrarEventoReembolsoStripe, stripe } from "@/lib/server/stripe";
 import { chavesStripeBloqueadas, eventoDoModoCerto } from "@/lib/stripe-modo";
-import { acaoDoEvento, moedaCheckout, moedaConfere, multaDaSessao, referenciaConfere, valorConfere } from "@/lib/stripe-checkout-logica";
+import { acaoDoEvento, moedaCheckout, moedaConfere, multaDaSessao, podeConfirmarPelaSessao, referenciaConfere, sessaoDaMulta, valorConfere } from "@/lib/stripe-checkout-logica";
 
 /**
  * Webhook do Stripe (checkout do paciente).
@@ -217,15 +217,18 @@ async function gravarTaxaSeVazia(pagamentoId: string, taxaCentavos: number, char
 }
 
 async function acharPagamento(s: Stripe.Checkout.Session) {
-  const id = s.metadata?.pagamentoId;
-  if (id) {
-    const p = await db.pagamento.findUnique({ where: { id }, select: { id: true, consultaId: true, valor: true } });
-    if (p && referenciaConfere(s.client_reference_id, p)) return p;
-  }
-  return db.pagamento.findUnique({
+  // Só a sessão que o checkout da BION gravou. Metadata (pagamentoId) e
+  // referência vazia não bastam: um médico com conta conectada consegue
+  // abrir outra sessão, no Stripe dele, com esses campos.
+  if (!s.id) return null;
+  const p = await db.pagamento.findUnique({
     where: { stripeCheckoutSessionId: s.id },
     select: { id: true, consultaId: true, valor: true },
   });
+  if (!p) return null;
+  if (s.metadata?.pagamentoId && s.metadata.pagamentoId !== p.id) return null;
+  if (s.client_reference_id && !referenciaConfere(s.client_reference_id, p)) return null;
+  return p;
 }
 
 async function confirmar(
@@ -253,8 +256,9 @@ async function confirmar(
       /* sem taxa agora; o pagamento confirma do mesmo jeito */
     }
   }
-  // Nunca grava null por cima de um id ou taxa já preenchidos (lerCobranca pode falhar).
-  await db.pagamento.updateMany({ where: { id: pagamento.id, stripeCheckoutSessionId: null }, data: { stripeCheckoutSessionId: s.id } });
+  // A sessão já é a gravada pelo checkout (acharPagamento). Não se
+  // escreve aqui o id que veio no aviso: isso amarraria uma sessão
+  // aberta fora da BION a uma cobrança pendente.
   if (paymentIntentId) {
     await db.pagamento.updateMany({ where: { id: pagamento.id, stripePaymentIntentId: null }, data: { stripePaymentIntentId: paymentIntentId } });
   }
@@ -324,8 +328,17 @@ async function efeitosDaCobranca(pagamentoId: string, consultaId: string | null)
 
 /** Multa da remarcação (sem Pagamento): confirma ou falha a RemarcacaoPendente. */
 async function processarMulta(s: Stripe.Checkout.Session, acao: "confirmar" | "falhar" | "expirar", remarcacaoId: string, conta: string | null = null) {
-  const r = await db.remarcacaoPendente.findUnique({ where: { id: remarcacaoId }, select: { id: true, consultaId: true, multaCentavos: true } });
-  if (!r || (s.client_reference_id && s.client_reference_id !== `multa:${r.id}`)) {
+  const r = await db.remarcacaoPendente.findUnique({
+    where: { id: remarcacaoId },
+    select: { id: true, consultaId: true, multaCentavos: true, gatewayRef: true },
+  });
+  const pi = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id ?? null;
+  // A sessão aberta pela BION fica em gatewayRef ("stripe_cs:…") até a
+  // aprovação, que troca por "stripe_pi:…". Reentrega do mesmo aviso ainda
+  // confere. Outra sessão, mesmo com o id da remarcação no metadata, não.
+  const sessaoNossa = podeConfirmarPelaSessao(s.id, sessaoDaMulta(r?.gatewayRef));
+  const mesmoAviso = !!pi && r?.gatewayRef === `stripe_pi:${pi}`;
+  if (!r || (!sessaoNossa && !mesmoAviso) || (s.client_reference_id && s.client_reference_id !== `multa:${r.id}`)) {
     await registrarAudit(null, {
       acao: "STRIPE_PAGAMENTO_NAO_ENCONTRADO",
       categoria: "pagamento",
@@ -360,8 +373,6 @@ async function processarMulta(s: Stripe.Checkout.Session, acao: "confirmar" | "f
     });
     return { acao: "confirmar", confirmado: false };
   }
-  // Guarda o PaymentIntent como referência da multa (para devolução, se houver).
-  const pi = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id ?? null;
   // Fonte da verdade: o evento pago. event.account = multa na conta do médico
   // (fora do repasse PIX); null = plataforma (limpa marca de sessão abandonada).
   await gravarContaMedicoDaCobranca({ remarcacaoId: r.id }, conta);
