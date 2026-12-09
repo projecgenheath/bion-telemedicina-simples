@@ -1,30 +1,48 @@
 "use client";
 
+import { ROTULOS_ANAMNESE } from "@/components/bion/consulta/rotulos-anamnese";
 import { AVISO_DADOS_PESSOAIS_IA } from "@/lib/consentimento-ia";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  arquivoParaEnvio,
+  atalhosVisiveis,
+  linhasPerfilTriagem,
+  perguntaVisivel,
+  type LinhaPerfilTriagem,
+} from "@/lib/triagem-cartoes";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useVoltarFecha } from "./useVoltarFecha";
 import { useFocoDialogo } from "./useFocoDialogo";
-import { ArrowLeft, ArrowRight, Check, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { useBion } from "@/lib/bion-store";
 import { ETAPAS_ANAMNESE, type RespostaAnamnese } from "./chat-bion-types";
 import { AvisoTriagemSemIA, ConsentimentoIA } from "./ConsentimentoIA";
 import { acaoRodapeTriagem } from "./triagem-rodape";
 
-const ATALHOS: Record<string, string[]> = {
-  identificacao: ["Está certo", "Preciso atualizar peso", "Preciso atualizar telefone"],
-  queixa: ["Dor", "Cansaço", "Falta de ar", "Check-up"],
-  historia: ["Começou hoje", "Há alguns dias", "Há semanas"],
-  sistemas: ["Nada além disso", "Também febre", "Também náusea"],
-  antecedentes: ["Nenhuma doença", "Hipertensão", "Diabetes"],
-  familia: ["Nada relevante", "Coração na família", "Diabetes na família"],
-  habitos: ["Não fumo nem bebo", "Fumo", "Bebo socialmente"],
-  gineco: ["Não se aplica", "Ciclo regular", "Gestante"],
-  psicossocial: ["Durmo bem", "Ando ansioso", "Durmo mal"],
-  medicamentos: ["Não tomo nada", "Uso contínuo", "Alérgico a remédio"],
-  documentos: ["Não tenho exame agora", "Vou enviar depois"],
-  fechamento: ["Pode enviar ao médico", "Quero revisar"],
-};
+const DOENCA_NO_PERFIL = new Set(["Alergias", "Doenças no perfil"]);
+
+function linhasDoCard(id: string, linhas: LinhaPerfilTriagem[]): LinhaPerfilTriagem[] {
+  if (id === "identificacao") return linhas.filter((l) => !DOENCA_NO_PERFIL.has(l.rotulo) && l.rotulo !== "Medicamentos no perfil");
+  if (id === "antecedentes") return linhas.filter((l) => DOENCA_NO_PERFIL.has(l.rotulo));
+  if (id === "medicamentos") return linhas.filter((l) => l.rotulo === "Medicamentos no perfil");
+  if (id === "fechamento") return linhas;
+  return [];
+}
+
+/** A API exige extensão conhecida. Foto sem nome ganha .jpg; as outras ficam. */
+function arquivoNomeado(bruto: File): File {
+  const base = arquivoParaEnvio(bruto);
+  const nome = base.name.trim() || "exame";
+  if (/\.(pdf|jpe?g|png|heic|webp)$/i.test(nome)) return base.name === nome ? base : new File([base], nome, { type: base.type });
+  const porTipo: Record<string, string> = {
+    "application/pdf": "pdf",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/heic": "heic",
+    "image/heif": "heic",
+  };
+  return new File([base], `${nome}.${porTipo[base.type] ?? "jpg"}`, { type: base.type || "image/jpeg" });
+}
 
 const DICAS: Record<string, string> = {
   identificacao: "Os dados do seu perfil estão certos?",
@@ -54,8 +72,10 @@ export function TriagemSlides({
   quando: string;
   onFechar: () => void;
 }) {
-  const { aplicarDelta, pularAnamnese, concluirAnamnese, anamneses } = useBion();
+  const { aplicarDelta, pularAnamnese, concluirAnamnese, anamneses, pacientePerfil, sessao, registrarDocAnamnese } = useBion();
   const faixaRef = useRef<HTMLDivElement>(null);
+  const fotoRef = useRef<HTMLInputElement>(null);
+  const arquivoRef = useRef<HTMLInputElement>(null);
   const gesto = useRef<{ x: number; y: number } | null>(null);
   const [indice, setIndice] = useState(0);
   const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
@@ -74,6 +94,9 @@ export function TriagemSlides({
   // era ignorado em silêncio e a triagem abria "vazia" sem explicação).
   const [erroAbertura, setErroAbertura] = useState(false);
   const [tentativaAbertura, setTentativaAbertura] = useState(0);
+  const [anexando, setAnexando] = useState(false);
+  const [fotos, setFotos] = useState<string[]>([]);
+  const linhasPerfil = useMemo(() => linhasPerfilTriagem(pacientePerfil), [pacientePerfil]);
 
   const idxServidor = Math.max(0, ETAPAS_ANAMNESE.findIndex((e) => e.id === etapaServidor));
 
@@ -148,9 +171,9 @@ export function TriagemSlides({
 
   }, [consultaId, tentativaAbertura]);
 
-  const enviar = async (texto: string) => {
+  const enviar = async (texto: string): Promise<boolean> => {
     const t = texto.trim();
-    if (!t || enviando || pronta) return;
+    if (!t || enviando || pronta) return false;
     const etapaAtual = ETAPAS_ANAMNESE[idxServidor]?.id ?? etapaServidor;
     setEnviando(true);
     try {
@@ -167,11 +190,64 @@ export function TriagemSlides({
       setRespondidos((r) => ({ ...r, [etapaAtual]: t }));
       setRascunhos((r) => ({ ...r, [etapaAtual]: "" }));
       aplicarRespostaApi(json);
+      return true;
     } catch {
       toast.error("Não enviei essa resposta. Ela continua no campo para tentar de novo.");
+      return false;
     } finally {
       setEnviando(false);
     }
+  };
+
+  // A revisão não precisa de uma frase falsa: o que vai ao médico já está
+  // na tela. Se a pessoa escreveu um acréscimo, ele entra antes do envio.
+  const enviarFechamento = async (texto: string) => {
+    if (enviando || anexando) return;
+    const t = texto.trim();
+    if (t) {
+      const ok = await enviar(t);
+      if (!ok) return;
+    }
+    await concluir();
+  };
+
+  const anexarExame = async (bruto: File) => {
+    if (anexando || enviando || pronta) return;
+    const arquivo = arquivoNomeado(bruto);
+    setAnexando(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", arquivo);
+      fd.append("nome", arquivo.name);
+      fd.append("tipo", "exame");
+      fd.append("consulta", "Triagem");
+      if (sessao.id) fd.append("pacienteId", sessao.id);
+      fd.append("consultaId", consultaId);
+      const res = await fetch("/api/arquivos", { method: "POST", body: fd, credentials: "include" });
+      const json = (await res.json().catch(() => ({}))) as { erro?: string };
+      if (!res.ok) {
+        toast.error(json.erro || "Não consegui anexar o exame. Ele não foi para esta consulta.");
+        return;
+      }
+      registrarDocAnamnese(consultaId, {
+        nome: arquivo.name,
+        tipo: "exame",
+        exameImportado: false,
+      });
+      setFotos((lista) => [...lista, arquivo.name]);
+      const nota = (rascunhos.documentos ?? "").trim();
+      await enviar(nota || "Pronto, enviei a foto do exame.");
+    } catch {
+      toast.error("Não consegui anexar o exame. Ele não foi para esta consulta.");
+    } finally {
+      setAnexando(false);
+    }
+  };
+
+  const aoEscolherArquivo = (e: ChangeEvent<HTMLInputElement>) => {
+    const arquivo = e.target.files?.[0];
+    e.target.value = "";
+    if (arquivo) void anexarExame(arquivo);
   };
 
   const concluir = async () => {
@@ -284,6 +360,9 @@ export function TriagemSlides({
         </div>
       )}
 
+      <input ref={fotoRef} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Tirar foto do exame" onChange={aoEscolherArquivo} />
+      <input ref={arquivoRef} type="file" accept="image/*,application/pdf" className="sr-only" aria-label="Escolher arquivo do exame" onChange={aoEscolherArquivo} />
+
       <div
         ref={faixaRef}
         className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden snap-x snap-mandatory flex gap-3 px-4 pb-4 touch-pan-x"
@@ -332,18 +411,56 @@ export function TriagemSlides({
             <p className="text-[17px] font-semibold leading-snug">
               {pronta && i === ETAPAS_ANAMNESE.length - 1
                 ? "Tudo certo. Envie ao médico quando quiser."
-                : DICAS[item.id]}
+                : (perguntaVisivel(item.id, pacientePerfil) ?? DICAS[item.id])}
             </p>
+            {linhasDoCard(item.id, linhasPerfil).length ? (
+              <dl className="mt-3 space-y-1.5">
+                {linhasDoCard(item.id, linhasPerfil).map((linha) => (
+                  <div key={linha.rotulo} className="flex items-baseline justify-between gap-3 text-sm">
+                    <dt className="bpp-sheet-suave">{linha.rotulo}</dt>
+                    <dd className="text-right font-semibold">{linha.valor}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+            {item.id === "fechamento"
+              ? ETAPAS_ANAMNESE.filter((e) => e.id !== "fechamento" && respondidos[e.id]).map((e) => (
+                  <p key={e.id} className="mt-2 text-sm">
+                    <span className="bpp-sheet-suave">{ROTULOS_ANAMNESE[e.id] ?? e.rotulo}: </span>
+                    <span className="font-semibold">{respondidos[e.id]}</span>
+                  </p>
+                ))
+              : null}
+            {item.id === "fechamento" && fotos.length ? (
+              <p className="mt-2 text-sm">
+                <span className="bpp-sheet-suave">Exame nesta consulta: </span>
+                <span className="font-semibold">{fotos.join(", ")}</span>
+              </p>
+            ) : null}
+            {item.id === "fechamento" && !linhasPerfil.length && !ETAPAS_ANAMNESE.some((e) => e.id !== "fechamento" && respondidos[e.id]) && !fotos.length ? (
+              <p className="mt-3 text-sm bpp-sheet-suave">Ainda não há respostas salvas nesta triagem.</p>
+            ) : null}
+            {item.id === "documentos" && fotos.length ? <p className="mt-3 text-sm font-semibold">Nesta consulta: {fotos.join(", ")}</p> : null}
             {respondidos[item.id] ? <p className="mt-3 text-sm bpp-sheet-suave">Você: {respondidos[item.id]}</p> : null}
 
             {i === idxServidor && !pronta ? (
               <>
+                {item.id === "documentos" ? (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" disabled={anexando || enviando} onClick={() => fotoRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold bpp-sheet-chip border bpp-sheet-borda disabled:opacity-40">
+                      <Camera className="w-3.5 h-3.5" /> {anexando ? "Enviando foto…" : "Tirar foto"}
+                    </button>
+                    <button type="button" disabled={anexando || enviando} onClick={() => arquivoRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold bpp-sheet-chip border bpp-sheet-borda disabled:opacity-40">
+                      <ImagePlus className="w-3.5 h-3.5" /> Escolher arquivo
+                    </button>
+                  </div>
+                ) : null}
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {(ATALHOS[item.id] ?? []).map((atalho) => (
+                  {atalhosVisiveis(item.id, pacientePerfil).map((atalho) => (
                     <button
                       key={atalho}
                       type="button"
-                      disabled={enviando}
+                      disabled={enviando || anexando}
                       onClick={() => void enviar(atalho)}
                       className="rounded-full px-3 py-2 text-xs font-semibold bpp-sheet-chip border bpp-sheet-borda"
                     >
@@ -360,7 +477,7 @@ export function TriagemSlides({
                   onChange={(e) => setRascunhos((r) => ({ ...r, [item.id]: e.target.value }))}
                   rows={3}
                   aria-label="Sua resposta"
-                  placeholder="Escreva sua resposta aqui…"
+                  placeholder={item.id === "fechamento" ? "Se quiser, acrescente algo antes de enviar…" : "Escreva sua resposta aqui…"}
                   className="mt-2 w-full min-h-24 shrink-0 rounded-2xl border bpp-sheet-borda p-3 text-sm bpp-sheet-campo"
                 />
               </>
@@ -374,6 +491,10 @@ export function TriagemSlides({
                 <button type="button" onClick={() => void concluir()} disabled={enviando || abrindo} className="flex-1 rounded-2xl py-3 text-sm font-bold bp2-triagem-enviar disabled:opacity-50">
                   {enviando ? "Enviando…" : "Enviar ao médico"}
                 </button>
+              ) : acaoRodape === "continuar" && item.id === "fechamento" ? (
+                <button type="button" onClick={() => void enviarFechamento(rascunhos[item.id] ?? "")} disabled={enviando || abrindo || anexando} className="flex-1 rounded-2xl py-3 text-sm font-bold bp2-triagem-enviar disabled:opacity-50">
+                  {enviando ? "Enviando…" : "Enviar ao médico"}
+                </button>
               ) : acaoRodape === "continuar" ? (
                 <>
                   {/* G-12: "Pular" mandava "Pode pular esta etapa." como
@@ -381,11 +502,11 @@ export function TriagemSlides({
                       fala do sistema, não responde nada. "Não sei informar" é
                       o que a pessoa quer dizer ao pular e é a mesma frase do
                       motor da anamnese para registrar "não informado". */}
-                  <button type="button" onClick={() => void enviar("Não sei informar")} className="text-xs font-semibold bpp-sheet-suave px-2">
+                  <button type="button" onClick={() => void enviar("Não sei informar")} disabled={anexando} className="text-xs font-semibold bpp-sheet-suave px-2">
                     Pular
                   </button>
-                  <button type="button" disabled={enviando || abrindo || !(rascunhos[item.id] ?? "").trim()} onClick={() => void enviar(rascunhos[item.id] ?? "")} className="flex-1 rounded-2xl py-3 text-sm font-bold bpp-sheet-primario disabled:opacity-40">
-                    {enviando ? "Enviando…" : "Continuar"}
+                  <button type="button" disabled={enviando || abrindo || anexando || !(rascunhos[item.id] ?? "").trim()} onClick={() => void enviar(rascunhos[item.id] ?? "")} className="flex-1 rounded-2xl py-3 text-sm font-bold bpp-sheet-primario disabled:opacity-40">
+                    {enviando || anexando ? "Enviando…" : "Continuar"}
                   </button>
                 </>
               ) : (

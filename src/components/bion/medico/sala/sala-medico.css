@@ -218,6 +218,24 @@
   .bms-trava .bms-trava-acao:active { transform: none; }
 }
 
+/* Folha da evolução: de baixo no celular, ao lado em tela larga.
+   Sete seções não cabem no pill da ficha (três abas), então rolam. */
+.bms-evo.bms-ficha {
+  height: auto;
+  max-height: 88dvh;
+  min-height: 0;
+  background: var(--bms-fundo, #eff3f4);
+  color: var(--bms-texto, #242424);
+  font-family: var(--bm-fonte), ui-sans-serif, system-ui, sans-serif;
+}
+.dark .bms-evo.bms-ficha { background: #0e1013; color: #f4f6f8; }
+.bms-evo svg.lucide { stroke-width: 1.75; }
+@media (min-width: 1024px) {
+  .bms-evo.bms-ficha { height: 100%; max-height: none; }
+}
+.bms-evo-abas.bms-ficha-abas { overflow-x: auto; border-radius: 16px; }
+.bms-evo-abas .bms-ficha-aba { flex: 0 0 auto; padding-inline: 12px; }
+
 /* Painel da sala no desenho da ficha (Conversa, Triagem, Ficha). */
 .bms-ficha { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--bms-fundo); color: var(--bms-texto); }
 .dark .bms .bms-ficha { background: #0e1013; color: #f4f6f8; }
