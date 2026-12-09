@@ -221,9 +221,10 @@
 /* Folha da evolução: de baixo no celular, ao lado em tela larga.
    Sete seções não cabem no pill da ficha (três abas), então rolam. */
 .bms-evo.bms-ficha {
-  height: auto;
+  height: 88dvh;
   max-height: 88dvh;
   min-height: 0;
+  overflow: hidden;
   background: var(--bms-fundo, #eff3f4);
   color: var(--bms-texto, #242424);
   font-family: var(--bm-fonte), ui-sans-serif, system-ui, sans-serif;
