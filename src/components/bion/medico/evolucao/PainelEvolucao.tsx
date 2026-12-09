@@ -23,6 +23,7 @@ import {
 import { useModelosEvolucaoConta } from "../useAtalhosConta";
 import { lerHistoricoClinico, type ItemHistoricoClinico } from "../historico-outros";
 import { AvisoConsentimentoHistorico, CartaoHistoricoClinico } from "../cartao-historico-clinico";
+import { EmitirDocumentoSheet, type TipoEmissao } from "../sheets/EmitirDocumentoSheet";
 
 /**
  * Painel da Evolução do médico. Folha no mesmo visual da ficha da sala:
@@ -97,12 +98,12 @@ type Estado = {
 type AbaPainel = Secao | "historico" | "documentos";
 
 const ABAS: { id: AbaPainel; rotulo: string }[] = [
+  { id: "conduta", rotulo: "Conduta" },
   { id: "dados", rotulo: "Dados" },
   { id: "triagem", rotulo: "Triagem" },
   { id: "exames", rotulo: "Exames" },
   { id: "documentos", rotulo: "Documentos" },
   { id: "medicamentos", rotulo: "Medicamentos" },
-  { id: "conduta", rotulo: "Conduta" },
   { id: "historico", rotulo: "Histórico" },
 ];
 
@@ -199,7 +200,9 @@ export function PainelEvolucao({
   // documentos listados pela API — a API da evolução devolve só os
   // metadados; sem o documento completo no store, a linha fica sem botão
   // (nunca um botão que não funciona).
-  const { documentos: documentosStore, sessao } = useBion();
+  const { documentos: documentosStore, sessao, consultas } = useBion();
+  const pacienteId = consultas.find((c) => c.id === consultaId)?.pacienteId ?? "";
+  const [emitirTipo, setEmitirTipo] = useState<TipoEmissao | null>(null);
   const documentoCompletoPorId = useMemo(
     () => new Map(documentosStore.map((d) => [d.id, d])),
     [documentosStore],
@@ -818,7 +821,7 @@ export function PainelEvolucao({
                   </div>
                 );
               })}
-              {estado.exames.length === 0 ? <div className="text-xs opacity-70">Nenhum exame.</div> : null}
+              {estado.exames.length === 0 ? <div className="text-xs opacity-70">Nenhum exame enviado pelo paciente. Para pedir um, use Exame aqui embaixo.</div> : null}
               {textos.exames.trim() ? <p className="bms-ficha-nota">Anotação salva: {textos.exames}</p> : null}
             </div>
           ) : null}
@@ -863,7 +866,7 @@ export function PainelEvolucao({
                 );
               })}
               {estado.documentos.length === 0 ? (
-                <div className="text-xs opacity-70">Nenhum documento anterior.</div>
+                <div className="text-xs opacity-70">Nenhum documento anterior. Receita, atestado e exame saem pelos botões abaixo.</div>
               ) : null}
             </div>
           ) : null}
@@ -935,6 +938,29 @@ export function PainelEvolucao({
                 antes de concluir.
               </p>
             ) : null}
+            <div className="grid grid-cols-4 gap-1 p-1 mb-3 rounded-2xl bg-black/5 dark:bg-white/10" role="group" aria-label="Emitir para o paciente">
+              {([
+                ["receita", "Receita"],
+                ["atestado", "Atestado"],
+                ["exame_solicitado", "Exame"],
+                ["arquivo", "Arquivo"],
+              ] as const).map(([id, rotulo]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    if (!pacienteId) {
+                      toast.error("Não achei o paciente desta consulta.");
+                      return;
+                    }
+                    setEmitirTipo(id);
+                  }}
+                  className="rounded-xl py-2 text-xs font-semibold"
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
             <button type="button" onClick={() => void concluir()} disabled={concluindo || erroCarga}
               className="w-full rounded-full bg-primary text-primary-foreground py-3 font-bold flex items-center justify-center gap-2 disabled:opacity-50">
               <Check className="w-4 h-4" /> {concluindo ? "Concluindo…" : "Concluir evolução"}
@@ -942,6 +968,16 @@ export function PainelEvolucao({
           </footer>
         ) : null}
       </aside>
+      {emitirTipo && pacienteId ? (
+        <EmitirDocumentoSheet
+          onFechar={() => setEmitirTipo(null)}
+          pacienteId={pacienteId}
+          pacienteNome={estado?.paciente.nome ?? "Paciente"}
+          consultaId={consultaId}
+          inicial={emitirTipo}
+          acima
+        />
+      ) : null}
     </>
   );
 }

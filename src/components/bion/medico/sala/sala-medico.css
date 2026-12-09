@@ -230,6 +230,21 @@
   font-family: var(--bm-fonte), ui-sans-serif, system-ui, sans-serif;
 }
 .dark .bms-evo.bms-ficha { background: #0e1013; color: #f4f6f8; }
+/* A folha da evolução não está dentro de .bms. Sem estas regras o cartão
+   fica branco e o texto herda #f4f6f8: a conduta some. */
+.dark .bms-evo .bms-ficha-abas { background: rgba(255, 255, 255, 0.08); }
+.dark .bms-evo .bms-ficha-cartao { background: #171b21; border-color: rgba(255, 255, 255, 0.08); }
+.dark .bms-evo .bms-ficha-cartao textarea,
+.dark .bms-evo .bms-ficha-linha input {
+  background: #12151a;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f4f6f8;
+}
+.dark .bms-evo .bms-ficha-cartao textarea::placeholder,
+.dark .bms-evo .bms-ficha-linha input::placeholder { color: #b6bcc6; opacity: 1; }
+.dark .bms-evo .bms-ficha-titulo,
+.dark .bms-evo .bms-ficha-rotulo { color: #9dbcf7; }
+.dark .bms-evo .bms-ficha-nota { color: #b6bcc6; }
 .bms-evo svg.lucide { stroke-width: 1.75; }
 @media (min-width: 1024px) {
   .bms-evo.bms-ficha { height: 100%; max-height: none; }
