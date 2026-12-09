@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { conectadoSemMidiaRemota, textoForaDaJanela, textoSemMidiaRemota } from "@/lib/teleconsulta-logica";
 import { AlertaMidia } from "@/components/bion/consulta/AlertaMidia";
-import { ConsultaPainelLateral } from "@/components/bion/consulta/PainelLateral";
+import { PainelSalaMedico, type AbaSalaMedico } from "@/components/bion/consulta/PainelSalaMedico";
 import { ModalBion } from "@/components/bion/ModalBion";
 import type { SalaConsulta } from "@/components/bion/consulta/useSalaConsulta";
 import { poppins } from "../inicio/fonte-medico";
@@ -60,8 +60,9 @@ export function SalaMedicoTela({
 }) {
   const { tele, salaForaDaJanela } = sala;
   const painelRef = useRef<HTMLDivElement>(null);
+  const [abaPainel, setAbaPainel] = useState<AbaSalaMedico>("conversa");
   const abrirChat = () => {
-    sala.setAba("chat");
+    setAbaPainel("conversa");
     // Celular: o painel fica abaixo do vídeo — leva o médico até ele.
     painelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -126,28 +127,7 @@ export function SalaMedicoTela({
       </main>
 
       <div ref={painelRef} className="bms-painel">
-        <ConsultaPainelLateral
-          role="medico"
-          aba={sala.aba}
-          setAba={sala.setAba}
-          anamneseAtual={sala.anamneseAtual}
-          contraparteNome={sala.contraparteNome}
-          sessaoNome={sala.sessao.nome}
-          dadosPaciente={sala.dadosPaciente}
-          resumoClinico={sala.resumoClinico}
-          motivoConsulta={sala.consultaAtual?.motivoConsulta}
-          anotacoes={sala.anotacoes}
-          setAnotacoes={sala.setAnotacoes}
-          resumoStatus={sala.resumoStatus}
-          onTentarSalvarResumo={sala.tentarSalvarResumoDeNovo}
-          arquivos={sala.arquivos}
-          chatMsgs={tele.chat}
-          chatInput={sala.chatInput}
-          setChatInput={sala.setChatInput}
-          enviarChat={sala.enviarChat}
-          onAnexarExame={() => sala.fileRef.current?.click()}
-          inserirModeloResumo={sala.inserirModeloResumo}
-        />
+        <PainelSalaMedico sala={sala} aba={abaPainel} setAba={setAbaPainel} />
       </div>
 
       {children}

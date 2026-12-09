@@ -48,6 +48,8 @@ export type ConsultaPainelLateralProps = {
   onAnexarExame: () => void;
   /** Insere o modelo estruturado de evolução (sem conteúdo clínico). */
   inserirModeloResumo: () => void;
+  /** Folha de mensagens da chamada do paciente: só o chat. */
+  soMensagens?: boolean;
 };
 
 export function ConsultaPainelLateral({
@@ -71,6 +73,7 @@ export function ConsultaPainelLateral({
   enviarChat,
   onAnexarExame,
   inserirModeloResumo,
+  soMensagens = false,
 }: ConsultaPainelLateralProps) {
   const [baixandoId, setBaixandoId] = useState<string | null>(null);
 
@@ -100,6 +103,50 @@ export function ConsultaPainelLateral({
       setBaixandoId(null);
     }
   };
+
+  if (soMensagens) {
+    return (
+      <div className="bpc-so-chat flex flex-col h-full min-h-0">
+        <div className="flex-1 space-y-3 overflow-y-auto p-3">
+          {chatMsgs.map((m) => (
+            <div
+              key={m.id}
+              className={`p-3 rounded-2xl text-xs space-y-1 ${
+                m.minha ? "bg-white/10" : "bg-primary/20 border border-primary/30"
+              }`}
+            >
+              <div className="flex justify-between font-bold text-slate-300 text-xs">
+                <span>{m.minha ? "Você" : contraparteNome}</span>
+                <span>{m.hora}</span>
+              </div>
+              <p className="text-white leading-relaxed">{m.texto}</p>
+            </div>
+          ))}
+          {chatMsgs.length === 0 && (
+            <p className="text-slate-300 text-center py-6 text-xs">Nenhuma mensagem ainda.</p>
+          )}
+        </div>
+        <form
+          className="flex gap-2 p-3 border-t border-white/10"
+          onSubmit={(e) => {
+            e.preventDefault();
+            enviarChat();
+          }}
+        >
+          <input
+            aria-label="Escreva uma mensagem"
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            placeholder="Escreva uma mensagem"
+            className="flex-1 px-3 py-2 rounded-full bg-white/10 border border-white/10 text-xs text-white outline-none focus:border-primary"
+          />
+          <button type="submit" aria-label="Enviar mensagem" className="px-3 py-2 rounded-full bg-primary text-primary-foreground font-bold">
+            <Send className="w-3.5 h-3.5" />
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   // Painel Lateral — abaixo do vídeo no celular, ao lado no desktop
   return (
