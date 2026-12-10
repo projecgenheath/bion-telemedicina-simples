@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { useBion } from "@/lib/bion-store";
 import { destinoDepoisDeEntrar } from "@/lib/agendar-publico";
 import { validarSenhaForte } from "@/lib/senha-forte";
 import { AvisoErro, BotaoPrincipal, Campo, EntradaSenha, Etiqueta, MolduraAcesso, propsCampo } from "./ui";
@@ -14,6 +15,7 @@ import { AvisoErro, BotaoPrincipal, Campo, EntradaSenha, Etiqueta, MolduraAcesso
  */
 export function TelaRedefinirSenha() {
   const router = useRouter();
+  const { sessao, entrar } = useBion();
   const [nova, setNova] = useState("");
   const [confirma, setConfirma] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -45,8 +47,16 @@ export function TelaRedefinirSenha() {
         setErro(j?.erro ?? "Não foi possível definir a senha. Tente de novo.");
         return;
       }
-      toast.success("Senha definida. Bem-vindo(a) de volta!");
-      router.replace(destinoDepoisDeEntrar((j?.role ?? "PACIENTE").toLowerCase(), null));
+      // A troca de senha pelo admin revoga a sessão de recuperação: entra
+      // com a senha recém-criada para abrir uma sessão viva antes do app.
+      const login = await entrar(sessao?.email ?? "", nova);
+      if (login.ok) {
+        toast.success("Senha definida. Bem-vindo(a) de volta!");
+        router.replace(destinoDepoisDeEntrar((login.role ?? j?.role ?? "PACIENTE").toLowerCase(), null));
+      } else {
+        toast.success("Senha definida. Entre com a nova senha.");
+        router.replace("/entrar");
+      }
     } catch {
       setErro("Sem conexão agora. Tente de novo em instantes.");
     } finally {
