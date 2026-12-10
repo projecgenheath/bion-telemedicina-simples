@@ -181,7 +181,7 @@ export function FormularioMedico({
             </Campo>
           </div>
           <div className="sm:col-span-2">
-            <Campo id="med-horarios" rotulo="Horários da grade" erro={erros.horarios} dica="Esta é a grade PADRÃO (vale para todos os dias). Sem atendimento entre 23:00 e 00:00.">
+            <Campo id="med-horarios" rotulo="Horários da grade (opcional)" erro={erros.horarios} dica="Grade PADRÃO (vale para todos os dias). Pode ficar vazia: sem horários, o médico fica sem agenda até definir a grade. Sem atendimento entre 23:00 e 00:00.">
               {medico && Object.keys(medico.horariosPorDia ?? {}).length > 0 ? (
                 <p className="text-xs ba-texto-2 mt-1">
                   Este médico tem grade própria em {Object.keys(medico.horariosPorDia).length} dia(s) da semana

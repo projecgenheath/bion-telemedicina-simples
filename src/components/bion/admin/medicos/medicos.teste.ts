@@ -159,7 +159,7 @@ igual("valor zero recusado", validarFormMedico({ ...formOk, valor: "0" }, false)
 igual("valor negativo recusado", validarFormMedico({ ...formOk, valor: "-10" }, false).valor, "O valor deve ser maior que zero.");
 igual("valor com vírgula ok", validarFormMedico({ ...formOk, valor: "199,90" }, false).valor, undefined);
 igual("horário vedado no form", validarFormMedico({ ...formOk, horarios: ["09:00", "22:45"] }, false).horarios, "Sem consultas entre 23:00 e 00:00: tire 22:45.");
-igual("grade vazia", validarFormMedico({ ...formOk, horarios: [] }, false).horarios, "Deixe pelo menos um horário na grade.");
+igual("grade vazia é opcional (edição e cadastro)", [validarFormMedico({ ...formOk, horarios: [] }, false).horarios, validarFormMedico({ ...formOk, horarios: [] }, true).horarios], [undefined, undefined]);
 igual("cadastro sem e-mail", "email" in corpoCadastro(formOk), false);
 igual("cadastro com e-mail", corpoCadastro({ ...formOk, email: " a@b.co ", valor: "180,5", subespecialidades: "A, B" }), {
   nome: "Dra. Nova",

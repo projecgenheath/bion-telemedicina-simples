@@ -138,6 +138,34 @@ igual("fila: auditoria crítica humanizada", fila[0].titulo, "Login falhou repet
 igual("fila: chamado abre a conversa", fila.find((i) => i.chave === "chamado-t1")!.destino, "suporte?chamado=t1");
 igual("humanizar mantém siglas", montarFila({ medicos: [], tickets: [], repasses: null, reembolsos: null, auditLogs: [{ ...logs[0], acao: "LGPD_COFRE_CONSULTADO" }] }, AGORA)[0].titulo, "LGPD cofre consultado");
 igual("fila: sem rotas ainda (null) não quebra", montarFila({ medicos: [], tickets: [], auditLogs: [], repasses: null, reembolsos: null }, AGORA), []);
+igual(
+  "fila: decisão já tomada (médico aprovado) não vira pendência",
+  montarFila(
+    {
+      medicos: [],
+      tickets: [],
+      repasses: null,
+      reembolsos: null,
+      auditLogs: [{ id: "a4", ts: AGORA - 60_000, acao: "MEDICO_APROVADO", categoria: "admin", severidade: "critical", usuario: "Admin", role: "admin" }],
+    },
+    AGORA,
+  ),
+  [],
+);
+igual(
+  "fila: falha crítica continua entrando",
+  montarFila(
+    {
+      medicos: [],
+      tickets: [],
+      repasses: null,
+      reembolsos: null,
+      auditLogs: [{ id: "a5", ts: AGORA - 60_000, acao: "STRIPE_VALOR_DIVERGENTE", categoria: "pagamento", severidade: "critical", usuario: "x", role: "admin" }],
+    },
+    AGORA,
+  ).map((i) => i.chave),
+  ["audit-a5"],
+);
 
 /* ---------- fila: sem desfecho há mais de 24 h ---------- */
 const semDesfecho: SemDesfechoWire[] = [
