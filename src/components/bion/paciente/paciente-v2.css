@@ -1705,7 +1705,9 @@
 /* ==================================================================== */
 .bp2-app .bp2-pf { gap: 1rem; padding: 1.25rem 1.25rem 5.375rem; --bp2-pf-t2: rgba(36, 36, 36, 0.75); --bp2-pf-div: rgba(36, 36, 36, 0.1); }
 .dark .bp2-app .bp2-pf { --bp2-pf-t2: rgba(242, 244, 247, 0.75); --bp2-pf-div: rgba(255, 255, 255, 0.1); }
-@media (max-width: 1023px) { .bp2-app .bp2-pf { padding-top: calc(0.25rem + env(safe-area-inset-top)); padding-bottom: 5.375rem; } }
+/* Mesmo respiro do topo das outras telas (bp-safe-top): com 0,25 rem a foto
+   nascia colada na barra do sistema e qualquer rolagem cortava o topo dela. */
+@media (max-width: 1023px) { .bp2-app .bp2-pf { padding-top: max(1.25rem, env(safe-area-inset-top)); padding-bottom: 5.375rem; } }
 @media (min-width: 1024px) { .bp2-app .bp2-pf { padding: 1.25rem 1.25rem 2.5rem; } }
 .bp2-app .bp2-pf-cab { padding-bottom: 0; margin-bottom: 0.5rem; }
 .bp2-app .bp2-pf-avatar { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: 0; background: #2f62c4; }

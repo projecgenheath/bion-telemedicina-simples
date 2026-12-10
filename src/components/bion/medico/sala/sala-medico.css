@@ -235,6 +235,9 @@
   border-color: rgba(255, 255, 255, 0.1);
   box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.7);
 }
+/* A folha de emitir fica por cima. Sem isto, o texto da evolução continua
+   visível através dela (a sala não pintava o fundo da folha). */
+.bms-evo.bms-ficha[data-emitindo="true"] { display: none; }
 .bms-evo-titulo {
   font-size: 20px;
   font-weight: 500;

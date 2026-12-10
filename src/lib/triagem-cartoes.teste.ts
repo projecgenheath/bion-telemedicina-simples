@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 import {
   arquivoParaEnvio,
   atalhosVisiveis,
+  corrigirRespostaColetada,
   linhasPerfilTriagem,
   perguntaVisivel,
+  textoRespostaCartao,
   valorRespostaCurtaNegativa,
 } from "./triagem-cartoes";
 
@@ -53,6 +55,21 @@ describe("atalhos e pergunta", () => {
   test("sem remédio no perfil a pergunta de medicamento continua aberta", () => {
     expect(atalhosVisiveis("medicamentos", { medicamentos: [] })).toContain("Não tomo nada");
     expect(perguntaVisivel("medicamentos", { medicamentos: [] })).toBeNull();
+  });
+});
+
+describe("corrigirRespostaColetada", () => {
+  test("troca a frase visível e mantém o resto do cartão", () => {
+    const bloco = corrigirRespostaColetada({ registro: "Hipertensão", _n: 2, _turnos: 1 }, "Diabetes");
+    expect(textoRespostaCartao(bloco)).toBe("Diabetes");
+    expect(bloco.registro).toBe("Diabetes");
+    expect(bloco._n).toBe(2);
+  });
+
+  test("cartão vazio ganha a frase nova", () => {
+    const bloco = corrigirRespostaColetada(undefined, "  Asma  ");
+    expect(textoRespostaCartao(bloco)).toBe("Asma");
+    expect(bloco.registro).toBe("Asma");
   });
 });
 

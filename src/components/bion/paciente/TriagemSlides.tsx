@@ -7,6 +7,7 @@ import {
   atalhosVisiveis,
   linhasPerfilTriagem,
   perguntaVisivel,
+  textoRespostaCartao,
   type LinhaPerfilTriagem,
 } from "@/lib/triagem-cartoes";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
@@ -100,13 +101,7 @@ export function TriagemSlides({
 
   const idxServidor = Math.max(0, ETAPAS_ANAMNESE.findIndex((e) => e.id === etapaServidor));
 
-  const textoColeta = (bloco: Record<string, unknown> | undefined) => {
-    if (!bloco) return "";
-    const pedaco = Object.entries(bloco)
-      .filter(([k, v]) => !k.startsWith("_") && typeof v === "string" && v.trim())
-      .map(([, v]) => String(v));
-    return pedaco[0] ?? "";
-  };
+  const textoColeta = textoRespostaCartao;
 
   const hidratar = (etapa: string | undefined, coleta: Record<string, Record<string, unknown>> | undefined, concluida?: boolean) => {
     if (etapa) setEtapaServidor(etapa);
@@ -194,6 +189,29 @@ export function TriagemSlides({
     } catch {
       toast.error("Não enviei essa resposta. Ela continua no campo para tentar de novo.");
       return false;
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  // Pergunta anterior: grava a frase nova nessa etapa e não avança a atual.
+  const enviarCorrecao = async (etapaId: string, texto: string) => {
+    const t = texto.trim();
+    if (!t || enviando || pronta) return;
+    setEnviando(true);
+    try {
+      const res = await fetch("/api/anamnese", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ consultaId, mensagem: t, historico: [], cartao: true, corrigirEtapa: etapaId }),
+      });
+      const json = (await res.json()) as RespostaAnamnese;
+      if (!res.ok) throw new Error(json.erro ?? "Falha");
+      aplicarRespostaApi(json);
+      setRespondidos((r) => ({ ...r, [etapaId]: t }));
+      setRascunhos((r) => ({ ...r, [etapaId]: t }));
+    } catch {
+      toast.error("Não atualizei essa resposta. Ela continua no campo para tentar de novo.");
     } finally {
       setEnviando(false);
     }
@@ -441,83 +459,94 @@ export function TriagemSlides({
               <p className="mt-3 text-sm bpp-sheet-suave">Ainda não há respostas salvas nesta triagem.</p>
             ) : null}
             {item.id === "documentos" && fotos.length ? <p className="mt-3 text-sm font-semibold">Nesta consulta: {fotos.join(", ")}</p> : null}
-            {respondidos[item.id] ? <p className="mt-3 text-sm bpp-sheet-suave">Você: {respondidos[item.id]}</p> : null}
-
-            {i === idxServidor && !pronta ? (
-              <>
-                {item.id === "documentos" ? (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button type="button" disabled={anexando || enviando} onClick={() => fotoRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold bpp-sheet-chip border bpp-sheet-borda disabled:opacity-40">
-                      <Camera className="w-3.5 h-3.5" /> {anexando ? "Enviando foto…" : "Tirar foto"}
+            {(() => {
+              const corrigindo = !pronta && i < idxServidor;
+              const atual = !pronta && i === idxServidor;
+              const salva = respondidos[item.id] ?? "";
+              const rascunhoCard = rascunhos[item.id] ?? (corrigindo ? salva : "");
+              const mudou = corrigindo && rascunhoCard.trim() !== salva.trim() && rascunhoCard.trim().length > 0;
+              return (
+                <>
+                  {salva && !atual && !corrigindo ? <p className="mt-3 text-sm bpp-sheet-suave">Você: {salva}</p> : null}
+                  {atual || corrigindo ? (
+                    <>
+                      {item.id === "documentos" && atual ? (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button type="button" disabled={anexando || enviando} onClick={() => fotoRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold bpp-sheet-chip border bpp-sheet-borda disabled:opacity-40">
+                            <Camera className="w-3.5 h-3.5" /> {anexando ? "Enviando foto…" : "Tirar foto"}
+                          </button>
+                          <button type="button" disabled={anexando || enviando} onClick={() => arquivoRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold bpp-sheet-chip border bpp-sheet-borda disabled:opacity-40">
+                            <ImagePlus className="w-3.5 h-3.5" /> Escolher arquivo
+                          </button>
+                        </div>
+                      ) : null}
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {atalhosVisiveis(item.id, pacientePerfil).map((atalho) => (
+                          <button
+                            key={atalho}
+                            type="button"
+                            disabled={enviando || anexando}
+                            onClick={() => void (corrigindo ? enviarCorrecao(item.id, atalho) : enviar(atalho))}
+                            className="rounded-full px-3 py-2 text-xs font-semibold bpp-sheet-chip border bpp-sheet-borda"
+                          >
+                            {atalho}
+                          </button>
+                        ))}
+                      </div>
+                      {atual && semIa ? <div className="mt-4"><AvisoTriagemSemIA onAtivar={() => setPedirConsentimento(true)} /></div> : null}
+                      {atual ? (
+                        <p className="mt-4 text-xs bpp-sheet-suave" role="note">
+                          {AVISO_DADOS_PESSOAIS_IA}
+                        </p>
+                      ) : null}
+                      <textarea
+                        value={rascunhoCard}
+                        onChange={(e) => setRascunhos((r) => ({ ...r, [item.id]: e.target.value }))}
+                        rows={3}
+                        aria-label="Sua resposta"
+                        placeholder={item.id === "fechamento" ? "Se quiser, acrescente algo antes de enviar…" : "Escreva sua resposta aqui…"}
+                        className="mt-2 w-full min-h-24 shrink-0 rounded-2xl border bpp-sheet-borda p-3 text-sm bpp-sheet-campo"
+                      />
+                    </>
+                  ) : null}
+                  <div className="mt-auto pt-4 flex items-center gap-2">
+                    <button type="button" disabled={i === 0} onClick={() => irPara(i - 1)} className="rounded-full p-2.5 bpp-sheet-chip disabled:opacity-30" aria-label="Anterior">
+                      <ArrowLeft className="w-4 h-4" />
                     </button>
-                    <button type="button" disabled={anexando || enviando} onClick={() => arquivoRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold bpp-sheet-chip border bpp-sheet-borda disabled:opacity-40">
-                      <ImagePlus className="w-3.5 h-3.5" /> Escolher arquivo
+                    {acaoRodape === "enviar-medico" ? (
+                      <button type="button" onClick={() => void concluir()} disabled={enviando || abrindo} className="flex-1 rounded-2xl py-3 text-sm font-bold bp2-triagem-enviar disabled:opacity-50">
+                        {enviando ? "Enviando…" : "Enviar ao médico"}
+                      </button>
+                    ) : acaoRodape === "continuar" && item.id === "fechamento" ? (
+                      <button type="button" onClick={() => void enviarFechamento(rascunhos[item.id] ?? "")} disabled={enviando || abrindo || anexando} className="flex-1 rounded-2xl py-3 text-sm font-bold bp2-triagem-enviar disabled:opacity-50">
+                        {enviando ? "Enviando…" : "Enviar ao médico"}
+                      </button>
+                    ) : acaoRodape === "continuar" ? (
+                      <>
+                        {/* "Pular" registra "Não sei informar", a mesma frase do motor. */}
+                        <button type="button" onClick={() => void enviar("Não sei informar")} disabled={anexando} className="text-xs font-semibold bpp-sheet-suave px-2">
+                          Pular
+                        </button>
+                        <button type="button" disabled={enviando || abrindo || anexando || !(rascunhos[item.id] ?? "").trim()} onClick={() => void enviar(rascunhos[item.id] ?? "")} className="flex-1 rounded-2xl py-3 text-sm font-bold bpp-sheet-primario disabled:opacity-40">
+                          {enviando || anexando ? "Enviando…" : "Continuar"}
+                        </button>
+                      </>
+                    ) : mudou ? (
+                      <button type="button" disabled={enviando || anexando} onClick={() => void enviarCorrecao(item.id, rascunhoCard)} className="flex-1 rounded-2xl py-3 text-sm font-bold bpp-sheet-primario disabled:opacity-40">
+                        {enviando ? "Salvando…" : "Atualizar"}
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => irPara(idxServidor)} className="flex-1 rounded-2xl py-3 text-sm font-bold bpp-sheet-chip">
+                        Ir para a pergunta {idxServidor + 1}
+                      </button>
+                    )}
+                    <button type="button" disabled={i >= visiveis.length - 1} onClick={() => irPara(i + 1)} className="rounded-full p-2.5 bpp-sheet-chip disabled:opacity-30" aria-label="Próximo">
+                      <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
-                ) : null}
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {atalhosVisiveis(item.id, pacientePerfil).map((atalho) => (
-                    <button
-                      key={atalho}
-                      type="button"
-                      disabled={enviando || anexando}
-                      onClick={() => void enviar(atalho)}
-                      className="rounded-full px-3 py-2 text-xs font-semibold bpp-sheet-chip border bpp-sheet-borda"
-                    >
-                      {atalho}
-                    </button>
-                  ))}
-                </div>
-                {semIa ? <div className="mt-4"><AvisoTriagemSemIA onAtivar={() => setPedirConsentimento(true)} /></div> : null}
-                <p className="mt-4 text-xs bpp-sheet-suave" role="note">
-                  {AVISO_DADOS_PESSOAIS_IA}
-                </p>
-                <textarea
-                  value={rascunhos[item.id] ?? ""}
-                  onChange={(e) => setRascunhos((r) => ({ ...r, [item.id]: e.target.value }))}
-                  rows={3}
-                  aria-label="Sua resposta"
-                  placeholder={item.id === "fechamento" ? "Se quiser, acrescente algo antes de enviar…" : "Escreva sua resposta aqui…"}
-                  className="mt-2 w-full min-h-24 shrink-0 rounded-2xl border bpp-sheet-borda p-3 text-sm bpp-sheet-campo"
-                />
-              </>
-            ) : null}
-
-            <div className="mt-auto pt-4 flex items-center gap-2">
-              <button type="button" disabled={i === 0} onClick={() => irPara(i - 1)} className="rounded-full p-2.5 bpp-sheet-chip disabled:opacity-30" aria-label="Anterior">
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-              {acaoRodape === "enviar-medico" ? (
-                <button type="button" onClick={() => void concluir()} disabled={enviando || abrindo} className="flex-1 rounded-2xl py-3 text-sm font-bold bp2-triagem-enviar disabled:opacity-50">
-                  {enviando ? "Enviando…" : "Enviar ao médico"}
-                </button>
-              ) : acaoRodape === "continuar" && item.id === "fechamento" ? (
-                <button type="button" onClick={() => void enviarFechamento(rascunhos[item.id] ?? "")} disabled={enviando || abrindo || anexando} className="flex-1 rounded-2xl py-3 text-sm font-bold bp2-triagem-enviar disabled:opacity-50">
-                  {enviando ? "Enviando…" : "Enviar ao médico"}
-                </button>
-              ) : acaoRodape === "continuar" ? (
-                <>
-                  {/* G-12: "Pular" mandava "Pode pular esta etapa." como
-                      resposta do paciente e isso ia para o prontuário. A frase
-                      fala do sistema, não responde nada. "Não sei informar" é
-                      o que a pessoa quer dizer ao pular e é a mesma frase do
-                      motor da anamnese para registrar "não informado". */}
-                  <button type="button" onClick={() => void enviar("Não sei informar")} disabled={anexando} className="text-xs font-semibold bpp-sheet-suave px-2">
-                    Pular
-                  </button>
-                  <button type="button" disabled={enviando || abrindo || anexando || !(rascunhos[item.id] ?? "").trim()} onClick={() => void enviar(rascunhos[item.id] ?? "")} className="flex-1 rounded-2xl py-3 text-sm font-bold bpp-sheet-primario disabled:opacity-40">
-                    {enviando || anexando ? "Enviando…" : "Continuar"}
-                  </button>
                 </>
-              ) : (
-                <button type="button" onClick={() => irPara(idxServidor)} className="flex-1 rounded-2xl py-3 text-sm font-bold bpp-sheet-chip">
-                  Ir para a pergunta {idxServidor + 1}
-                </button>
-              )}
-              <button type="button" disabled={i >= visiveis.length - 1} onClick={() => irPara(i + 1)} className="rounded-full p-2.5 bpp-sheet-chip disabled:opacity-30" aria-label="Próximo">
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
+              );
+            })()}
           </article>
           );
         })}

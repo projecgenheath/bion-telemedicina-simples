@@ -112,6 +112,36 @@ export function valorRespostaCurtaNegativa(
   return guarda ? "sem novidade além do perfil" : "nada a registrar";
 }
 
+/**
+ * Troca a frase gravada de um cartão já respondido. A etapa atual da triagem
+ * não muda. `resposta` fica primeiro para a tela mostrar o texto novo.
+ */
+export function corrigirRespostaColetada(
+  bloco: Record<string, unknown> | undefined,
+  texto: string,
+): Record<string, unknown> {
+  const limpo = texto.trim().slice(0, 900);
+  const atual: Record<string, unknown> = { ...(bloco ?? {}) };
+  const chave = Object.keys(atual).find(
+    (k) => k !== "resposta" && !k.startsWith("_") && typeof atual[k] === "string" && String(atual[k]).trim(),
+  );
+  if (chave) atual[chave] = limpo;
+  else atual.registro = limpo;
+  delete atual.resposta;
+  return { resposta: limpo, ...atual };
+}
+
+/** Frase que o paciente vê no cartão. Prefere a correção, senão o primeiro texto salvo. */
+export function textoRespostaCartao(bloco: Record<string, unknown> | undefined): string {
+  if (!bloco) return "";
+  const resposta = bloco.resposta;
+  if (typeof resposta === "string" && resposta.trim()) return resposta.trim();
+  const pedaco = Object.entries(bloco)
+    .filter(([k, v]) => !k.startsWith("_") && typeof v === "string" && String(v).trim())
+    .map(([, v]) => String(v).trim());
+  return pedaco[0] ?? "";
+}
+
 /** Foto da câmera no iOS pode vir sem tipo. Só nesse caso força JPEG. */
 export function arquivoParaEnvio(arquivo: File): File {
   if (arquivo.type.trim()) return arquivo;

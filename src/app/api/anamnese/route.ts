@@ -24,6 +24,7 @@ import { anonimizarMensagensTexto } from "@/lib/server/anonimizar-texto";
 import { filtrarMensagensDaPaciente } from "@/lib/server/filtro-dados-pessoais";
 import { alturaCanonica, formatarAltura, formatarPeso, lerAlturaCm, lerPesoKg, medidaCanonica, pesoCanonico } from "@/lib/medidas-paciente";
 import { nomesMedicamentosEmUso } from "@/lib/server/medicamentos-legado";
+import { corrigirRespostaColetada } from "@/lib/triagem-cartoes";
 
 /**
  * Triagem pré-consulta guiada pela BION IA (storytelling clínico).
@@ -455,6 +456,7 @@ export async function POST(req: NextRequest) {
           })
         : undefined,
       cartao: brutoPost.cartao === true,
+      corrigirEtapa: textoDoCorpo(brutoPost.corrigirEtapa),
     };
 
     if (!body.consultaId) {
@@ -497,6 +499,35 @@ export async function POST(req: NextRequest) {
       : "identificacao";
 
     const mensagem = (body.mensagem ?? "").trim().slice(0, 4000);
+
+    // Cartão já respondido: troca só a frase daquela pergunta. A etapa
+    // atual continua onde está, para o paciente seguir do ponto em que parou.
+    if (body.cartao && body.corrigirEtapa && mensagem) {
+      const idxCorrecao = ETAPAS.indexOf(body.corrigirEtapa as (typeof ETAPAS)[number]);
+      const idxAtual = ETAPAS.indexOf(etapaAtual as (typeof ETAPAS)[number]);
+      if (idxCorrecao < 0 || idxAtual < 0 || idxCorrecao >= idxAtual) {
+        return Response.json(
+          { erro: "Essa pergunta ainda está aberta. Responda nela para seguir." },
+          { status: 400 },
+        );
+      }
+      const coletaCorrigida: Coleta = {
+        ...coletaAtual,
+        [body.corrigirEtapa]: corrigirRespostaColetada(coletaAtual[body.corrigirEtapa], mensagem),
+      };
+      await db.anamnese.update({
+        where: { id: anamnese.id },
+        data: { coleta: JSON.stringify(coletaCorrigida) },
+      });
+      return ok({
+        texto: "Resposta atualizada.",
+        etapa: etapaAtual,
+        coleta: coletaCorrigida,
+        etapa_concluida: false,
+        concluida: false,
+      });
+    }
+
     const historico = (body.historico ?? [])
       .filter((m) => m?.texto?.trim() && ["usuario", "ia"].includes(m.remetente))
       // Teto de 12 mensagens para a IA: 11 do histórico + a mensagem atual.
