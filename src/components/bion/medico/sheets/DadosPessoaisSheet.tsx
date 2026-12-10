@@ -15,10 +15,11 @@ import {
 } from "../dados-pessoais";
 // Módulo PURO (sem "server-only"): o mesmo validador do servidor roda aqui
 // para o erro aparecer antes do PATCH. O servidor continua sendo a autoridade.
-import { validarTelefone } from "@/lib/server/validar-perfil";
+import { validarCpf, validarTelefone } from "@/lib/server/validar-perfil";
+import { digitosCpf, formatarCpfExibicao, mascararCpfDigitacao } from "@/lib/cpf";
 import { Campo, SheetMedico } from "./SheetMedico";
 
-type CampoForm = "dataNascimento" | "genero" | "telefone" | "cnpj";
+type CampoForm = "dataNascimento" | "genero" | "telefone" | "cpf" | "cnpj";
 type Form = Record<CampoForm, string>;
 
 function formDe(d: DadosPessoaisMedico | null): Form {
@@ -26,6 +27,7 @@ function formDe(d: DadosPessoaisMedico | null): Form {
     dataNascimento: d?.dataNascimento ?? "",
     genero: d?.genero ?? "",
     telefone: d?.telefone ?? "",
+    cpf: formatarCpfExibicao(d?.cpf) || "",
     cnpj: formatarCnpj(d?.cnpj) || "",
   };
 }
@@ -36,6 +38,7 @@ function normalizado(f: Form): Form {
     dataNascimento: f.dataNascimento.trim(),
     genero: f.genero,
     telefone: f.telefone.trim(),
+    cpf: digitosCpf(f.cpf),
     cnpj: normalizarCnpj(f.cnpj),
   };
 }
@@ -50,6 +53,7 @@ function validarLocal(f: Form): Partial<Record<CampoForm, string>> {
       erros.dataNascimento = `A idade deve estar entre ${IDADE_MINIMA_MEDICO} e ${IDADE_MAXIMA_MEDICO} anos.`;
     }
   }
+  if (f.cpf && !validarCpf(f.cpf).ok) erros.cpf = "CPF inválido. Confira os 11 dígitos.";
   if (f.cnpj && !cnpjValido(f.cnpj)) erros.cnpj = "CNPJ inválido. Confira os 14 caracteres.";
   // L-09: o campo Telefone tinha slot de erro que nunca era preenchido — o
   // número errado só era recusado no PATCH, com a folha ainda aberta.
@@ -59,7 +63,7 @@ function validarLocal(f: Form): Partial<Record<CampoForm, string>> {
 }
 
 /**
- * Dados pessoais do médico: data de nascimento, sexo, telefone e CNPJ.
+ * Dados pessoais do médico: data de nascimento, sexo, telefone, CPF e CNPJ.
  * Grava em PATCH /api/medico/perfil (campos PRIVADOS — fora do diretório
  * público). Só envia os campos alterados; erro do servidor aparece no campo.
  */
@@ -107,7 +111,7 @@ export function DadosPessoaisSheet({
       return;
     }
     const corpo: Partial<Record<CampoForm, string | null>> = {};
-    for (const k of ["dataNascimento", "genero", "telefone", "cnpj"] as const) {
+    for (const k of ["dataNascimento", "genero", "telefone", "cpf", "cnpj"] as const) {
       if (novo[k] !== atual[k]) corpo[k] = k === "dataNascimento" || k === "genero" ? novo[k] || null : novo[k];
     }
     if (!Object.keys(corpo).length) {
@@ -181,6 +185,21 @@ export function DadosPessoaisSheet({
             onChange={(e) => mudar("telefone", e.target.value)}
             className={entrada}
             aria-label="Telefone"
+          />
+        </Campo>
+        <Campo
+          rotulo="CPF (opcional)"
+          erro={erros.cpf}
+          ajuda="Se você atende como pessoa física. No formato 000.000.000-00."
+        >
+          <input
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={14}
+            value={form.cpf}
+            onChange={(e) => mudar("cpf", mascararCpfDigitacao(e.target.value))}
+            className={entrada}
+            aria-label="CPF"
           />
         </Campo>
         <Campo

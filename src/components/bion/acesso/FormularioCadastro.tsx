@@ -111,7 +111,7 @@ const ETAPA_DO_CAMPO: Record<string, number> = {
   alergias: 3, aceiteTermos: 3,
 };
 
-function errosDaEtapa(perfil: PerfilCadastro, etapa: number, f: Form, google: boolean): Erros {
+function errosDaEtapa(perfil: PerfilCadastro, etapa: number, f: Form, google: boolean, docMedico: "cpf" | "cnpj"): Erros {
   const e: Erros = {};
   const pega = (r: { ok: boolean; erro?: string; campo?: string }, campo: string) => {
     if (!r.ok && !e[campo]) e[campo] = r.erro;
@@ -125,7 +125,7 @@ function errosDaEtapa(perfil: PerfilCadastro, etapa: number, f: Form, google: bo
       else if (f.senha !== f.confirma) e.confirma = "As senhas não coincidem.";
     }
   } else if (etapa === 1) {
-    if (perfil === "medico") pega(validarCnpjObrigatorio(f.cnpj), "cnpj");
+    if (perfil === "medico" && docMedico === "cnpj") pega(validarCnpjObrigatorio(f.cnpj), "cnpj");
     else pega(validarCpfObrigatorio(f.cpf), "cpf");
     pega(
       validarNascimentoObrigatorio(f.dataNascimento, perfil === "medico" ? IDADE_MINIMA_MEDICO : IDADE_MINIMA_PACIENTE),
@@ -164,13 +164,19 @@ export function FormularioCadastro({
   const router = useRouter();
   const { cadastrar } = useBion();
   const googleDisponivel = useGoogleDisponivel();
-  const semGuardar: (keyof Form)[] = perfil === "medico" ? ["senha", "confirma", "cpf"] : ["senha", "confirma"];
+  const semGuardar: (keyof Form)[] = ["senha", "confirma"];
   const { valor: f, setValor, etapa, setEtapa, limpar } = useRascunho<Form>(
     `bion-cadastro-${perfil}${google ? "-google" : ""}`,
     google ? { ...FORM_INICIAL, nome: google.nome, email: google.email } : FORM_INICIAL,
     semGuardar,
   );
   const [erros, setErros] = useState<Erros>({});
+  // Médico escolhe o documento: CPF (padrão, pessoa física) ou CNPJ (pessoa jurídica).
+  const [docMedico, setDocMedico] = useState<"cpf" | "cnpj">("cpf");
+  const mudarDocMedico = (v: "cpf" | "cnpj") => {
+    setDocMedico(v);
+    setErros((e) => ({ ...e, cpf: undefined, cnpj: undefined }));
+  };
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [abrindoGoogle, setAbrindoGoogle] = useState(false);
@@ -210,8 +216,10 @@ export function FormularioCadastro({
       telefone: form.telefone,
       aceiteTermos: aceiteTermosPayload(perfil === "medico" ? "MEDICO" : "PACIENTE", form.marketing),
     };
-    if (perfil === "medico") corpo.cnpj = form.cnpj;
-    else corpo.cpf = form.cpf;
+    if (perfil === "medico") {
+      if (docMedico === "cnpj") corpo.cnpj = form.cnpj;
+      else corpo.cpf = form.cpf;
+    } else corpo.cpf = form.cpf;
     if (!google) {
       corpo.email = form.email;
       corpo.senha = form.senha;
@@ -270,7 +278,7 @@ export function FormularioCadastro({
   };
 
   const seguirEtapa = () => {
-    const e = errosDaEtapa(perfil, etapa, form, !!google);
+    const e = errosDaEtapa(perfil, etapa, form, !!google, docMedico);
     if (Object.values(e).some(Boolean)) {
       setErros(e);
       setEsperandoCep(false);
@@ -367,7 +375,13 @@ export function FormularioCadastro({
         <div className="bac-cartao">
           {etapa === 0 && <PassoConta form={form} mudar={mudar} erros={erros} emailFixo={!!google} />}
           {etapa === 1 && (
-            <PassoPessoal form={form} mudar={mudar} erros={erros} documento={perfil === "medico" ? "cnpj" : "cpf"} />
+            <PassoPessoal
+              form={form}
+              mudar={mudar}
+              erros={erros}
+              documento={perfil === "medico" ? docMedico : "cpf"}
+              onDocumento={perfil === "medico" ? mudarDocMedico : undefined}
+            />
           )}
           {etapa === 2 && perfil === "paciente" && (
             <PassoEndereco form={form} mudar={mudar} erros={erros} onBuscando={marcarCep} />
@@ -396,7 +410,7 @@ export function FormularioCadastro({
                   </span>
                 </div>
               )}
-              <Resumo perfil={perfil} form={form} />
+              <Resumo perfil={perfil} form={form} docMedico={docMedico} />
               <AceiteCadastro
                 perfil={perfil === "medico" ? "MEDICO" : "PACIENTE"}
                 aceitou={form.aceitou}
@@ -433,11 +447,11 @@ export function FormularioCadastro({
   );
 }
 
-function Resumo({ perfil, form }: { perfil: PerfilCadastro; form: Form }) {
+function Resumo({ perfil, form, docMedico }: { perfil: PerfilCadastro; form: Form; docMedico: "cpf" | "cnpj" }) {
   const linhas: [string, string][] = [
     ["Nome", form.nome],
     ["E-mail", form.email],
-    perfil === "medico" ? ["CNPJ", form.cnpj] : ["CPF", form.cpf],
+    perfil === "medico" && docMedico === "cnpj" ? ["CNPJ", form.cnpj] : ["CPF", form.cpf],
     ["Celular", form.telefone],
   ];
   if (perfil === "paciente") {

@@ -1,6 +1,6 @@
 /**
  * Teste unitário do validador do PATCH /api/medico/perfil (dados pessoais do
- * médico: data de nascimento, sexo, telefone e CNPJ) e dos helpers
+ * médico: data de nascimento, sexo, telefone, CPF e CNPJ) e dos helpers
  * isomórficos de src/components/bion/medico/dados-pessoais.ts.
  * CNPJ: numérico e alfanumérico (exemplo oficial da Receita Federal).
  * Uso: bun scripts/teste_validar_perfil_medico.ts
@@ -165,6 +165,13 @@ verificar("PATCH array → erro", !p([]).ok);
 verificar("PATCH null → erro", !p(null).ok);
 verificar("PATCH string → erro", !p("telefone").ok);
 verificar("PATCH CNPJ inválido → campo cnpj", (() => { const r = p({ cnpj: "11111111111111" }); return !r.ok && r.campo === "cnpj"; })());
+verificar("PATCH CPF válido → formatado", (() => { const r = p({ cpf: "529.982.247-25" }); return r.ok && r.valor.dados.cpf === "529.982.247-25" && r.valor.campos.join() === "cpf"; })());
+verificar("PATCH CPF sem máscara → formatado", (() => { const r = p({ cpf: "52998224725" }); return r.ok && r.valor.dados.cpf === "529.982.247-25"; })());
+verificar("PATCH CPF inválido → campo cpf", (() => { const r = p({ cpf: "529.982.247-26" }); return !r.ok && r.campo === "cpf"; })());
+verificar("PATCH CPF repetido → campo cpf", (() => { const r = p({ cpf: "111.111.111-11" }); return !r.ok && r.campo === "cpf"; })());
+verificar("PATCH CPF '' limpa", (() => { const r = p({ cpf: "" }); return r.ok && r.valor.dados.cpf === ""; })());
+verificar("PATCH CPF null limpa", (() => { const r = p({ cpf: null }); return r.ok && r.valor.dados.cpf === ""; })());
+verificar("PATCH CPF + CNPJ juntos", (() => { const r = p({ cpf: "529.982.247-25", cnpj: "11.222.333/0001-81" }); return r.ok && r.valor.dados.cpf === "529.982.247-25" && r.valor.dados.cnpj === "11222333000181" && r.valor.campos.join() === "cpf,cnpj"; })());
 verificar("PATCH idade < 18 → campo dataNascimento", (() => { const r = p({ dataNascimento: "2015-01-01" }); return !r.ok && r.campo === "dataNascimento"; })());
 verificar("PATCH limpa tudo", (() => {
   const r = p({ dataNascimento: null, genero: "", telefone: "", cnpj: "" });

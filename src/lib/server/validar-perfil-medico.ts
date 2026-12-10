@@ -1,6 +1,6 @@
 /**
  * Validação do PATCH /api/medico/perfil — dados pessoais do PRÓPRIO médico
- * (data de nascimento, sexo, telefone e CNPJ).
+ * (data de nascimento, sexo, telefone, CPF e CNPJ).
  *
  * Regras:
  * - Corpo precisa ser um objeto; chave fora da whitelist → ERRO (400 com
@@ -9,6 +9,8 @@
  *   America/Sao_Paulo, helpers de src/lib/idade.ts); null/"" limpa.
  * - genero: uma de GENEROS_MEDICO; null/"" limpa.
  * - telefone: validarTelefone (mesma regra do paciente); null/"" limpa.
+ * - cpf: validarCpf (mesma regra do paciente); grava "000.000.000-00";
+ *   null/"" limpa.
  * - cnpj: numérico OU alfanumérico (Receita Federal, a partir de jul/2026);
  *   com ou sem máscara; grava os 14 caracteres normalizados (maiúsculos);
  *   DV oficial (ASCII − 48, módulo 11); 14 caracteres iguais rejeitados;
@@ -19,7 +21,7 @@
  */
 
 import { idadeDeNascimento, isoParaDataNascimento } from "@/lib/idade";
-import { validarTelefone, type ResultadoValidacao } from "@/lib/server/validar-perfil";
+import { validarCpf, validarTelefone, type ResultadoValidacao } from "@/lib/server/validar-perfil";
 import {
   GENEROS_MEDICO,
   IDADE_MAXIMA_MEDICO,
@@ -30,7 +32,7 @@ import {
   type GeneroMedico,
 } from "@/components/bion/medico/dados-pessoais";
 
-export const CAMPOS_DADOS_PESSOAIS_MEDICO = ["dataNascimento", "genero", "telefone", "cnpj"] as const;
+export const CAMPOS_DADOS_PESSOAIS_MEDICO = ["dataNascimento", "genero", "telefone", "cpf", "cnpj"] as const;
 export type CampoDadosPessoaisMedico = (typeof CAMPOS_DADOS_PESSOAIS_MEDICO)[number];
 
 /** Dados prontos para `db.perfilMedico.update({ data })`. */
@@ -38,6 +40,7 @@ export type PerfilMedicoDadosPessoaisUpdate = {
   dataNascimento?: Date | null;
   genero?: GeneroMedico | null;
   telefone?: string;
+  cpf?: string;
   cnpj?: string;
 };
 
@@ -126,6 +129,12 @@ export function validarPatchPerfilMedico(
     if (!r.ok) return r;
     dados.telefone = r.valor;
     campos.push("telefone");
+  }
+  if (corpo.cpf !== undefined) {
+    const r = validarCpf(corpo.cpf === null ? "" : corpo.cpf);
+    if (!r.ok) return r;
+    dados.cpf = r.valor;
+    campos.push("cpf");
   }
   if (corpo.cnpj !== undefined) {
     const r = validarCnpj(corpo.cnpj);

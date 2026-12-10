@@ -307,8 +307,10 @@ export function validarDadosPaciente(
 }
 
 export type DadosCadastroMedico = {
-  /** 14 caracteres normalizados, o mesmo formato de PerfilMedico.cnpj. */
+  /** 14 caracteres normalizados, o mesmo formato de PerfilMedico.cnpj; "" se o médico usou CPF. */
   cnpj: string;
+  /** CPF formatado "000.000.000-00" (mesmo formato do paciente); "" se o médico usou CNPJ. */
+  cpf: string;
   dataNascimento: Date;
   genero: string;
   telefone: string;
@@ -320,26 +322,36 @@ export type DadosCadastroMedico = {
 
 /**
  * Dados profissionais e pessoais do médico (sem nome/e-mail/senha).
- * O documento é o CNPJ. Um CPF enviado no corpo é ignorado.
+ * O documento é o CPF ou o CNPJ: o que vier preenchido. Se ambos vierem,
+ * o CNPJ tem prioridade (pessoa jurídica). Ao menos um é obrigatório.
  */
 export function validarDadosMedico(
   b: Record<string, unknown>,
   agora: Date = new Date(),
 ): { ok: true; valor: DadosCadastroMedico } | Falha {
-  const cnpj = validarCnpjObrigatorio(b.cnpj);
+  const cnpjBruto = typeof b.cnpj === "string" ? b.cnpj.trim() : "";
+  const cpfBruto = typeof b.cpf === "string" ? b.cpf.trim() : "";
+  const usouCnpj = cnpjBruto !== "";
+  const doc = usouCnpj
+    ? validarCnpjObrigatorio(b.cnpj)
+    : cpfBruto
+      ? validarCpfObrigatorio(b.cpf)
+      : falha("cpf", "Informe o CPF ou o CNPJ.");
   const nasc = validarNascimentoObrigatorio(b.dataNascimento, IDADE_MINIMA_MEDICO, agora);
   const genero = validarGenero(b.genero);
   const tel = validarTelefoneObrigatorio(b.telefone);
   const crm = validarCrm(b.crmNumero, b.crmUf);
   const esp = validarEspecialidade(b.especialidade, b.especialidadeOutra);
   const rqe = validarRqe(b.rqe);
-  const f = primeiraFalha(cnpj, nasc, genero, tel, crm, esp, rqe);
+  const f = primeiraFalha(doc, nasc, genero, tel, crm, esp, rqe);
   if (f) return f;
   const c = (crm as { valor: { crm: string; uf: Uf } }).valor;
+  const documento = (doc as { valor: string }).valor;
   return {
     ok: true,
     valor: {
-      cnpj: (cnpj as { valor: string }).valor,
+      cnpj: usouCnpj ? documento : "",
+      cpf: usouCnpj ? "" : documento,
       dataNascimento: (nasc as { valor: Date }).valor,
       genero: (genero as { valor: string }).valor,
       telefone: (tel as { valor: string }).valor,

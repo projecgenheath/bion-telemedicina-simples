@@ -34,7 +34,7 @@ import { auditarAceiteCadastro, type LinhasAceite } from "@/lib/server/aceite-te
  * Política de Privacidade, nas versões vigentes. Mesmas proteções do
  * cadastro do paciente: rate-limit por IP, senha forte e erro genérico
  * para e-mail ou CRM repetido (B3, sem enumeração). O documento gravado
- * é o CNPJ (PerfilMedico.cnpj), não o CPF.
+ * é o CPF ou o CNPJ (PerfilMedico.cpf / .cnpj), o que o médico informar.
  */
 export async function POST(req: NextRequest) {
   try {
