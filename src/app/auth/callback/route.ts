@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { registrarAudit } from "@/lib/server/auth";
+import { registrarAudit, COOKIE_RECUPERACAO } from "@/lib/server/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
 import { destinoDepoisDeEntrar } from "@/lib/agendar-publico";
@@ -31,15 +31,18 @@ export async function GET(req: NextRequest) {
   const perfil = p === "medico" || p === "paciente" ? p : "escolher";
   const voltar = q.get("voltar");
   const code = q.get("code");
+  // tipo=recovery: volta do link de redefinição de senha do e-mail.
+  const tipo = q.get("tipo");
+  const erroLink = tipo === "recovery" ? "redefinir-expirado" : q.get("error") === "access_denied" ? "google-cancelado" : "google";
   if (!supabaseConfigurado() || !code) {
-    return para(req, `/entrar?erro=${q.get("error") === "access_denied" ? "google-cancelado" : "google"}`);
+    return para(req, `/entrar?erro=${erroLink}`);
   }
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error || !data.user) {
     console.warn("[auth/callback] troca do código falhou:", error?.message);
-    return para(req, "/entrar?erro=google");
+    return para(req, `/entrar?erro=${erroLink}`);
   }
   const authUser = data.user;
 
@@ -64,9 +67,27 @@ export async function GET(req: NextRequest) {
       {
         acao: "LOGIN",
         categoria: "autenticacao",
-        detalhes: provedor === "google" ? "Login com Google (Supabase Auth)" : "Login pelo link de confirmação do e-mail",
+        detalhes:
+          provedor === "google"
+            ? "Login com Google (Supabase Auth)"
+            : tipo === "recovery"
+              ? "Login pelo link de redefinição de senha"
+              : "Login pelo link de confirmação do e-mail",
       },
     ).catch(() => {});
+    if (tipo === "recovery") {
+      // Cookie curto: só ele libera definir senha sem a atual na rota de
+      // confirmar. Expirar em 15 min fecha a janela do link usado.
+      const resp = para(req, "/redefinir-senha");
+      resp.cookies.set(COOKIE_RECUPERACAO, "1", {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 900,
+        secure: process.env.NODE_ENV === "production",
+      });
+      return resp;
+    }
     return para(req, destinoDepoisDeEntrar(row.role.toLowerCase(), voltar));
   }
 
@@ -84,6 +105,13 @@ export async function GET(req: NextRequest) {
     }).catch(() => {});
     await supabase.auth.signOut().catch(() => {});
     return para(req, "/entrar?erro=vinculo");
+  }
+
+  // Link de recuperação de um login Auth sem conta BION: não há senha BION
+  // para redefinir; manda entrar com e-mail e senha.
+  if (tipo === "recovery") {
+    await supabase.auth.signOut().catch(() => {});
+    return para(req, "/entrar?erro=redefinir-sem-conta");
   }
 
   const params = new URLSearchParams({ perfil });

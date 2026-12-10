@@ -9,6 +9,13 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
 export const COOKIE_SESSAO = "bion_sessao";
+/**
+ * Cookie curto (15 min) que o /auth/callback grava ao trocar um link de
+ * RECUPERAÇÃO de senha. Só com ele a rota de confirmar nova senha aceita
+ * definir senha sem a atual — sessão normal continua exigindo a senha atual
+ * em /api/auth/senha.
+ */
+export const COOKIE_RECUPERACAO = "bion_recuperacao";
 const DURACAO_SESSAO_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type UsuarioSessao = {

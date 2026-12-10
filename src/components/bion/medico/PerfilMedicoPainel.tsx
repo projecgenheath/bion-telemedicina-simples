@@ -274,7 +274,7 @@ export function PerfilMedicoPainel({
       <div className="flex flex-col items-center text-center">
         <div className="relative">
           <div className="w-24 h-24 rounded-[2rem] overflow-hidden bg-bion-sea text-white inline-flex items-center justify-center text-3xl font-black">
-            {medico?.foto ? <img src={medico.foto} alt="Sua foto de perfil" className="w-full h-full object-cover" /> : iniciais(sessao.nome)}
+            {medico?.foto ? <img src={medico.foto} alt="Sua foto de perfil" className="w-full h-full object-cover scale-[1.06]" /> : iniciais(sessao.nome)}
           </div>
           {medico ? (
             <button
