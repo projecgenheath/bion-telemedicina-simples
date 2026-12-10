@@ -13,6 +13,7 @@ import {
 } from "@/lib/server/rate-limit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
+import { ERRO_FILA_EMAIL, erroFilaEmail } from "@/lib/cadastro/fila-email";
 import { validarDadosMedico, validarEmail, validarNome } from "@/lib/cadastro/regras";
 import { urlRetornoAuth } from "@/lib/cadastro/retorno-auth";
 import {
@@ -82,6 +83,12 @@ export async function POST(req: NextRequest) {
         },
       });
       if (error || !data.user) {
+        // Fila de e-mail cheia é estado do projeto, não erro nos dados dela:
+        // mensagem clara de espera em vez do genérico (que parecia culpa dela).
+        if (erroFilaEmail(error)) {
+          console.warn("[registro-medico] fila de e-mail do Supabase cheia:", error?.message);
+          return NextResponse.json({ erro: ERRO_FILA_EMAIL }, { status: 429 });
+        }
         if (error) console.error("[registro-medico] Supabase Auth recusou o cadastro:", error.message);
         return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
       }
