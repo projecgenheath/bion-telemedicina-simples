@@ -25,6 +25,8 @@ export type DadosPessoaisMedico = {
   telefone: string;
   /** 14 caracteres normalizados (numérico ou alfanumérico, maiúsculo); "" = não informado. */
   cnpj: string;
+  /** CPF formatado "000.000.000-00" (mesmo formato do paciente); "" = não informado. */
+  cpf: string;
 };
 
 export function ehGeneroMedico(v: unknown): v is GeneroMedico {

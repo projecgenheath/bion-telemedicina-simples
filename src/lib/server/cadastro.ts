@@ -100,7 +100,7 @@ export async function criarContaMedico(
           especialidade: dados.especialidade,
           rqe: dados.rqe,
           cnpj: dados.cnpj,
-          cpf: "",
+          cpf: dados.cpf,
           dataNascimento: dados.dataNascimento,
           genero: dados.genero,
           telefone: dados.telefone,

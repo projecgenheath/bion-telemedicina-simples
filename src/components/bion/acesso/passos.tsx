@@ -103,15 +103,31 @@ export function PassoPessoal({
   mudar,
   erros,
   documento = "cpf",
+  onDocumento,
 }: {
   form: FormPessoal;
   mudar: Mudar<FormPessoal>;
   erros: Erros;
-  /** Paciente informa CPF. Médico informa CNPJ. */
+  /** Paciente informa CPF. Médico informa CPF ou CNPJ (o escolhido). */
   documento?: "cpf" | "cnpj";
+  /** Quando presente (médico), mostra a escolha CPF/CNPJ acima do campo. */
+  onDocumento?: (v: "cpf" | "cnpj") => void;
 }) {
   return (
     <div className="space-y-4">
+      {onDocumento && (
+        <div>
+          <span className="bac-rotulo" id="cad-doc-rotulo">
+            Documento
+          </span>
+          <Chips
+            opcoes={["CPF", "CNPJ"] as const}
+            valor={documento === "cnpj" ? "CNPJ" : "CPF"}
+            onMudar={(v) => onDocumento(v === "CNPJ" ? "cnpj" : "cpf")}
+            rotulo="Documento"
+          />
+        </div>
+      )}
       {documento === "cnpj" ? (
         <Campo
           id="cad-cnpj"

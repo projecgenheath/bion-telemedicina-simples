@@ -33,6 +33,7 @@ import {
   TEXTO_REEMBOLSOS,
 } from "@/lib/recebimento-modelo";
 import { formatarCnpj } from "./dados-pessoais";
+import { formatarCpfExibicao } from "@/lib/cpf";
 import { DadosPessoaisSheet } from "./sheets/DadosPessoaisSheet";
 import { RepassesSheet } from "./sheets/RepassesSheet";
 import { MensagensTopo, SinoTopo } from "./TopoMedico";
@@ -322,7 +323,15 @@ export function PerfilMedicoPainel({
         <Linha icone={<Phone className="w-4 h-4" />} titulo="Telefone" detalhe={detalheDado(dp?.telefone ?? "")} onClick={abrirDadosPessoais} />
         <Linha icone={<CalendarDays className="w-4 h-4" />} titulo="Data de nascimento" detalhe={detalheDado(nascimentoTexto)} onClick={abrirDadosPessoais} />
         <Linha icone={<CircleUserRound className="w-4 h-4" />} titulo="Sexo" detalhe={detalheDado(dp?.genero ?? "")} onClick={abrirDadosPessoais} />
-        <Linha icone={<Building2 className="w-4 h-4" />} titulo="CNPJ" detalhe={detalheDado(formatarCnpj(dp?.cnpj))} onClick={abrirDadosPessoais} />
+        {dp?.cpf ? (
+          <Linha icone={<CircleUserRound className="w-4 h-4" />} titulo="CPF" detalhe={detalheDado(formatarCpfExibicao(dp.cpf))} onClick={abrirDadosPessoais} />
+        ) : null}
+        {dp?.cnpj ? (
+          <Linha icone={<Building2 className="w-4 h-4" />} titulo="CNPJ" detalhe={detalheDado(formatarCnpj(dp.cnpj))} onClick={abrirDadosPessoais} />
+        ) : null}
+        {!dp?.cpf && !dp?.cnpj ? (
+          <Linha icone={<Building2 className="w-4 h-4" />} titulo="Documento" detalhe={detalheDado("")} onClick={abrirDadosPessoais} />
+        ) : null}
       </section>
 
       <DadosPessoaisSheet
