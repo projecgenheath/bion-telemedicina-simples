@@ -38,6 +38,9 @@ export function TelaLogin({
   const [abrindoGoogle, setAbrindoGoogle] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [confirmarEmail, setConfirmarEmail] = useState<string | null>(null);
+  const [redefinir, setRedefinir] = useState<string | null>(null);
+  const [linkEnviado, setLinkEnviado] = useState(false);
+  const [enviandoLink, setEnviandoLink] = useState(false);
 
   // Erro devolvido pelo /auth/callback (Google cancelado, conta suspensa…).
   useEffect(() => {
@@ -83,6 +86,104 @@ export function TelaLogin({
       setErro(r.erro ?? "Não foi possível abrir o Google.");
     }
   };
+
+  // "Esqueci minha senha": o sistema envia o link de recuperação para o
+  // e-mail da conta (antes era um mailto que abria o app de e-mail da
+  // pessoa com um rascunho para o suporte).
+  const pedirLink = async (ev: FormEvent) => {
+    ev.preventDefault();
+    if (enviandoLink) return;
+    const e = (redefinir ?? "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) {
+      setErro("Informe o e-mail da conta.");
+      return;
+    }
+    setErro(null);
+    setEnviandoLink(true);
+    try {
+      const r = await fetch("/api/auth/redefinir-senha", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ email: e }),
+      });
+      const j = (await r.json().catch(() => null)) as { erro?: string } | null;
+      if (!r.ok) {
+        setErro(j?.erro ?? "Não foi possível enviar agora. Tente de novo em instantes.");
+        return;
+      }
+      setLinkEnviado(true);
+    } catch {
+      setErro("Sem conexão agora. Tente de novo em instantes.");
+    } finally {
+      setEnviandoLink(false);
+    }
+  };
+
+  if (redefinir !== null) {
+    return (
+      <MolduraAcesso
+        onVoltar={() => {
+          setRedefinir(null);
+          setErro(null);
+        }}
+        rotuloVoltar="Voltar para o login"
+      >
+        <div className="mt-6 space-y-5">
+          {linkEnviado ? (
+            <>
+              <div className="bac-escolha bac-escolha-azul" style={{ minHeight: "11rem" }}>
+                <MailCheck className="h-8 w-8" aria-hidden />
+                <div className="space-y-1">
+                  <p className="bac-escolha-titulo">Link enviado</p>
+                  <p className="bac-escolha-texto">
+                    Se <strong>{redefinir}</strong> tiver uma conta BION, o link de redefinição chega nesse e-mail em
+                    instantes. Abra-o para criar a nova senha.
+                  </p>
+                </div>
+              </div>
+              <p className="bac-sub">Não chegou? Confira a caixa de spam ou promoções.</p>
+              <BotaoPrincipal
+                type="button"
+                onClick={() => {
+                  setRedefinir(null);
+                  setLinkEnviado(false);
+                }}
+              >
+                Voltar ao login
+              </BotaoPrincipal>
+            </>
+          ) : (
+            <>
+              <div className="space-y-3">
+                <Etiqueta>Recuperação de conta</Etiqueta>
+                <h1 className="bac-titulo">
+                  Redefinir <b>senha</b>
+                </h1>
+                <p className="bac-sub">Enviaremos um link de redefinição para o e-mail da conta.</p>
+              </div>
+              <form onSubmit={pedirLink} noValidate className="bac-cartao space-y-4">
+                <Campo id="rec-email" rotulo="E-mail da conta">
+                  <input
+                    {...propsCampo("rec-email", null)}
+                    type="email"
+                    inputMode="email"
+                    autoComplete="username"
+                    value={redefinir}
+                    onChange={(e) => setRedefinir(e.target.value)}
+                    placeholder="seu@email.com"
+                  />
+                </Campo>
+                {erro && <AvisoErro id="rec-erro">{erro}</AvisoErro>}
+                <BotaoPrincipal carregando={enviandoLink}>Enviar link</BotaoPrincipal>
+                <p className="bac-dica">O link vale por 1 hora e só pode ser usado uma vez.</p>
+              </form>
+            </>
+          )}
+        </div>
+      </MolduraAcesso>
+    );
+  }
 
   if (confirmarEmail) {
     return (
@@ -148,17 +249,22 @@ export function TelaLogin({
             />
           </Campo>
           <div className="-mt-1 flex justify-end">
-            <a
-              href="mailto:oxygenbiomedical@gmail.com?subject=Redefini%C3%A7%C3%A3o%20de%20senha%20%E2%80%94%20BION"
+            <button
+              type="button"
               className="bac-botao-texto"
+              onClick={() => {
+                setRedefinir(email.trim());
+                setLinkEnviado(false);
+                setErro(null);
+              }}
             >
               Esqueci minha senha
-            </a>
+            </button>
           </div>
           {erro && <AvisoErro id="login-erro">{erro}</AvisoErro>}
           <BotaoPrincipal carregando={enviando}>Entrar</BotaoPrincipal>
           <p className="bac-dica">
-            Esqueceu a senha? O suporte confirma sua identidade e orienta a troca. Logado em outro aparelho? Troque em
+            Esqueceu a senha? Enviamos um link de redefinição para o e-mail da conta. Logado em outro aparelho? Troque em
             Privacidade → Segurança da conta.
           </p>
         </form>

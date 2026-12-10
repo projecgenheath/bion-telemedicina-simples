@@ -269,13 +269,15 @@ export function PerfilPainel({
       {/* Cabeçalho como o perfil do médico: foto grande, nome, e-mail, idade e sexo */}
       <header className="bp2-pf-cab bp2-animar">
         <div className="relative">
-          {pacientePerfil?.foto ? (
-            <img src={pacientePerfil.foto} alt={`Foto de ${sessao.nome}`} className="bp2-pf-foto" />
-          ) : (
-            <div className="bp2-pf-foto bp2-pf-avatar" aria-hidden>
-              {INICIAIS(sessao.nome)}
-            </div>
-          )}
+          <div className="bp2-pf-quadro">
+            {pacientePerfil?.foto ? (
+              <img src={pacientePerfil.foto} alt={`Foto de ${sessao.nome}`} className="bp2-pf-foto" />
+            ) : (
+              <div className="bp2-pf-foto bp2-pf-avatar" aria-hidden>
+                {INICIAIS(sessao.nome)}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => inputFotoRef.current?.click()}
