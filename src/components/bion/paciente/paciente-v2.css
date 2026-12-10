@@ -393,6 +393,11 @@
 .dark .bp2-app .bp2-barra-item:focus-visible,
 .dark .bp2-app .bp2-barra-mais:focus-visible,
 .dark .bp2-app .bp2-lateral-item:focus-visible { outline-color: #9dbcf7; }
+/* O anel de foco herdado do v1 era lilás (--bpp-realce): no app
+   redesenhado todo foco visível segue a paleta azul, inclusive no chat
+   e nos sheets (o botão de fechar do chat nascia com anel roxo). */
+.bp2-app :is(button, a, [role="button"]):focus-visible { outline: 2px solid #2f62c4; outline-offset: 2px; }
+.dark .bp2-app :is(button, a, [role="button"]):focus-visible { outline-color: #9dbcf7; }
 @media (min-width: 1024px) { .bp2-app .bp2-barra { display: none; } }
 
 /* Conteúdo das colunas não fica sob a barra (62 px + área segura) */
@@ -899,7 +904,7 @@
   --bpp-sheet-campo: #ffffff; --bion-sea: #2a4f9e; --bion-ink: #242424; --bion-paper: #242424;
 }
 .dark .bp2-app .bp2-triagem article.bp2-triagem-atual { --bion-sea: #2a4f9e; --bion-paper: #242424; }
-.bp2-app .bp2-triagem article.bp2-triagem-atual :is(.text-bion-sea, .dark\:text-\[\#C4B5FD\]) { color: #2a4f9e; }
+.bp2-app .bp2-triagem article.bp2-triagem-atual :is(.text-bion-sea, .dark\:text-\[\#9DBCF7\]) { color: #2a4f9e; }
 .bp2-app .bp2-triagem article.bp2-triagem-atual textarea { color: #242424; }
 .bp2-app .bp2-triagem article.bp2-triagem-atual textarea::placeholder { color: #6b6b6b; }
 .bp2-app .bp2-triagem article.bp2-triagem-atual .text-emerald-700 { color: #1e7a34; }
