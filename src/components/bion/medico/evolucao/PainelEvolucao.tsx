@@ -613,8 +613,9 @@ export function PainelEvolucao({
       <aside
         ref={painelRef}
         className={`bms-evo ${poppins.variable} bms-ficha fixed inset-x-0 bottom-0 z-[60] w-full rounded-t-3xl border-t shadow-2xl transition-transform duration-300 lg:inset-y-0 lg:left-auto lg:right-0 lg:max-w-md lg:rounded-none lg:border-l lg:border-t-0 ${aberto ? "translate-y-0 lg:translate-x-0" : "pointer-events-none translate-y-full lg:translate-y-0 lg:translate-x-full"}`}
-        aria-hidden={!aberto}
-        inert={!aberto}
+        data-emitindo={emitirTipo ? "true" : undefined}
+        aria-hidden={!aberto || !!emitirTipo}
+        inert={!aberto || !!emitirTipo}
         aria-label="Evolução"
       >
         <div data-arrastar className="touch-none px-5 pt-3 lg:hidden">

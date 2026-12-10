@@ -5,6 +5,10 @@ import { X } from "lucide-react";
 import { useArrastarFechar } from "@/components/bion/paciente/useArrastarFechar";
 import { ModalBion } from "@/components/bion/ModalBion";
 import { poppins } from "../inicio/fonte-medico";
+// A sala (/consulta) não monta o MedicoApp, então este arquivo é o que
+// leva o fundo opaco da folha. Sem ele, a emissão fica transparente e o
+// texto da evolução aparece por baixo.
+import "../medico.css";
 
 /**
  * Bottom sheet do app do médico (Radix via ModalBion: foco preso, ESC,
@@ -54,7 +58,7 @@ export function SheetMedico({
     >
       {/* A alça fica FORA da área que rola. No celular, rolagem e puxão no
           mesmo elemento: o navegador come o gesto e a folha não fecha. */}
-      <div ref={painelRef} className={`bm-sheet ${className} ${poppins.variable} flex max-h-[88dvh] flex-col overflow-hidden`}>
+      <div ref={painelRef} className={`bm-sheet ${className} ${poppins.variable} flex max-h-[88dvh] flex-col overflow-hidden bg-white text-[#242424] dark:bg-[#181b20] dark:text-[#f2f6fc]`}>
         <div data-arrastar className="touch-none px-5 pt-3 pb-2 md:hidden">
           <div className="mx-auto h-1.5 w-12 rounded-full bg-bion-ink/20 dark:bg-white/25" aria-hidden />
         </div>
