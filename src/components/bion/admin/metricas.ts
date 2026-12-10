@@ -198,6 +198,24 @@ export const ROTULO_CATEGORIA: Record<CategoriaFila, string> = {
   sistema: "Sistema",
 };
 
+/**
+ * Ações críticas de auditoria que REGISTRAM uma decisão já tomada (ou uma
+ * consulta já feita): não esperam decisão nenhuma, então não entram na fila
+ * de decisões — vivem na Auditoria e nas notificações. Falhas, pendências e
+ * bloqueios de segurança continuam entrando.
+ */
+const DECISAO_JA_TOMADA = new Set([
+  "MEDICO_APROVADO",
+  "MEDICO_SUSPENSO",
+  "MEDICO_ARQUIVADO",
+  "MEDICO_ANONIMIZADO",
+  "PACIENTE_ANONIMIZADO",
+  "PACIENTE_ARQUIVADO_ANONIMIZADO",
+  "PACIENTE_AUTOEXCLUSAO_ANONIMIZADO",
+  "PACIENTE_DADOS_ANONIMIZADOS_ARQUIVADOS",
+  "COFRE_CONSULTADO",
+]);
+
 export type ItemFila = {
   chave: string;
   categoria: CategoriaFila;
@@ -396,6 +414,10 @@ export function montarFila(
 
   for (const l of d.auditLogs) {
     if (l.severidade !== "critical" || agora - l.ts > DIA || l.ts > agora + MIN) continue;
+    // Registro de decisão JÁ tomada (aprovar, suspender, anonimizar…) ou de
+    // consulta feita ao cofre não espera decisão nenhuma: fica na Auditoria,
+    // não na fila. Sem isto o card "Médico aprovado" grudava por 24 h.
+    if (DECISAO_JA_TOMADA.has(l.acao)) continue;
     itens.push({
       chave: `audit-${l.id}`,
       categoria: "sistema",
