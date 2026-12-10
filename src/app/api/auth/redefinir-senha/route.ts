@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { registrarAudit, supabaseAdminOuNull } from "@/lib/server/auth";
 import { ok, falha, lerCorpoJson, corpoObjeto, textoDoCorpo } from "@/lib/server/http";
 import { emailNorm, isErro } from "@/lib/server/validar";
+import { ERRO_FILA_EMAIL, erroFilaEmail } from "@/lib/cadastro/fila-email";
 import { limitarAsync, obterIp, resposta429 } from "@/lib/server/rate-limit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
@@ -61,6 +62,12 @@ export async function POST(req: NextRequest) {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${req.nextUrl.origin}/auth/callback?tipo=recovery`,
       });
+      // Fila de e-mail cheia é limite do projeto, não revela se a conta existe:
+      // pode avisar a espera sem quebrar a proteção contra enumeração.
+      if (erroFilaEmail(error)) {
+        console.warn("[redefinir-senha] fila de e-mail do Supabase cheia:", error?.message);
+        return Response.json({ erro: ERRO_FILA_EMAIL }, { status: 429 });
+      }
       // Erro do provedor (caixa inexistente, SMTP…) fica no log: a resposta
       // ao cliente não muda, para não revelar se a conta existe.
       if (error) console.warn("[redefinir-senha] Supabase não enviou o link:", error.message);
