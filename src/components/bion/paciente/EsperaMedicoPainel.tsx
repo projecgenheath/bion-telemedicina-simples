@@ -520,7 +520,7 @@ function Cabecalho({
 }) {
   return (
     <>
-      <div className="grid size-14 place-items-center rounded-full bg-[#c4b5fd]/15 text-[#ddd6fe]">{icone}</div>
+      <div className="grid size-14 place-items-center rounded-full bg-[#9dbcf7]/15 text-[#9dbcf7]">{icone}</div>
       <h2 id="titulo-espera-medico" ref={refTitulo} tabIndex={-1} className="mt-4 text-lg font-semibold outline-none">
         {titulo}
       </h2>

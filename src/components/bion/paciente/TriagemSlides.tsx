@@ -421,7 +421,7 @@ export function TriagemSlides({
             }`}
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-bion-sea dark:text-[#C4B5FD]">
+              <span className="text-xs font-bold uppercase tracking-wider text-bion-sea dark:text-[#9DBCF7]">
                 {String(i + 1).padStart(2, "0")} · {item.rotulo}
               </span>
               {respondidos[item.id] ? <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400" /> : <Sparkles className="w-4 h-4 bpp-sheet-suave" />}

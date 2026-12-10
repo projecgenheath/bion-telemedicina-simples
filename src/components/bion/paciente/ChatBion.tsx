@@ -1123,7 +1123,7 @@ export function ChatBion({
               <button type="button"
                 key={chip}
                 onClick={() => void enviarAnamnese(chip)}
-                className="shrink-0 rounded-full bg-bion-sea/10 dark:bg-[#C4B5FD]/10 border border-bion-sea/25 dark:border-[#C4B5FD]/25 px-4 py-2 text-xs font-semibold text-bion-sea dark:text-[#C4B5FD]"
+                className="shrink-0 rounded-full bg-bion-sea/10 dark:bg-[#9DBCF7]/10 border border-bion-sea/25 dark:border-[#9DBCF7]/25 px-4 py-2 text-xs font-semibold text-bion-sea dark:text-[#9DBCF7]"
               >
                 {chip}
               </button>
@@ -1134,10 +1134,10 @@ export function ChatBion({
         {/* Chips iniciais quando só existe a saudação (modo geral) */}
         {mensagens.length === 1 && etapa === null && !anamneseAtiva && !modoLaudo && (
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={iniciarAgendamento} className="rounded-full bg-bion-sea/10 dark:bg-[#C4B5FD]/10 border border-bion-sea/25 dark:border-[#C4B5FD]/25 px-4 py-2.5 text-sm font-semibold text-bion-sea dark:text-[#C4B5FD]">
+            <button type="button" onClick={iniciarAgendamento} className="rounded-full bg-bion-sea/10 dark:bg-[#9DBCF7]/10 border border-bion-sea/25 dark:border-[#9DBCF7]/25 px-4 py-2.5 text-sm font-semibold text-bion-sea dark:text-[#9DBCF7]">
               Agendar consulta
             </button>
-            {iaLiberada === true ? <button type="button" onClick={iniciarExame} className="rounded-full bg-bion-sea/10 dark:bg-[#C4B5FD]/10 border border-bion-sea/25 dark:border-[#C4B5FD]/25 px-4 py-2.5 text-sm font-semibold text-bion-sea dark:text-[#C4B5FD]">
+            {iaLiberada === true ? <button type="button" onClick={iniciarExame} className="rounded-full bg-bion-sea/10 dark:bg-[#9DBCF7]/10 border border-bion-sea/25 dark:border-[#9DBCF7]/25 px-4 py-2.5 text-sm font-semibold text-bion-sea dark:text-[#9DBCF7]">
               Enviar laudo de exame
             </button> : null}
           </div>
