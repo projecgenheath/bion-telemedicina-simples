@@ -136,10 +136,16 @@ html.dark body:has(.ba-app) { background: #0e1013; }
 }
 
 /* ---------- Casca ------------------------------------------------------ */
+/* Casca de altura fixa em TODAS as larguras: o main (.ba-coluna) é quem rola.
+   No celular, sem isso o main crescia com o conteúdo e o overscroll-behavior
+   contain dele bloqueava o repasse do toque para a página: nada rolava. */
 .ba-app {
   position: relative;
-  min-height: 100dvh;
+  height: 100dvh;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--ba-fundo);
   color: var(--ba-texto);
 }
@@ -148,10 +154,6 @@ html.dark body:has(.ba-app) { background: #0e1013; }
 @media (min-width: 1024px) {
   .ba-app {
     padding-left: 76px;
-    height: 100dvh;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
   }
 }
 
@@ -731,9 +733,11 @@ button.ba-card:hover, a.ba-card:hover, .ba-card[role="button"]:hover {
   min-width: min(100%, 16rem);
   max-width: 100%;
 }
+/* basis auto: em linha (desktop) a largura vem do min-width do select;
+   em coluna (celular) um basis em rem viraria ALTURA e abria um vão enorme. */
 .ba-app label:has(> select.ba-entrada),
 .ba-escopo label:has(> select.ba-entrada) {
-  flex: 1 1 16rem;
+  flex: 1 1 auto;
   min-width: min(100%, 16rem);
   max-width: 100%;
 }
