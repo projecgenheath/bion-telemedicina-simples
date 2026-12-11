@@ -15,10 +15,10 @@ export function primeiroNome(nome: string, reserva: string): string {
 export function botaoEmail(href: string, rotulo: string): string {
   const link = escaparHtml(href);
   const texto = escaparHtml(rotulo);
-  return `<a href="${link}" style="display:block;background-color:#76a1f3;border-radius:999px;text-decoration:none;">
+  return `<a class="em-btn" href="${link}" style="display:block;background-color:#76a1f3;border-radius:999px;text-decoration:none;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td style="padding:15px 8px 15px 22px;color:#242424;font-size:15px;font-weight:500;line-height:1.2;">${texto}</td>
-<td width="54" align="center" style="padding:7px 8px 7px 0;"><span style="display:inline-block;width:39px;height:39px;border-radius:999px;background-color:#242424;color:#ffffff;font-size:17px;line-height:39px;text-align:center;">&#8599;</span></td>
+<td class="em-btn-rotulo" style="padding:15px 8px 15px 22px;color:#242424;font-size:15px;font-weight:500;line-height:1.2;">${texto}</td>
+<td width="54" align="center" style="padding:7px 8px 7px 0;"><span class="em-seta" style="display:inline-block;width:39px;height:39px;border-radius:999px;background-color:#242424;color:#ffffff;font-size:17px;line-height:39px;text-align:center;">&#8599;</span></td>
 </tr></table></a>`;
 }
 
@@ -34,9 +34,14 @@ body,table,td,a,span,p,h1{font-family:'Poppins','Segoe UI',Arial,Helvetica,sans-
 @media (prefers-color-scheme: dark){
 .em-bg{background-color:#0e1013!important;}
 .em-card{background-color:#181b20!important;border-color:rgba(255,255,255,0.10)!important;}
+.em-card p,.em-card li,.em-card td{color:#f2f4f7!important;}
 .em-chip{background-color:#20242a!important;border-color:rgba(255,255,255,0.10)!important;color:#a9b0ba!important;}
 .em-title,.em-strong{color:#f2f4f7!important;}
-.em-sub,.em-foot{color:#a9b0ba!important;}
+.em-sub,.em-foot,.em-card .em-mudo{color:#a9b0ba!important;}
+.em-link{color:#9dbcf7!important;}
+.em-btn{background-color:#76a1f3!important;}
+.em-btn .em-btn-rotulo{color:#242424!important;}
+.em-seta{background-color:#242424!important;color:#ffffff!important;}
 .em-aviso{background-color:#23324a!important;color:#f2f4f7!important;}
 }
 </style></head>

@@ -63,7 +63,7 @@ export function emailConsultaAgendada(d: DadosConsultaEmail) {
   const tabela = linhas
     .map(
       ([k, v]) =>
-        `<tr><td style="padding:6px 0;color:#6e6e6e;font-size:13px;width:110px;">${escaparHtml(k)}</td><td style="padding:6px 0;color:#242424;font-size:14px;font-weight:500;">${escaparHtml(v)}</td></tr>`,
+        `<tr><td class="em-mudo" style="padding:6px 0;color:#6e6e6e;font-size:13px;width:110px;">${escaparHtml(k)}</td><td style="padding:6px 0;color:#242424;font-size:14px;font-weight:500;">${escaparHtml(v)}</td></tr>`,
     )
     .join("");
   const regras = REGRAS.map((r) => `<li style="margin:0 0 6px 0;">${escaparHtml(r)}</li>`).join("");
@@ -102,7 +102,7 @@ export function emailConsultaEm30Min(d: DadosConsultaEmail) {
     "Equipe BION",
   ].join("\n");
   const corpo = cartao(
-    `<p style="margin:0 0 12px 0;color:#242424;font-size:15px;line-height:1.5;">Olá, <b>${escaparHtml(quem)}</b>. Sua consulta com <b>${escaparHtml(medico)}</b> (${escaparHtml(d.especialidade)}) começa em cerca de 30 minutos.</p><p style="margin:0 0 14px 0;color:#6e6e6e;font-size:13px;">${escaparHtml(quando)}. Libere câmera e microfone e entre na sala.</p>${botaoEmail(sala, "Entrar na sala")}`,
+    `<p style="margin:0 0 12px 0;color:#242424;font-size:15px;line-height:1.5;">Olá, <b>${escaparHtml(quem)}</b>. Sua consulta com <b>${escaparHtml(medico)}</b> (${escaparHtml(d.especialidade)}) começa em cerca de 30 minutos.</p><p class="em-mudo" style="margin:0 0 14px 0;color:#6e6e6e;font-size:13px;">${escaparHtml(quando)}. Libere câmera e microfone e entre na sala.</p>${botaoEmail(sala, "Entrar na sala")}`,
   );
   return {
     assunto,
