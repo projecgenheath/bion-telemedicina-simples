@@ -82,7 +82,7 @@ ${figura}
 <li>Envie uma <b>foto de perfil</b>;</li>
 <li>Abra o <b>perfil público</b>, copie o link e compartilhe.</li>
 </ol>
-<p style="margin:12px 0 0 0;font-size:13px;"><a href="${escaparHtml(perfilPublico)}" style="color:#2f62c4;">Seu perfil público</a></p>`),
+<p style="margin:12px 0 0 0;font-size:13px;"><a class="em-link" href="${escaparHtml(perfilPublico)}" style="color:#2f62c4;">Seu perfil público</a></p>`),
     `<div style="height:14px;"></div>`,
     cartao(`<p class="em-strong" style="margin:0 0 12px 0;color:#242424;font-size:15px;font-weight:500;">Veja cada tela</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itens}</table>`),
   ].join("");
