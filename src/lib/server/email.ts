@@ -2,6 +2,8 @@ import "server-only";
 import nodemailer from "nodemailer";
 import { configSmtpDeEnv } from "@/lib/email/config";
 import { emailAprovacaoMedico } from "@/lib/email/aprovacao-medico";
+import { emailConsultaAgendada, emailConsultaEm30Min, type DadosConsultaEmail } from "@/lib/email/consulta-paciente";
+import { emailLembreteConfiguracao } from "@/lib/email/lembrete-configuracao";
 
 /**
  * Envio de e-mails da plataforma (dez/2026). SMTP próprio via BION_SMTP_*;
@@ -49,9 +51,28 @@ export async function enviarEmail(opts: {
   }
 }
 
-/** E-mail de aprovação do médico: login + agenda + preço + cadastro + foto. */
-export async function enviarEmailAprovacaoMedico(nome: string, email: string): Promise<ResultadoEmail> {
-  const urlApp = process.env.NEXT_PUBLIC_APP_URL || "https://bion-telemedicina-simples.vercel.app";
-  const conteudo = emailAprovacaoMedico(nome, urlApp);
-  return enviarEmail({ para: email, ...conteudo });
+function urlApp(): string {
+  return process.env.NEXT_PUBLIC_APP_URL || "https://bion-telemedicina-simples.vercel.app";
+}
+
+/** E-mail de aprovação do médico: boas-vindas, agenda, preço, foto e perfil público. */
+export async function enviarEmailAprovacaoMedico(nome: string, email: string, medicoId?: string): Promise<ResultadoEmail> {
+  return enviarEmail({ para: email, ...emailAprovacaoMedico(nome, urlApp(), medicoId) });
+}
+
+export async function enviarEmailLembreteConfiguracao(
+  nome: string,
+  email: string,
+  valor: number,
+  horarios: string,
+): Promise<ResultadoEmail> {
+  return enviarEmail({ para: email, ...emailLembreteConfiguracao(nome, urlApp(), valor, horarios) });
+}
+
+export async function enviarEmailConsultaAgendada(para: string, dados: DadosConsultaEmail): Promise<ResultadoEmail> {
+  return enviarEmail({ para, ...emailConsultaAgendada({ ...dados, urlApp: urlApp() }) });
+}
+
+export async function enviarEmailConsultaEm30Min(para: string, dados: DadosConsultaEmail): Promise<ResultadoEmail> {
+  return enviarEmail({ para, ...emailConsultaEm30Min({ ...dados, urlApp: urlApp() }) });
 }

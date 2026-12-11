@@ -365,7 +365,7 @@ export async function PATCH(
       // horários e preço, completar o cadastro e enviar foto de perfil.
       // A aprovação já foi gravada: falha de envio nunca a desfaz — vira
       // auditoria para o admin saber que o aviso não saiu.
-      const correio = await enviarEmailAprovacaoMedico(medico.nome, medico.email);
+      const correio = await enviarEmailAprovacaoMedico(medico.nome, medico.email, medico.id);
       await registrarAudit(ator, {
         acao: correio.ok ? "EMAIL_APROVACAO_MEDICO_ENVIADO" : "EMAIL_APROVACAO_MEDICO_FALHOU",
         categoria: "admin",

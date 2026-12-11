@@ -22,6 +22,7 @@ const PUBLICOS: readonly string[] = [
   "/api/cron/descarte-retencao", // idem (cron da Vercel, 03:00 em SP)
   "/api/cron/lgpd-pendencias", // idem (cron da Vercel, 04:00 em SP; pendências LGPD de Auth/Storage/desban)
   "/api/cron/reembolsos-stripe", // idem (cron da Vercel, diário 05:00 em SP; protegido pelo Bearer CRON_SECRET)
+  "/api/cron/emails", // lembrete 24 h do médico e aviso 30 min da consulta; Bearer CRON_SECRET
   "/api/publico", // perfil público compartilhável /p/[id] — dados já públicos de médicos ativos
 ];
 
