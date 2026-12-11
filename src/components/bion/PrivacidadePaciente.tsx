@@ -10,6 +10,7 @@ import { fmtTicketData } from "@/lib/bion-tipos";
 import type { EstadoConsentimentoIaExame } from "@/lib/consentimento-ia-exame";
 import { revogarConsentimentoIa } from "@/lib/bion-ia-cliente";
 import { SecaoTermosUso } from "./SecaoTermosUso";
+import { ConsentimentoMedicao } from "./ConsentimentoMedicao";
 import { useAppNativo } from "@/lib/useAppNativo";
 
 export function PrivacidadePaciente() {
@@ -367,6 +368,8 @@ export function PrivacidadePaciente() {
           ) : null}
         </section>
       ) : null}
+
+      {sessao.role === "paciente" ? <ConsentimentoMedicao /> : null}
 
       {sessao.role === "paciente" ? (
         <section className="bg-card border rounded-3xl p-6 space-y-3" aria-labelledby="titulo-ia-geral">

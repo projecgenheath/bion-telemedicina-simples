@@ -119,12 +119,27 @@ export async function abrirCheckoutStripe(alvo: string | AlvoCheckout): Promise<
 }
 
 /** Status da consulta para as telas de retorno (só leitura). */
-export async function lerStatusPagamento(consultaId: string): Promise<{ status: string; pago: boolean } | null> {
+export type StatusPagamento = {
+  status: string;
+  pago: boolean;
+  pagamentoId?: string;
+  valor?: number;
+};
+
+export async function lerStatusPagamento(consultaId: string): Promise<StatusPagamento | null> {
   try {
     const r = await fetch(`/api/pagamentos/stripe/checkout?consultaId=${encodeURIComponent(consultaId)}`, { cache: "no-store" });
     if (!r.ok) return null;
-    const j = (await r.json()) as { status?: string; pago?: boolean };
-    return typeof j.status === "string" ? { status: j.status, pago: j.pago === true } : null;
+    const j = (await r.json()) as {
+      status?: unknown;
+      pago?: unknown;
+      pagamento?: { id?: unknown; valor?: unknown } | null;
+    };
+    if (typeof j.status !== "string") return null;
+    const pago = j.pagamento;
+    const id = pago && typeof pago.id === "string" ? pago.id : undefined;
+    const valor = pago && typeof pago.valor === "number" && Number.isFinite(pago.valor) ? pago.valor : undefined;
+    return { status: j.status, pago: j.pago === true, ...(id ? { pagamentoId: id } : {}), ...(valor != null ? { valor } : {}) };
   } catch {
     return null;
   }

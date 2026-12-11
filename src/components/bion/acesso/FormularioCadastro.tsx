@@ -8,6 +8,9 @@ import { useBion, type RotaCadastro } from "@/lib/bion-store";
 import { aceiteTermosPayload, ERRO_ACEITE_TERMOS } from "@/lib/aceite-termos";
 import { destinoDepoisDeEntrar } from "@/lib/agendar-publico";
 import { validarSenhaForte } from "@/lib/senha-forte";
+import { capturarOrigem, lerOrigem, origemParaCorpo } from "@/lib/aquisicao/atribuicao";
+import { consentimentoMarketingAtivo, VERSAO_CONSENTIMENTO } from "@/lib/aquisicao/consentimento";
+import { dispararMeta, idEventoMeta } from "@/lib/aquisicao/meta-cliente";
 import {
   ESPECIALIDADE_OUTRA,
   IDADE_MINIMA_MEDICO,
@@ -164,6 +167,11 @@ export function FormularioCadastro({
   const router = useRouter();
   const { cadastrar } = useBion();
   const googleDisponivel = useGoogleDisponivel();
+  // Lead: abriu o cadastro de paciente (só vira evento se o pixel estiver
+  // ativo, ou seja, depois do consentimento).
+  useEffect(() => {
+    if (perfil === "paciente" && !google) dispararMeta("Lead", { content_name: "Cadastro de paciente" });
+  }, [perfil, google]);
   const semGuardar: (keyof Form)[] = ["senha", "confirma"];
   const { valor: f, setValor, etapa, setEtapa, limpar } = useRascunho<Form>(
     `bion-cadastro-${perfil}${google ? "-google" : ""}`,
@@ -209,12 +217,28 @@ export function FormularioCadastro({
   const enviar = async () => {
     setEnviando(true);
     setErroGeral(null);
+    // Medição de anúncios: só com consentimento e só no cadastro de paciente.
+    // O servidor valida tudo de novo; sem consentimento, nada é enviado.
+    let metaEventId: string | null = null;
+    const medir = perfil === "paciente" && !google && consentimentoMarketingAtivo();
+    if (medir) {
+      capturarOrigem(window.location.href, document.referrer);
+      metaEventId = idEventoMeta("cadastro");
+    }
     const corpo: Record<string, unknown> = {
       nome: form.nome,
       dataNascimento: form.dataNascimento,
       genero: form.genero,
       telefone: form.telefone,
       aceiteTermos: aceiteTermosPayload(perfil === "medico" ? "MEDICO" : "PACIENTE", form.marketing),
+      ...(medir
+        ? {
+            origem: origemParaCorpo(lerOrigem()),
+            consentimentoMarketing: true,
+            consentimentoVersao: VERSAO_CONSENTIMENTO,
+            metaEventId,
+          }
+        : {}),
     };
     if (perfil === "medico") {
       if (docMedico === "cnpj") corpo.cnpj = form.cnpj;
@@ -253,6 +277,9 @@ export function FormularioCadastro({
       const r = await cadastrar(rota, corpo);
       if (r.ok) {
         limpar();
+        if (medir && metaEventId) {
+          dispararMeta("CompleteRegistration", { content_name: "Cadastro de paciente" }, metaEventId);
+        }
         toast.success(
           perfil === "medico"
             ? "Cadastro enviado! Vamos conferir seu CRM e liberar seu perfil."
