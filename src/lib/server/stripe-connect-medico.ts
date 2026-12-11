@@ -85,15 +85,26 @@ export function baseOnboardingValida(base: string, env: Record<string, string | 
 
 /**
  * A conta gravada não existe NESTE modo do Stripe? (ex.: conta criada com a
- * chave de teste e agora lida com a chave live: "No such account ... a
- * similar object exists in test mode"). Também cobre conta desconectada
+ * chave de teste e agora lida com a chave live). O Stripe devolve isso de
+ * dois jeitos: "No such account ... similar object exists in test mode"
+ * (code resource_missing) OU, sem code nenhum, status 400 "was a test
+ * account created with a testmode key". Também cobre conta desconectada
  * (Standard que revogou o acesso da BION).
  */
 export function ehContaInexistenteNoModo(e: unknown): boolean {
-  const x = e as { code?: string; raw?: { code?: string }; type?: string; statusCode?: number; message?: string } | null;
+  const x = e as {
+    code?: string;
+    raw?: { code?: string; message?: string };
+    type?: string;
+    statusCode?: number;
+    message?: string;
+  } | null;
   const code = x?.code ?? x?.raw?.code;
   if (code === "resource_missing" || code === "account_invalid") return true;
-  const msg = x?.message ?? "";
+  const msg = `${x?.message ?? ""} ${x?.raw?.message ?? ""}`;
+  if (/was a test account created with a testmode key|only be used with testmode keys|similar object exists in (test|live) mode/i.test(msg)) {
+    return true;
+  }
   return x?.statusCode === 403 && /does not have access to account|account.*(revoked|not connected)/i.test(msg);
 }
 

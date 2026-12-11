@@ -275,6 +275,41 @@ test("retorno com conta de outro modo: desvincula e volta 'pendente' sem erro", 
   }
 });
 
+test("conta de teste na chave live (400, sem code): desvincula e abre o cadastro do modo atual", async () => {
+  const p = novo("lv12");
+  p.stripeAccountId = "acct_teste_live";
+  p.stripeChargesEnabled = true;
+  perfis.push(p);
+  const original = fake.accounts.retrieve;
+  fake.accounts.retrieve = async (id: string) => {
+    if (id === "acct_teste_live") {
+      throw Object.assign(
+        new Error("The account acct_teste_live was a test account created with a testmode key, and therefore can only be used with testmode keys."),
+        { type: "StripeInvalidRequestError", rawType: "api_error", statusCode: 400 },
+      );
+    }
+    return original(id);
+  };
+  try {
+    expect(
+      h.ehContaInexistenteNoModo(
+        Object.assign(new Error("The account acct_x was a test account created with a testmode key, and therefore can only be used with testmode keys."), {
+          statusCode: 400,
+          rawType: "api_error",
+        }),
+      ),
+    ).toBe(true);
+    expect(h.ehContaInexistenteNoModo(Object.assign(new Error("Invalid email"), { statusCode: 400 }))).toBe(false);
+    const r = await h.linkOnboardingMedico({ id: "lv12", email: "lv12@t.local" }, "https://bion.test");
+    expect(r?.url).toMatch(/^https:\/\/connect\.stripe\.test\/acct_/);
+    expect(p.stripeAccountId).not.toBe("acct_teste_live");
+    expect(p.stripeChargesEnabled).toBe(false);
+    expect(links.at(-1)?.account).toBe(p.stripeAccountId);
+  } finally {
+    fake.accounts.retrieve = original;
+  }
+});
+
 test("erro qualquer no retrieve (rede): NÃO desvincula a conta", async () => {
   const p = novo("lv10");
   p.stripeAccountId = "acct_ok";
