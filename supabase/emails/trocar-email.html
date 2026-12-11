@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>BION — Confirme seu novo e-mail</title>
+<style>
+  body, table, td, a, span, p, h1, h2 { font-family: 'Poppins', 'Segoe UI', Arial, Helvetica, sans-serif; }
+  @media (prefers-color-scheme: dark) {
+    .em-bg { background-color: #0e1013 !important; }
+    .em-card { background-color: #181b20 !important; border-color: rgba(255,255,255,0.10) !important; box-shadow: none !important; }
+    .em-chip { background-color: #20242a !important; border-color: rgba(255,255,255,0.10) !important; color: #a9b0ba !important; }
+    .em-title, .em-rotulo, .em-strong { color: #f2f4f7 !important; }
+    .em-sub, .em-dica, .em-foot { color: #a9b0ba !important; }
+    .em-field { background-color: #20242a !important; border-color: rgba(255,255,255,0.12) !important; color: #f2f4f7 !important; }
+    .em-link { color: #9dbcf7 !important; }
+    .em-card p, .em-card td { color: #f2f4f7 !important; }
+    .em-card .em-dica, .em-card .em-mudo { color: #a9b0ba !important; }
+    .em-btn { background-color: #76a1f3 !important; }
+    .em-btn .em-btn-rotulo { color: #242424 !important; }
+    .em-seta { background-color: #242424 !important; color: #ffffff !important; }
+    .em-aviso { background-color: #23324a !important; color: #f2f4f7 !important; }
+  }
+</style>
+</head>
+<body class="em-bg" style="margin:0;padding:0;background-color:#eff3f4;">
+<div style="display:none;max-height:0;overflow:hidden;">Confirme o novo e-mail da sua conta BION para concluir a troca.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="em-bg" style="background-color:#eff3f4;padding:28px 12px;">
+<tr><td align="center">
+<table role="presentation" width="448" cellpadding="0" cellspacing="0" style="max-width:448px;width:100%;">
+
+  <tr><td align="center" style="padding:4px 0 24px 0;">
+    <span style="display:inline-block;width:64px;height:64px;border-radius:999px;background-color:#ffffff;border:1px solid rgba(36,36,36,0.08);box-shadow:0 1px 3px rgba(16,24,40,0.035);text-align:center;line-height:64px;">
+      <img src="https://bion-telemedicina-simples.vercel.app/icons/icon-192.png" width="40" height="40" alt="BION" style="display:inline-block;vertical-align:middle;border-radius:999px;">
+    </span>
+  </td></tr>
+
+  <tr><td style="padding:0 4px;">
+    <span class="em-chip" style="display:inline-block;padding:7px 13px;border-radius:999px;background-color:#ffffff;border:1px solid rgba(36,36,36,0.08);font-size:12px;color:#6e6e6e;">
+      <span style="display:inline-block;width:7px;height:7px;border-radius:999px;background-color:#76a1f3;vertical-align:middle;margin-right:7px;"></span>Troca de e-mail
+    </span>
+    <h1 class="em-title" style="margin:14px 0 8px 0;color:#242424;font-size:28px;line-height:1.14;letter-spacing:-0.02em;font-weight:300;">Confirme seu<br><b class="em-strong" style="font-weight:500;">novo e-mail</b></h1>
+    <p class="em-sub" style="margin:0 0 18px 0;color:#6e6e6e;font-size:14px;line-height:1.5;">Recebemos um pedido para trocar o e-mail da conta {{ .Email }}.</p>
+  </td></tr>
+
+  <tr><td style="padding:0 4px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="em-card" style="background-color:#ffffff;border-radius:24px;border:1px solid rgba(36,36,36,0.08);box-shadow:0 0 0 1px rgba(16,24,40,0.012),0 1px 3px rgba(16,24,40,0.035);">
+      <tr><td style="padding:20px 18px;">
+        <p class="em-rotulo" style="margin:0 0 7px 0;color:#242424;font-size:13px;font-weight:500;">Novo e-mail da conta</p>
+        <p class="em-field" style="margin:0 0 18px 0;padding:15px 16px;border-radius:15px;background-color:#f6f8f9;border:1px solid rgba(36,36,36,0.12);color:#242424;font-size:16px;line-height:1.3;word-break:break-all;">{{ .NewEmail }}</p>
+        <a class="em-btn" href="{{ .ConfirmationURL }}" style="display:block;background-color:#76a1f3;border-radius:999px;text-decoration:none;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td class="em-btn-rotulo" style="padding:15px 8px 15px 22px;color:#242424;font-size:15px;font-weight:500;line-height:1.2;">Confirmar novo e-mail</td>
+              <td width="54" align="center" style="padding:7px 8px 7px 0;">
+                <span class="em-seta" style="display:inline-block;width:39px;height:39px;border-radius:999px;background-color:#242424;color:#ffffff;font-size:17px;line-height:39px;text-align:center;">&#8599;</span>
+              </td>
+            </tr>
+          </table>
+        </a>
+        <p class="em-dica" style="margin:12px 0 0 0;color:#6e6e6e;font-size:12px;line-height:1.5;">Se o botão não abrir, copie este endereço:<br>
+        <a href="{{ .ConfirmationURL }}" class="em-link" style="color:#2f62c4;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:16px 4px 0 4px;">
+    <p class="em-aviso" style="margin:0;padding:14px 16px;border-radius:16px;background-color:#dee8f4;color:#242424;font-size:13px;line-height:1.45;">O link vale por <b class="em-strong" style="font-weight:500;">24 horas</b> e só pode ser usado uma vez. A troca só acontece depois da confirmação.</p>
+  </td></tr>
+
+  <tr><td style="padding:14px 4px 0 4px;">
+    <p class="em-sub" style="margin:0;color:#6e6e6e;font-size:13px;line-height:1.5;">Não pediu a troca? <b class="em-strong" style="font-weight:500;color:#242424;">Ignorar este e-mail resolve.</b> O endereço atual continua valendo e nada muda na sua conta.</p>
+  </td></tr>
+
+  <tr><td align="center" style="padding:26px 4px 8px 4px;">
+    <p class="em-foot" style="margin:0 0 4px 0;color:#6e6e6e;font-size:12px;line-height:1.5;">Conexão segura. Seus dados de saúde seguem a LGPD.</p>
+    <p class="em-foot" style="margin:0;color:#6e6e6e;font-size:12px;line-height:1.5;">BION Telemedicina · Consulta médica por vídeo, sem sair de casa.</p>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>
