@@ -108,7 +108,7 @@ export function TelaMensagensPaciente({
   // na lista atrás e o Esc não fechava. O hook prende o Tab e trata o Esc.
   const dialogoRef = useRef<HTMLDivElement>(null);
   useFocoDialogo(telaCheia, () => onConversa(null), dialogoRef);
-  const [alturaVisivel, setAlturaVisivel] = useState<number | null>(null);
+  const [areaVisivel, setAreaVisivel] = useState<{ altura: number; topo: number } | null>(null);
   useEffect(() => {
     if (!telaCheia) return;
     const html = document.documentElement;
@@ -116,7 +116,12 @@ export function TelaMensagensPaciente({
     document.body.style.overflow = "hidden";
     html.style.overflow = "hidden";
     const vv = window.visualViewport;
-    const ajustar = () => setAlturaVisivel(vv ? vv.height : null);
+    // Altura E deslocamento da área visível: com o teclado aberto o navegador
+    // pode rolar a área visível para mostrar o campo, e aí `topo` > 0.
+    const ajustar = () => {
+      if (!vv) return setAreaVisivel(null);
+      setAreaVisivel((a) => (a && a.altura === vv.height && a.topo === vv.offsetTop ? a : { altura: vv.height, topo: vv.offsetTop }));
+    };
     ajustar();
     vv?.addEventListener("resize", ajustar);
     vv?.addEventListener("scroll", ajustar);
@@ -125,14 +130,14 @@ export function TelaMensagensPaciente({
       html.style.overflow = antes.html;
       vv?.removeEventListener("resize", ajustar);
       vv?.removeEventListener("scroll", ajustar);
-      setAlturaVisivel(null);
+      setAreaVisivel(null);
     };
   }, [telaCheia]);
 
   const fimListaRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     fimListaRef.current?.scrollIntoView({ block: "end" });
-  }, [conversa.length, conversaAtiva, alturaVisivel]);
+  }, [conversa.length, conversaAtiva, areaVisivel?.altura]);
   useEffect(() => {
     setBuscaConversa("");
   }, [conversaAtiva]);
@@ -363,7 +368,10 @@ export function TelaMensagensPaciente({
         aria-modal="true"
         aria-labelledby="bp2-msg-conversa-t"
         className="bp2-msg-cheia bp2-v2"
-        style={{ height: alturaVisivel ? `${alturaVisivel}px` : "100dvh" }}
+        style={{
+          height: areaVisivel ? `${areaVisivel.altura}px` : "100dvh",
+          top: areaVisivel ? `${areaVisivel.topo}px` : undefined,
+        }}
       >
         <header className="bp2-msg-cheia-topo">
           <button type="button" onClick={() => onConversa(null)} aria-label="Voltar para as conversas" title="Voltar" className="bp2-redondo bp2-redondo-topo">
