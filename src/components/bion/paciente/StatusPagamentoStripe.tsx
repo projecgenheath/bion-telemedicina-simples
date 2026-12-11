@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { BotaoPagarStripe } from "./BotaoPagarStripe";
@@ -10,6 +10,7 @@ import { OfertaInstalarApp } from "./OfertaInstalarApp";
 import { DESTINO_VER_CONSULTAS_PAGAMENTO } from "./destino-status-pagamento";
 import { useBion } from "@/lib/bion-store";
 import { useSincronizarPagamento } from "./consultas/useSincronizarPagamento";
+import { dispararMeta } from "@/lib/aquisicao/meta-cliente";
 import { poppinsPaciente } from "./inicio/fonte-paciente";
 import "./paciente.css";
 import "./paciente-v2.css";
@@ -48,8 +49,14 @@ export function StatusPagamentoStripe({ volta }: { volta: "sucesso" | "cancelado
   const consultaId = params.get("consulta") ?? "";
   // Renovação de receita e multa de remarcação não têm consulta para acompanhar.
   const tipo = params.get("tipo");
-  const [estado, setEstado] = useState<{ status: string; pago: boolean } | null>(null);
+  const [estado, setEstado] = useState<{
+    status: string;
+    pago: boolean;
+    pagamentoId?: string;
+    valor?: number;
+  } | null>(null);
   const [esgotou, setEsgotou] = useState(false);
+  const compraDisparada = useRef(false);
 
   useEffect(() => {
     if (!consultaId) return;
@@ -72,6 +79,22 @@ export function StatusPagamentoStripe({ volta }: { volta: "sucesso" | "cancelado
       clearInterval(t);
     };
   }, [consultaId]);
+
+  // Purchase do navegador: mesmo event_id do servidor (`compra_<pagamentoId>`),
+  // a Meta conta uma vez só. Sem consentimento, o pixel não está carregado.
+  useEffect(() => {
+    if (!estado?.pago || !estado.pagamentoId || compraDisparada.current) return;
+    compraDisparada.current = true;
+    dispararMeta(
+      "Purchase",
+      {
+        ...(estado.valor != null ? { value: estado.valor } : {}),
+        currency: "BRL",
+        content_name: "Consulta BION",
+      },
+      `compra_${estado.pagamentoId}`,
+    );
+  }, [estado]);
 
   const pago = estado?.pago === true;
   const { titulo, texto } = textoRetornoStripe({

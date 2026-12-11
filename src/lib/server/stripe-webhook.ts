@@ -13,6 +13,7 @@ import { cobrarTaxasChargebackPlataforma, devolverFeeChargeback, registrarDisput
 import { liberarEvento, reivindicarEvento, registrarEventoReembolsoStripe, stripe } from "@/lib/server/stripe";
 import { chavesStripeBloqueadas, eventoDoModoCerto } from "@/lib/stripe-modo";
 import { acaoDoEvento, moedaCheckout, moedaConfere, multaDaSessao, podeConfirmarPelaSessao, referenciaConfere, sessaoDaMulta, valorConfere } from "@/lib/stripe-checkout-logica";
+import { enviarCompraMeta } from "@/lib/server/meta-conversoes";
 
 /**
  * Webhook do Stripe (checkout do paciente).
@@ -275,6 +276,10 @@ async function confirmar(
   // (updateMany condicional, count === 1). Evento repetido ou
   // async_payment_succeeded depois do completed não avisam de novo.
   const { pagamento: p, mudou } = await confirmarPagamentoSeMudou(pagamento.id, "webhook");
+  // Compra confirmada: avisa a API de Conversões UMA vez (o event_id derruba
+  // reentrega) e só se o paciente aceitou a medição. Falha da Meta não afeta
+  // a confirmação.
+  if (mudou && p) await enviarCompraMeta(p.id);
   // Efeitos idempotentes rodam mesmo em reentrega (uma tentativa anterior pode
   // ter confirmado e falhado antes deles; o Stripe reenvia e eles completam).
   const efeito = p?.status === "confirmado" ? await efeitosDaCobranca(p.id, p.consultaId) : null;

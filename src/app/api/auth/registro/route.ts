@@ -24,6 +24,43 @@ import { criarContaPaciente, desfazerAuth, ERRO_CADASTRO_GENERICO } from "@/lib/
 import { cpfEmUsoPorOutroPaciente } from "@/lib/server/cpf-paciente";
 import { validarAceiteTermos } from "@/lib/aceite-termos";
 import { auditarAceiteCadastro, type LinhasAceite } from "@/lib/server/aceite-termos";
+import { lerOrigemDoCorpo, registrarOrigemAquisicao } from "@/lib/server/aquisicao";
+import { enviarCadastroMeta } from "@/lib/server/meta-conversoes";
+
+/**
+ * Guarda a origem (só com consentimento) e avisa a Meta pelo servidor.
+ * Qualquer falha aqui é registro de anúncio: nunca derruba o cadastro.
+ */
+async function registrarRastreamentoDoCadastro(
+  usuario: { id: string; nome: string; email: string },
+  telefone: string | null,
+  origem: ReturnType<typeof lerOrigemDoCorpo>,
+  consentimento: { aceito: boolean; versao: string | null | undefined; eventoId: string | null | undefined },
+  req: NextRequest,
+): Promise<void> {
+  if (!consentimento.aceito || !origem) return;
+  try {
+    await registrarOrigemAquisicao({
+      usuarioId: usuario.id,
+      origem,
+      consentimentoVersao: consentimento.versao,
+    });
+  } catch (erro) {
+    console.warn("[aquisicao] origem não gravada:", erro instanceof Error ? erro.message : erro);
+  }
+  await enviarCadastroMeta({
+    usuarioId: usuario.id,
+    nome: usuario.nome,
+    email: usuario.email,
+    telefone,
+    eventId: consentimento.eventoId || null,
+    ip: obterIp(req),
+    userAgent: req.headers.get("user-agent"),
+    fbclid: origem.primeiro.fbclid,
+    fbclidEm: origem.primeiro.em,
+    origemUrl: origem.primeiro.landing,
+  });
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,7 +74,14 @@ export async function POST(req: NextRequest) {
       email: textoDoCorpo(bruto.email),
       senha: textoDoCorpo(bruto.senha),
       aceiteTermos: bruto.aceiteTermos,
+      // Medição de anúncios (LGPD): só existe quando o paciente aceitou no
+      // banner. Inválido = ignorado, nunca recusa o cadastro.
+      origem: bruto.origem,
+      consentimentoMarketing: bruto.consentimentoMarketing === true,
+      consentimentoVersao: textoDoCorpo(bruto.consentimentoVersao),
+      metaEventId: textoDoCorpo(bruto.metaEventId),
     };
+    const origem = lerOrigemDoCorpo(body.origem);
 
     const teto = await limitarAsync(
       `registro:ip:${obterIp(req)}`,
@@ -167,6 +211,17 @@ export async function POST(req: NextRequest) {
         entidadeId: usuario.id,
         detalhes: "Novo paciente via Supabase Auth",
       });
+      await registrarRastreamentoDoCadastro(
+        usuario,
+        dados.telefone ?? null,
+        origem,
+        {
+          aceito: body.consentimentoMarketing,
+          versao: body.consentimentoVersao ?? null,
+          eventoId: body.metaEventId ?? null,
+        },
+        req,
+      );
 
       // Se o projeto exige confirmação de e-mail, pode não haver sessão ainda
       if (!sessaoViva) {
@@ -203,6 +258,17 @@ export async function POST(req: NextRequest) {
       entidadeId: usuario.id,
       detalhes: "Novo paciente (legado)",
     });
+    await registrarRastreamentoDoCadastro(
+      usuario,
+      dados.telefone ?? null,
+      origem,
+      {
+        aceito: body.consentimentoMarketing,
+        versao: body.consentimentoVersao ?? null,
+        eventoId: body.metaEventId ?? null,
+      },
+      req,
+    );
     return ok(await carregarDados(usuario));
   } catch (erro) {
     return falha(erro);

@@ -14,7 +14,7 @@ lang: pt-BR
 - **O médico que atende você vê todo o seu histórico na BION**, inclusive com outros médicos. Médicos que nunca atenderam você não veem nada.
 - **A videochamada não é gravada.** O chat da consulta vai para o prontuário.
 - **A BION IA** só é usada se você consentir. Antes de enviar suas mensagens à DeepSeek, pela Alibaba Cloud (Singapura), **tentamos remover automaticamente** seu nome, e-mail, CPF, telefone, CEP, datas, endereço e nomes de outras pessoas (**a remoção pode falhar**). Os médicos vão só como código (M1, M2…) e especialidade. **Laudos de exame** enviados à IA **vão com o conteúdo como está** (inclusive o seu nome impresso) e **sempre pedem o seu consentimento antes de cada envio** — você pode recusar.
-- **Não vendemos seus dados. Não usamos rastreadores de publicidade.** Só cookies de login.
+- **Não vendemos seus dados.** Só usamos cookies de login, salvo se você **autorizar a medição de anúncios** no aviso de cookies: aí a Meta recebe dados de navegação e contato pseudonimizados (nunca dados de saúde, exames ou consultas) só nas páginas públicas.
 - Você pode **ver, corrigir, baixar e excluir** seus dados. O botão **"Excluir minha conta"** está no seu perfil. O prontuário fica guardado **20 anos** sem o seu nome, porque a lei exige.
 - **Encarregado de dados:** **[NOME DO MANTENEDOR]**, pelo e-mail **oxygenbiomedical@gmail.com** (LGPD, arts. 18 e 41; confirmação e acesso em até **15 dias**). O encarregado é o próprio mantenedor. Correspondência: **[ENDEREÇO PARA CORRESPONDÊNCIA]**.
 
@@ -175,9 +175,10 @@ Quando a base é o consentimento, você pode **retirá-lo a qualquer momento**, 
 | **Emissor Nacional da NFS-e** (Receita Federal/Municípios) e **Receita Saúde** | Documentos fiscais | Nome, CPF, valor, descrição do serviço | Brasil (órgão público) |
 | **Médicos** | Atendimento | Conforme a seção 6 | — |
 | **WhatsApp / Meta Platforms, Inc.** | Canal de contato para médicos interessados em atender pela BION | Nome, CRM e UF informados pelo médico | **Exterior — possível transferência internacional** 🌐 |
+| **Meta Platforms, Inc. (Pixel e API de Conversões)** | Medir anúncios que trazem pacientes, só se você autorizar no aviso de cookies e só em páginas públicas | IP, navegador, página visitada, parâmetros de campanha, e-mail e telefone em hash (SHA-256) | **Exterior — possível transferência internacional** 🌐 |
 | **Autoridades** | Ordem judicial, requisição legal, CRM, ANPD | O estritamente exigido | — |
 
-8.1. **Não usamos** ferramentas de *analytics*, pixels de publicidade (Meta, Google Ads), Sentry ou provedores de e-mail/SMS na data desta versão. O Supabase Auth pode enviar e-mails de conta **[A CONFIRMAR]**. Qualquer novo operador será incluído nesta política antes de começar a ser usado.
+8.1. **Não usamos** ferramentas de *analytics* de navegação (Google Analytics, Hotjar, Sentry, PostHog) nem pixels de publicidade fora do item abaixo. **Medição de anúncios:** com o seu consentimento no aviso de cookies, as páginas públicas (início, perfil do médico e entrar) carregam o **Pixel da Meta** e o servidor envia eventos de conversão pela **API de Conversões** (cadastro e compra confirmada). Nessa medição não vão dados de saúde, exames, receitas, especialidade ou conteúdo de consulta; e-mail e telefone vão em hash SHA-256. Sem o seu consentimento, nada é carregado nem enviado. As telas de saúde nunca têm pixel. Detalhes na **Política de Cookies**.
 
 8.2. Se o mantenedor constituir pessoa jurídica ou ceder a operação a um sucessor, os dados poderão ser transferidos a esse sucessor, que ficará sujeito a esta política; a mudança será informada e, quando exigido, será pedido **novo aceite**.
 
@@ -261,7 +262,7 @@ Se houver incidente que possa causar risco ou dano relevante, a BION comunicará
 
 # 16. Cookies e armazenamento no aparelho
 
-Usamos **apenas cookies essenciais de login** (`bion_sessao` e cookies `sb-*` do Supabase) e armazenamento local para preferências (tema, densidade da tela, dicas vistas, aviso de notificação, sincronização do push). **Não usamos cookies de publicidade ou de análise.** Detalhes na **Política de Cookies**.
+Usamos **cookies essenciais de login** (`bion_sessao` e cookies `sb-*` do Supabase) e armazenamento local para preferências (tema, densidade da tela, dicas vistas, aviso de notificação, sincronização do push). Se você **autorizar a medição de anúncios**, guardamos também sua escolha, os parâmetros de campanha (UTM/`fbclid`) e os cookies `_fbp`/`_fbc` da Meta; nada disso carrega em tela de saúde e você pode desligar em **Privacidade → Medição de anúncios**. Detalhes na **Política de Cookies**.
 
 # 17. Comunicações e marketing
 

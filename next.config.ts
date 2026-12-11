@@ -32,12 +32,12 @@ const cabecalhosSeguranca = [
       "default-src 'self'",
       // js.stripe.com e o quadro do checkout: o cartão do paciente abre na
       // própria página. Sem isso o navegador bloqueia o formulário.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://*.js.stripe.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://connect.facebook.net",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://*.stripe.com",
+      "img-src 'self' data: blob: https://*.stripe.com https://www.facebook.com https://*.facebook.com",
       "media-src 'self' blob:",
       "font-src 'self' data:",
-      "connect-src 'self' ws: wss: https://api.stripe.com https://checkout.stripe.com",
+      "connect-src 'self' ws: wss: https://api.stripe.com https://checkout.stripe.com https://www.facebook.com https://graph.facebook.com",
       "frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://checkout.stripe.com",
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",

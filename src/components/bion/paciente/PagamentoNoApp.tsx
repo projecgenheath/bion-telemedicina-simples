@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { abrirCheckoutStripe, type AlvoCheckout, type ResumoCobranca } from "./pagamento-stripe-cliente";
+import { dispararMeta } from "@/lib/aquisicao/meta-cliente";
 
 type CheckoutEmbutido = { destroy: () => void; mount: (alvo: HTMLElement) => void };
 
@@ -58,6 +59,7 @@ export function PagamentoNoApp({
 }) {
   const router = useRouter();
   const caixa = useRef<HTMLDivElement>(null);
+  const iniciado = useRef<string | null>(null);
   const aoConcluir = useRef(onConcluido);
   const aoResumo = useRef(onResumo);
   // Ref atualizada fora do render (regra react-hooks/refs).
@@ -84,6 +86,15 @@ export function PagamentoNoApp({
       const r = await abrirCheckoutStripe(alvoAtual);
       if (!vivo) return;
       if (r.resumo) aoResumo.current?.(r.resumo);
+      // InitiateCheckout sem dado de saúde: valor e um rótulo genérico.
+      if (r.clientSecret && iniciado.current !== chaveAlvo) {
+        iniciado.current = chaveAlvo;
+        dispararMeta("InitiateCheckout", {
+          value: r.resumo ? r.resumo.valorCentavos / 100 : undefined,
+          currency: "BRL",
+          content_name: "consultaId" in alvoAtual ? "Consulta BION" : "Pagamento BION",
+        });
+      }
       if (!r.clientSecret || !r.chavePublica) {
         setEstado({ alvo: chaveAlvo, erro: r.erro ?? "Não foi possível abrir o pagamento. Nada foi cobrado.", abrindo: false });
         return;

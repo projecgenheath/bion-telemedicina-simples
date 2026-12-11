@@ -38,6 +38,24 @@ type RespostaRelatorio = {
   opcoes: { esp: string[]; med: string[] };
 };
 
+type RespostaAquisicao = {
+  periodo: string;
+  linhas: {
+    chave: string;
+    rotulo: string;
+    origem: string | null;
+    midia: string | null;
+    cadastros: number;
+    pagos: number;
+    receita: number;
+    ultimoCadastro: number;
+  }[];
+  totalCadastros: number;
+  totalPagos: number;
+  totalReceita: number;
+  truncado: boolean;
+};
+
 type Drill = null | "consultas" | "concluidas" | "canceladas" | "avaliacoes" | "pacientes";
 const TITULO_DRILL: Record<Exclude<Drill, null>, string> = {
   consultas: "Consultas do recorte",
@@ -64,6 +82,9 @@ export function RelatoriosModulo() {
   const [drill, setDrill] = useState<Drill>(null);
   const consultaUrl = `/api/admin/relatorios?periodo=${encodeURIComponent(filtros.periodo)}&especialidade=${encodeURIComponent(filtros.especialidade)}&medico=${encodeURIComponent(filtros.medico)}`;
   const rec = useRecurso<RespostaRelatorio>(consultaUrl);
+  const aquisicao = useRecurso<RespostaAquisicao>(
+    `/api/admin/aquisicao?periodo=${encodeURIComponent(filtros.periodo)}`,
+  );
   const resp = rec.dados;
   const consultasFiltradas = resp?.consultas ?? [];
   const avaliacoesFiltradas = resp?.avaliacoes ?? [];
@@ -206,6 +227,52 @@ export function RelatoriosModulo() {
           <KpiAdmin rotulo="Pacientes ativos" icone={Users} valor={dados.pacientes} detalhe="com consulta registrada" onAbrir={() => setDrill("pacientes")} denso className="col-span-2 lg:col-span-1" />
         </div>
 
+        <CardAdmin titulo="Aquisição (medição de anúncios)" icone={TrendingUp} denso>
+          {aquisicao.dados ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                <Previa rotulo="Cadastros" valor={aquisicao.dados.totalCadastros} />
+                <Previa rotulo="Já pagaram" valor={aquisicao.dados.totalPagos} />
+                <Previa rotulo="Receita" valor={reais(aquisicao.dados.totalReceita)} />
+                <Previa
+                  rotulo="Conversão"
+                  valor={`${aquisicao.dados.totalCadastros ? Math.round((aquisicao.dados.totalPagos / aquisicao.dados.totalCadastros) * 100) : 0}%`}
+                />
+              </div>
+              {aquisicao.dados.linhas.length === 0 ? (
+                <p className="text-sm ba-texto-2 mt-3">
+                  Sem cadastros com origem de campanha neste período. A origem só é gravada depois
+                  que o paciente aceita a medição no aviso de cookies.
+                </p>
+              ) : (
+                <ul className="mt-3 divide-y divide-[color:var(--ba-borda)]" aria-label="Cadastros por campanha">
+                  {aquisicao.dados.linhas.slice(0, 8).map((l) => (
+                    <li key={l.chave} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <span className="min-w-0 truncate font-semibold" title={l.rotulo}>
+                        {l.rotulo}
+                      </span>
+                      <span className="shrink-0 tabular-nums ba-texto-2">
+                        {l.cadastros} cad. · {l.pagos} pag. · {reais(l.receita)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-xs ba-texto-3 mt-3">
+                Atribuição pelo último clique de campanha (ou primeiro toque, quando não houve
+                clique). Inclui só quem aceitou a medição; nenhum dado de saúde vai para a Meta.
+                {aquisicao.dados.truncado ? " A lista está no teto de 5.000 cadastros." : ""}
+              </p>
+            </>
+          ) : aquisicao.erro ? (
+            <p className="text-sm ba-texto-2" role="alert">
+              Não foi possível carregar a aquisição agora. {aquisicao.erro}
+            </p>
+          ) : (
+            <p className="text-sm ba-texto-2">Carregando a aquisição…</p>
+          )}
+        </CardAdmin>
+
         <CardAdmin titulo="Registros da plataforma" icone={FileText} denso>
           <ul className="grid grid-cols-3 gap-2 text-center">
             <Registro icone={FileText} valor={resp.plataforma.documentos} rotulo="Documentos emitidos" detalhe="receitas e atestados" />
@@ -338,6 +405,8 @@ export function RelatoriosModulo() {
 
 /** Nota com vírgula na tela (o PDF/CSV mantêm o formato antigo). */
 const virgula = (s: string) => s.replace(".", ",");
+const reais = (v: number) =>
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 2 });
 
 function BotoesExportar({ onCsv, onPdf, className, disabled = false }: { onCsv: () => void; onPdf: () => void; className: string; disabled?: boolean }) {
   return (

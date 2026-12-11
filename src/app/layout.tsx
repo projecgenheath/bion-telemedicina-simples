@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
+import { Rastreamento } from "@/components/bion/rastreamento/Rastreamento";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -75,6 +76,9 @@ export default function RootLayout({
         {/* FASE 2 (auditoria): BionProvider saiu daqui e agora envolve apenas
             /entrar + área autenticada — ver src/app/(bion)/layout.tsx. */}
         {children}
+        {/* Medição de anúncios (LGPD): só em páginas públicas, nunca em tela
+            de saúde, nunca no app nativo e só depois do consentimento. */}
+        <Rastreamento />
         <Toaster position="top-center" richColors />
       </body>
     </html>

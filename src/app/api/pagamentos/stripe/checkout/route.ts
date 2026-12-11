@@ -69,9 +69,15 @@ export async function GET(req: NextRequest) {
     const consultaId = req.nextUrl.searchParams.get("consultaId");
     if (!consultaId) return Response.json({ ativo });
     const usuario = await exigirSessao();
-    const c = await db.consulta.findUnique({ where: { id: consultaId }, select: { pacienteId: true, status: true, pago: true } });
+    const c = await db.consulta.findUnique({ where: { id: consultaId }, select: { pacienteId: true, status: true, pago: true, pagamento: { select: { id: true, valor: true } } } });
     if (!c || c.pacienteId !== usuario.id) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });
-    return Response.json({ ativo, status: c.status, pago: c.pago });
+    return Response.json({
+      ativo,
+      status: c.status,
+      pago: c.pago,
+      // Para o Purchase do navegador (mesmo event_id do servidor).
+      pagamento: c.pagamento ? { id: c.pagamento.id, valor: c.pagamento.valor } : null,
+    });
   } catch (erro) {
     return falha(erro);
   }

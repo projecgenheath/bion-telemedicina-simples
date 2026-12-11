@@ -40,6 +40,7 @@ model User {
   tickets              Ticket[]
   lembretes            Lembrete[]
   consentimentos       Consentimento[]
+  origemAquisicao      OrigemAquisicao?
   auditLogs            AuditLog[]
   mensagensEnviadas    Mensagem[]     @relation("MensagemDe")
   mensagensRecebidas   Mensagem[]     @relation("MensagemPara")
@@ -1200,4 +1201,38 @@ model StripeEvento {
   processadoEm DateTime?
 
   @@index([tipo, recebidoEm])
+}
+
+// Origem de aquisição do paciente (primeiro/último toque de campanha).
+// Gravada só depois do consentimento de medição (ver src/lib/aquisicao).
+// Não guarda dado de saúde; serve ao relatório de campanhas do admin.
+model OrigemAquisicao {
+  id        String @id @default(cuid())
+  usuarioId String @unique
+  usuario   User   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  origem   String? // utm_source (ou host do referrer, ou "direto")
+  midia    String? // utm_medium
+  campanha String? // utm_campaign
+  conteudo String? // utm_content
+  termo    String? // utm_term
+  fbclid   String?
+  gclid    String?
+  ttclid   String?
+  landing  String?
+  referrer String?
+
+  primeiroEm DateTime
+  ultimoEm   DateTime
+
+  consentimentoMarketing Boolean   @default(false)
+  consentimentoVersao    String?
+  consentimentoEm        DateTime?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([campanha, criadoEm])
+  @@index([origem, criadoEm])
+  @@index([criadoEm])
 }
