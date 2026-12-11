@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { exigirPapel } from "@/lib/server/auth";
+import { exigirPapel, registrarAudit } from "@/lib/server/auth";
+import { enviarEmailAprovacaoMedico } from "@/lib/server/email";
 import { aplicarSideEffects, medicoWire, type EfeitosCriados } from "@/lib/server/dados";
 import { notaReal } from "@/lib/server/notas-medico";
 import { estaAnonimizado } from "@/lib/server/lgpd";
@@ -338,6 +339,21 @@ export async function PATCH(
           detalhes: `CRM de ${medico.nome} validado e ativado`,
         },
       );
+      // E-mail de aprovação (dez/2026): avisa que pode entrar, definir
+      // horários e preço, completar o cadastro e enviar foto de perfil.
+      // A aprovação já foi gravada: falha de envio nunca a desfaz — vira
+      // auditoria para o admin saber que o aviso não saiu.
+      const correio = await enviarEmailAprovacaoMedico(medico.nome, medico.email);
+      await registrarAudit(ator, {
+        acao: correio.ok ? "EMAIL_APROVACAO_MEDICO_ENVIADO" : "EMAIL_APROVACAO_MEDICO_FALHOU",
+        categoria: "admin",
+        severidade: correio.ok ? "info" : "warning",
+        entidade: "medico",
+        entidadeId: id,
+        detalhes: correio.ok
+          ? `E-mail de aprovação enviado para ${medico.email}`
+          : `E-mail de aprovação NÃO enviado para ${medico.email} (motivo: ${correio.motivo})`,
+      });
     } else if (acao === "suspender") {
       // P1 (2026-09): a suspensão antes mexia SÓ no perfilMedico.status — o
       // User.status continuava "ativo", então login e getSessao seguiam
