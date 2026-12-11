@@ -55,7 +55,7 @@ describe("emailAprovacaoMedico", () => {
   test("html traz os mesmos pontos e escapa o nome", () => {
     expect(c.html).toContain("horários de atendimento");
     expect(c.html).toContain("foto de perfil");
-    expect(c.html).toContain("tutorial-medico-01-agenda.gif");
+    expect(c.html).toContain("/videos/email/tutorial-medico-01-agenda.gif");
     expect(c.html).toContain("<img ");
     const malicioso = emailAprovacaoMedico('<script>alert("x")</script>', "https://bion.app");
     expect(malicioso.html).not.toContain("<script>");

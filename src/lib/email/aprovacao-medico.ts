@@ -62,7 +62,7 @@ export function emailAprovacaoMedico(nome: string, urlApp: string, medicoId?: st
     const { url, gif } = linkVideo(base, v.videoUrl, v.tela);
     const titulo = escaparHtml(v.titulo);
     const figura = gif
-      ? `<img src="${escaparHtml(gif)}" width="320" alt="${titulo}" style="display:block;width:100%;max-width:320px;height:auto;border-radius:16px;border:0;">`
+      ? `<a href="${escaparHtml(gif)}" style="text-decoration:none;"><img src="${escaparHtml(gif)}" width="220" alt="${titulo}" style="display:block;width:100%;max-width:220px;height:auto;border-radius:16px;border:0;"></a>`
       : `<a href="${escaparHtml(url)}" style="color:#2f62c4;font-size:13px;font-weight:500;text-decoration:none;">Abrir esta tela</a>`;
     return `<tr><td style="padding:0 0 16px 0;">
 <p class="em-strong" style="margin:0 0 4px 0;color:#242424;font-size:15px;font-weight:500;">${titulo}</p>
