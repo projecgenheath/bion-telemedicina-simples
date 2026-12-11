@@ -275,6 +275,22 @@ test("retorno com conta de outro modo: desvincula e volta 'pendente' sem erro", 
   }
 });
 
+test("perfil da plataforma incompleto vira mensagem clara, não erro interno", async () => {
+  const r = h.respostaErroConnect(
+    Object.assign(
+      new Error(
+        "You must complete your platform profile to use Connect and create live connected accounts. Visit your dashboard at https://dashboard.stripe.com/connect/accounts/overview to answer the questionnaire.",
+      ),
+      { type: "StripeInvalidRequestError", statusCode: 400 },
+    ),
+  );
+  expect(r?.status).toBe(503);
+  const j = (await r!.json()) as { erro: string; codigo: string };
+  expect(j.codigo).toBe("stripe_plataforma_incompleta");
+  expect(j.erro).toContain("documento");
+  expect(h.ehPerfilPlataformaIncompleto(Object.assign(new Error("Invalid email"), { statusCode: 400 }))).toBe(false);
+});
+
 test("conta de teste na chave live (400, sem code): desvincula e abre o cadastro do modo atual", async () => {
   const p = novo("lv12");
   p.stripeAccountId = "acct_teste_live";
