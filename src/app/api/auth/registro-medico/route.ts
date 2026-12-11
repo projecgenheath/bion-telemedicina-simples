@@ -11,9 +11,9 @@ import {
   validarSenhaForte,
   LIMITE_REGISTRO_IP_POR_HORA,
 } from "@/lib/server/rate-limit";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
-import { ERRO_FILA_EMAIL, erroFilaEmail } from "@/lib/cadastro/fila-email";
+import { erroFilaEmail } from "@/lib/cadastro/fila-email";
 import { validarDadosMedico, validarEmail, validarNome } from "@/lib/cadastro/regras";
 import { urlRetornoAuth } from "@/lib/cadastro/retorno-auth";
 import {
@@ -83,17 +83,38 @@ export async function POST(req: NextRequest) {
         },
       });
       if (error || !data.user) {
-        // Fila de e-mail cheia é estado do projeto, não erro nos dados dela:
-        // mensagem clara de espera em vez do genérico (que parecia culpa dela).
+        // Incidente (dez/2026): com a fila de e-mail cheia o signUp era
+        // recusado e a pessoa ficava sem conta. Fallback: cria no Auth já
+        // confirmada (service role) e abre sessão com a senha informada.
+        // O médico segue pendente da conferência de CRM; com SMTP normal o
+        // fluxo de confirmação por e-mail continua valendo.
         if (erroFilaEmail(error)) {
-          console.warn("[registro-medico] fila de e-mail do Supabase cheia:", error?.message);
-          return NextResponse.json({ erro: ERRO_FILA_EMAIL }, { status: 429 });
+          console.warn("[registro-medico] fila de e-mail cheia; fallback sem confirmação por e-mail:", error?.message);
+          const semEmail = await createSupabaseAdminClient().auth.admin.createUser({
+            email,
+            password: senha,
+            email_confirm: true,
+            user_metadata: { nome },
+          });
+          if (semEmail.error || !semEmail.data.user) {
+            if (semEmail.error) console.error("[registro-medico] fallback recusou:", semEmail.error.message);
+            return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
+          }
+          supabaseId = semEmail.data.user.id;
+          const login = await supabase.auth.signInWithPassword({ email, password: senha });
+          temSessao = !!login.data.session;
+          if (!temSessao) {
+            return NextResponse.json({ ok: true, role: "MEDICO", mensagem: "Conta criada. Entre com sua senha." }, { status: 201 });
+          }
+        } else {
+          if (error) console.error("[registro-medico] Supabase Auth recusou o cadastro:", error.message);
+          return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
         }
-        if (error) console.error("[registro-medico] Supabase Auth recusou o cadastro:", error.message);
-        return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
       }
-      supabaseId = data.user.id;
-      temSessao = !!data.session;
+      if (data.user) {
+        supabaseId = data.user.id;
+        temSessao = !!data.session;
+      }
     }
 
     let criado: Awaited<ReturnType<typeof criarContaMedico>>;

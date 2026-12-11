@@ -15,11 +15,11 @@ import {
   validarSenhaForte,
   LIMITE_REGISTRO_IP_POR_HORA,
 } from "@/lib/server/rate-limit";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
 import { validarDadosPaciente, validarNome } from "@/lib/cadastro/regras";
 import { urlRetornoAuth } from "@/lib/cadastro/retorno-auth";
-import { ERRO_FILA_EMAIL, erroFilaEmail } from "@/lib/cadastro/fila-email";
+import { erroFilaEmail } from "@/lib/cadastro/fila-email";
 import { criarContaPaciente, desfazerAuth, ERRO_CADASTRO_GENERICO } from "@/lib/server/cadastro";
 import { cpfEmUsoPorOutroPaciente } from "@/lib/server/cpf-paciente";
 import { validarAceiteTermos } from "@/lib/aceite-termos";
@@ -98,20 +98,41 @@ export async function POST(req: NextRequest) {
           emailRedirectTo: urlRetornoAuth(req.nextUrl.origin, process.env.NEXT_PUBLIC_APP_URL),
         },
       });
+      let supabaseId: string | null = null;
+      let sessaoViva = !!data.session;
       if (error || !data.user) {
-        // Fila de e-mail cheia é estado do projeto, não erro nos dados dela:
-        // mensagem clara de espera em vez do genérico (que parecia culpa dela).
+        // Incidente (dez/2026): com a fila de e-mail cheia o signUp era
+        // recusado e a pessoa ficava sem conta. Fallback: cria no Auth já
+        // confirmada (service role) e abre sessão com a senha informada.
+        // Com SMTP normal o fluxo de confirmação por e-mail continua valendo.
         if (erroFilaEmail(error)) {
-          console.warn("[registro] fila de e-mail do Supabase cheia:", error?.message);
-          return NextResponse.json({ erro: ERRO_FILA_EMAIL }, { status: 429 });
+          console.warn("[registro] fila de e-mail cheia; fallback sem confirmação por e-mail:", error?.message);
+          const semEmail = await createSupabaseAdminClient().auth.admin.createUser({
+            email,
+            password: senha,
+            email_confirm: true,
+            user_metadata: { nome },
+          });
+          if (semEmail.error || !semEmail.data.user) {
+            if (semEmail.error) console.error("[registro] fallback recusou:", semEmail.error.message);
+            return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
+          }
+          supabaseId = semEmail.data.user.id;
+          const login = await supabase.auth.signInWithPassword({ email, password: senha });
+          sessaoViva = !!login.data.session;
+          if (!sessaoViva) {
+            return NextResponse.json({ ok: true, role: "PACIENTE", mensagem: "Conta criada. Entre com sua senha." }, { status: 201 });
+          }
+        } else {
+          // B3: nunca repassar o error.message cru do Supabase (ele distingue
+          // "usuário já registrado" de outros erros — enumeração + vazamento
+          // de detalhe do provedor). Detalhe fica só no log do servidor.
+          if (error) console.error("[registro] Supabase Auth recusou o cadastro:", error.message);
+          return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
         }
-        // B3: nunca repassar o error.message cru do Supabase (ele distingue
-        // "usuário já registrado" de outros erros — enumeração + vazamento
-        // de detalhe do provedor). Detalhe fica só no log do servidor.
-        if (error) console.error("[registro] Supabase Auth recusou o cadastro:", error.message);
-        return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
+      } else {
+        supabaseId = data.user.id;
       }
-      const supabaseId = data.user.id;
 
       // Usuário + perfil + aceite numa transação só (tudo ou nada). Se falhar,
       // desfaz também a conta no Supabase Auth para não sobrar conta sem aceite.
@@ -148,7 +169,7 @@ export async function POST(req: NextRequest) {
       });
 
       // Se o projeto exige confirmação de e-mail, pode não haver sessão ainda
-      if (!data.session) {
+      if (!sessaoViva) {
         return NextResponse.json(
           {
             erro:
