@@ -84,16 +84,31 @@ export async function atualizarConsentimentoMarketing(entrada: {
     } satisfies Origem);
   const resumo = resumirOrigem(origem);
   const consentimentoVersao = versao(entrada.consentimentoVersao);
-  await db.origemAquisicao.upsert({
+  const existente = await db.origemAquisicao.findUnique({
     where: { usuarioId: entrada.usuarioId },
-    create: {
+    select: { campanha: true, origem: true },
+  });
+  if (existente) {
+    // Já existe histórico de campanha: religar a medição não pode apagar a
+    // atribuição que trouxe o paciente (ex.: aceitou de novo em outro
+    // aparelho, sem UTM). Só completa quando não havia campanha.
+    const temCampanha = Boolean(
+      existente.campanha || (existente.origem && existente.origem !== "direto"),
+    );
+    await db.origemAquisicao.update({
+      where: { usuarioId: entrada.usuarioId },
+      data: {
+        ...(temCampanha ? {} : resumo),
+        consentimentoMarketing: true,
+        consentimentoVersao,
+        consentimentoEm: agora,
+      },
+    });
+    return;
+  }
+  await db.origemAquisicao.create({
+    data: {
       usuarioId: entrada.usuarioId,
-      ...resumo,
-      consentimentoMarketing: true,
-      consentimentoVersao,
-      consentimentoEm: agora,
-    },
-    update: {
       ...resumo,
       consentimentoMarketing: true,
       consentimentoVersao,
