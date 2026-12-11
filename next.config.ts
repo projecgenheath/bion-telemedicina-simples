@@ -53,8 +53,17 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/:path*",
+        // As animações do e-mail ficam de fora: o Gmail baixa a imagem por um
+        // proxy e recusa a resposta quando ela traz a política de segurança da página.
+        source: "/((?!videos/).*)",
         headers: cabecalhosSeguranca,
+      },
+      {
+        source: "/videos/:path*",
+        headers: [
+          ...cabecalhosSeguranca.filter((h) => h.key !== "Content-Security-Policy"),
+          { key: "Cache-Control", value: "public, max-age=3600" },
+        ],
       },
       // Verificação pública de documentos: fora de buscadores.
       {
