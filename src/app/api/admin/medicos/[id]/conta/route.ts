@@ -65,6 +65,12 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       confirmadoEm,
       precisaTrocarSenha: medico.precisaTrocarSenha,
       telefone: medico.perfilMedico?.telefone ?? "",
+      // Documento do cadastro (dez/2026): a ficha apontava para a aba
+      // Financeiro, que só mostra CNPJ de repasse — sem repasse, o admin
+      // não via documento nenhum. CPF/CNPJ informados no cadastro ficam
+      // aqui (admin-only, com auditoria, como o resto do contato).
+      cpf: medico.perfilMedico?.cpf ?? "",
+      cnpj: medico.perfilMedico?.cnpj ?? "",
     });
     resp.headers.set("Cache-Control", "no-store");
     return resp;

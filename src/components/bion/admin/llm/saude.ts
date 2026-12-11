@@ -49,6 +49,15 @@ export type RespostaMonitor = { resumo?: ResumoLlm | null; eventos?: EventoLlm[]
  */
 export const LIMITES_SAUDE = { okSaudavel: 95, okInstavel: 80, p95LentoMs: 12_000, falhasSeguidasCriticas: 3 };
 
+/**
+ * Janela da avaliação de saúde (dez/2026): só turnos dos últimos 7 dias
+ * julgam o estado de hoje. Antes, um timeout isolado de semanas atrás
+ * derrubava a taxa do histórico inteiro e o painel gritava "Instável"
+ * para um modelo que seguia respondendo bem (incidente visto no celular
+ * do admin: 1 falha em 13 turnos, último turno há 29 dias).
+ */
+export const JANELA_SAUDE_MS = 7 * 24 * 3_600_000;
+
 export type Saude = { tom: Tom; rotulo: string; texto: string };
 
 /** Quantas falhas seguidas no topo da lista (mais recente primeiro). */
@@ -61,24 +70,38 @@ export function falhasSeguidas(eventos: EventoLlm[]): number {
   return n;
 }
 
-export function estadoSaude(resumo: ResumoLlm | null | undefined, eventos: EventoLlm[] = [], pausada = false): Saude {
+export function estadoSaude(resumo: ResumoLlm | null | undefined, eventos: EventoLlm[] = [], pausada = false, agora = Date.now()): Saude {
   // Pausa proposital (opt-in, BION_IA_PAUSADA=true): não é falha, o painel não fica vermelho.
   if (pausada) return { tom: "neutro", rotulo: "Pausada", texto: "A BION IA está pausada (BION_IA_PAUSADA=true). Nenhum dado vai para a IA." };
   if (!resumo || !resumo.turnos) return { tom: "neutro", rotulo: "Sem dados", texto: "Ainda sem turnos nesta instância. Use o chat da BION IA e atualize." };
+  const recentes = eventos.filter((e) => Number.isFinite(e.ts) && agora - e.ts <= JANELA_SAUDE_MS);
+  // Sem nenhum turno na janela: não há saúde a julgar. O histórico continua
+  // visível nos contadores e na lista; o veredito fica neutro, não vermelho.
+  if (eventos.length && !recentes.length) {
+    const ultimo = Math.max(...eventos.map((e) => e.ts));
+    const dias = Math.max(1, Math.floor((agora - ultimo) / 86_400_000));
+    return { tom: "neutro", rotulo: "Sem atividade", texto: `Último turno há ${dias} dias. A saúde volta a ser avaliada quando houver novos turnos.` };
+  }
+  // Com turnos na janela, o veredito usa SÓ eles; sem lista de eventos
+  // (resumo puro), cai no resumo do servidor como antes.
+  const naJanela = recentes.length > 0;
+  const base = naJanela ? fatia(recentes) : { turnos: resumo.turnos, taxaOk: resumo.taxaOk, msP95: resumo.msP95 };
+  const falhas = naJanela ? recentes.filter((e) => !e.ok).length : resumo.falhas;
+  const periodo = naJanela ? " nos últimos 7 dias" : "";
   const seguidas = falhasSeguidas(eventos);
-  if (resumo.taxaOk < LIMITES_SAUDE.okInstavel || seguidas >= LIMITES_SAUDE.falhasSeguidasCriticas) {
+  if (base.taxaOk < LIMITES_SAUDE.okInstavel || seguidas >= LIMITES_SAUDE.falhasSeguidasCriticas) {
     return {
       tom: "critico",
       rotulo: "Crítico",
       texto:
         seguidas >= LIMITES_SAUDE.falhasSeguidasCriticas
           ? `As ${seguidas} últimas respostas falharam.`
-          : `Só ${resumo.taxaOk}% dos turnos tiveram resposta.`,
+          : `Só ${base.taxaOk}% dos turnos tiveram resposta.`,
     };
   }
-  if (resumo.taxaOk < LIMITES_SAUDE.okSaudavel) return { tom: "atencao", rotulo: "Instável", texto: `${resumo.falhas} ${resumo.falhas === 1 ? "falha" : "falhas"} em ${resumo.turnos} turnos.` };
-  if (resumo.msP95 > LIMITES_SAUDE.p95LentoMs) return { tom: "atencao", rotulo: "Lento", texto: `p95 de ${segundos(resumo.msP95)}: 5% das respostas demoram mais que isso.` };
-  return { tom: "ok", rotulo: "Saudável", texto: `${resumo.taxaOk}% de sucesso e p95 de ${segundos(resumo.msP95)}.` };
+  if (base.taxaOk < LIMITES_SAUDE.okSaudavel) return { tom: "atencao", rotulo: "Instável", texto: `${falhas} ${falhas === 1 ? "falha" : "falhas"} em ${base.turnos} turnos${periodo}.` };
+  if (base.msP95 > LIMITES_SAUDE.p95LentoMs) return { tom: "atencao", rotulo: "Lento", texto: `p95 de ${segundos(base.msP95)}: 5% das respostas demoram mais que isso.` };
+  return { tom: "ok", rotulo: "Saudável", texto: `${base.taxaOk}% de sucesso e p95 de ${segundos(base.msP95)}${periodo}.` };
 }
 
 /** Contador de falhas no navegador: número seguro (ausente/inválido → 0) e tom de atenção quando > 0. */

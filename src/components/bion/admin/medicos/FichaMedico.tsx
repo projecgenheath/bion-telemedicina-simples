@@ -202,7 +202,7 @@ function Perfil({ medico: m, onArquivar }: { medico: Medico; onArquivar?: () => 
           </p>
         ))}
       </div>
-      <p className="text-xs ba-texto-2">O CNPJ aparece na aba Financeiro (vem dos repasses).</p>
+      <p className="text-xs ba-texto-2">O documento do cadastro (CPF ou CNPJ) fica em Contato e acesso. A aba Financeiro mostra o CNPJ usado nos repasses da Stripe.</p>
       {onArquivar ? (
         <section className="ba-card" data-tom="critico" data-denso="true" aria-label="Zona de cuidado">
           <p className="font-bold">Zona de cuidado</p>
@@ -222,6 +222,8 @@ type ContaMedico = {
   confirmadoEm: string | null;
   precisaTrocarSenha: boolean;
   telefone: string;
+  cpf: string;
+  cnpj: string;
 };
 
 /** Contato e acesso da conta: e-mail, confirmação do e-mail, telefone. A senha nunca sai do servidor. */
@@ -259,6 +261,10 @@ function Contato({ id }: { id: string }) {
         </dd>
         <dt className="ba-texto-2">Telefone</dt>
         <dd className="break-words">{c.telefone || "—"}</dd>
+        <dt className="ba-texto-2">Documento</dt>
+        <dd className="break-words tabular-nums">
+          {c.cnpj ? `CNPJ ${formatarDocumento(c.cnpj)}` : c.cpf ? `CPF ${c.cpf}` : "não informado"}
+        </dd>
       </dl>
       {c.precisaTrocarSenha ? (
         <p className="text-sm" style={{ color: "var(--ba-atencao)" }}>
