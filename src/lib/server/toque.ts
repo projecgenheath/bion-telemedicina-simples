@@ -9,6 +9,7 @@ import { STATUS_AVALIAVEIS } from "@/lib/server/presenca-consulta";
 import { ESPERA_FALTA_MIN, SINAL_PARADO_MS } from "@/components/bion/medico/metricas";
 import { STATUS_ABERTOS, TIPOS_EVENTO_DESFECHO, EVENTO_VIGENTE } from "@/lib/server/financeiro";
 import { consultaSemDesfecho } from "@/lib/server/repasse";
+import { liberarReservasVencidas } from "@/lib/server/reserva-consulta";
 
 /* ------------------------------------------------------------------ */
 /* Toque da consulta (PR 7 do plano teleconsulta-v2 — Admin).            */
@@ -235,6 +236,8 @@ export type ResultadoToque = {
   medicoEvolucaoPendente: number;
   /** Sobrou trabalho para o minuto seguinte (orçamento acabou). */
   incompleto: boolean;
+  /** Reservas de horário sem pagamento que voltaram a ficar livres. */
+  reservasLiberadas: number;
 };
 
 export async function rodarToque(agora: Date = new Date(), dep: DependenciasToque = {}): Promise<ResultadoToque> {
@@ -244,10 +247,19 @@ export async function rodarToque(agora: Date = new Date(), dep: DependenciasToqu
   const pushLigado = dep.enviarPush !== undefined || pushAtivo();
   /** Prazo ABSOLUTO da rodada: toda a fase de push (inscrições, fila do pool, POSTs) termina antes dele. */
   const prazo = t0 + ORCAMENTO_MS;
-  const r: ResultadoToque = { expiradas: 0, tocadas: 0, push: 0, pushPulados: 0, reenvios: 0, pushCortados: 0, semInscricao: 0, consultas: 0, medicoOcupado: 0, medicoEvolucaoPendente: 0, incompleto: false };
+  const r: ResultadoToque = { expiradas: 0, tocadas: 0, push: 0, pushPulados: 0, reenvios: 0, pushCortados: 0, semInscricao: 0, consultas: 0, medicoOcupado: 0, medicoEvolucaoPendente: 0, incompleto: false, reservasLiberadas: 0 };
   const restante = () => ORCAMENTO_MS - (Date.now() - t0);
   /** Cabe mais um passo "grava + broadcast"? Conferido ANTES de cada UPDATE/INSERT. */
   const cabeParticipante = () => restante() >= RESERVA_PARTICIPANTE_MS;
+
+  /* 0. Reservas de horário sem pagamento: passado o prazo, o horário volta
+        a ficar livre. Antes do passo 1 para o minuto já refletir a agenda. */
+  try {
+    r.reservasLiberadas = (await liberarReservasVencidas(agora)).liberadas;
+  } catch (e) {
+    // Job não pode parar por causa disto: o horário é liberado na próxima rodada.
+    console.error("[Toque] liberar reservas vencidas falhou:", e instanceof Error ? e.message : String(e));
+  }
 
   /* 1. Expira o que passou do tempo. O UPDATE condicionado a status=tocando
         garante um único evento mesmo com duas execuções ao mesmo tempo. */

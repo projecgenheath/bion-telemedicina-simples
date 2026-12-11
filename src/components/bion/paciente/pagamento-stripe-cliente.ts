@@ -48,13 +48,34 @@ export function checkoutStripeAtivo(): Promise<boolean> {
  */
 export type AlvoCheckout = { consultaId: string } | { pagamentoId: string } | { remarcacaoId: string };
 
+/** Resumo do que está sendo pago, para o cartão mostrar sem outra chamada. */
+export type ResumoCobranca = {
+  titulo: string;
+  valorCentavos: number;
+  quando: string | null;
+  reservaExpiraEm: string | null;
+};
+
 /** O que a tela precisa para montar o cartão aqui. Não há endereço de outra página. */
 export type SessaoNoApp = {
   clientSecret?: string;
   chavePublica?: string;
   conta?: string;
+  resumo?: ResumoCobranca;
   erro?: string;
 };
+
+/** Resumo vindo do servidor, já validado campo a campo. */
+function resumoDoServidor(v: unknown): ResumoCobranca | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const r = v as Record<string, unknown>;
+  const titulo = typeof r.titulo === "string" ? r.titulo.trim().slice(0, 200) : "";
+  const valor = typeof r.valorCentavos === "number" && Number.isInteger(r.valorCentavos) && r.valorCentavos > 0 ? r.valorCentavos : 0;
+  if (!titulo || !valor) return undefined;
+  const quando = typeof r.quando === "string" && Number.isFinite(Date.parse(r.quando)) ? r.quando : null;
+  const reserva = typeof r.reservaExpiraEm === "string" && Number.isFinite(Date.parse(r.reservaExpiraEm)) ? r.reservaExpiraEm : null;
+  return { titulo, valorCentavos: valor, quando, reservaExpiraEm: reserva };
+}
 
 /** Segredo da sessão embutida (cs_test_… ou cs_live_…). Nunca a chave da API. */
 function segredoDeSessao(v: unknown): v is string {
@@ -84,13 +105,14 @@ export async function abrirCheckoutStripe(alvo: string | AlvoCheckout): Promise<
       clientSecret?: unknown;
       chavePublica?: unknown;
       conta?: unknown;
+      resumo?: unknown;
       erro?: unknown;
     };
     const erro = typeof j.erro === "string" ? j.erro : "Não foi possível abrir o pagamento.";
     if (!r.ok || !segredoDeSessao(j.clientSecret) || !chavePublicaCliente(j.chavePublica)) return { erro };
     if (!mesmoModoSessaoChave(j.clientSecret, j.chavePublica)) return { erro: "Não foi possível abrir o pagamento." };
     const conta = typeof j.conta === "string" && /^acct_[A-Za-z0-9]+$/.test(j.conta) ? j.conta : undefined;
-    return { clientSecret: j.clientSecret, chavePublica: j.chavePublica, conta };
+    return { clientSecret: j.clientSecret, chavePublica: j.chavePublica, conta, resumo: resumoDoServidor(j.resumo) };
   } catch {
     return { erro: "Sem conexão. Tente de novo." };
   }
