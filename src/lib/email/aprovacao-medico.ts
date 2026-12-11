@@ -1,9 +1,9 @@
 /**
- * Conteúdo do e-mail de aprovação do médico (dez/2026). Pedido do dono:
- * avisar que foi aprovado, que pode entrar na plataforma, definir os
- * horários de atendimento, o preço da consulta, completar o cadastro e
- * enviar a foto de perfil. Módulo puro para poder ser testado direto.
+ * E-mail de aprovação do médico: boas-vindas, próximos passos e os vídeos
+ * curtos de cada tela (ou o link da tela, enquanto o vídeo não chega).
  */
+import { botaoEmail, cascaEmail, escaparHtml, primeiroNome } from "./casca";
+import { VIDEOS_APROVACAO } from "./videos-aprovacao";
 
 export interface ConteudoEmail {
   assunto: string;
@@ -11,55 +11,88 @@ export interface ConteudoEmail {
   html: string;
 }
 
-function escaparHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function cartao(miolo: string): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="em-card" style="background-color:#ffffff;border-radius:24px;border:1px solid rgba(36,36,36,0.08);"><tr><td style="padding:20px 18px;">${miolo}</td></tr></table>`;
 }
 
-export function emailAprovacaoMedico(nome: string, urlApp: string): ConteudoEmail {
+/** Caminho do app vira link absoluto. O e-mail mostra o GIF. Sem arquivo, abre a tela. */
+function linkVideo(base: string, videoUrl: string | null, tela: string): { url: string; gif: string | null } {
+  if (!videoUrl) return { url: `${base}${tela}`, gif: null };
+  const url = videoUrl.startsWith("http") ? videoUrl : `${base}${videoUrl}`;
+  const gif = url.replace(/\.mp4(?=$|\?)/i, ".gif");
+  return { url, gif: gif === url ? null : gif };
+}
+
+export function emailAprovacaoMedico(nome: string, urlApp: string, medicoId?: string): ConteudoEmail {
   const base = urlApp.replace(/\/+$/, "");
   const entrar = `${base}/entrar`;
   const painel = `${base}/medico`;
-  const primeiroNome = nome.trim().split(/\s+/)[0] || "doutor(a)";
-  const assunto = "Seu cadastro na BION foi aprovado 🎉";
+  const perfilPublico = medicoId ? `${base}/p/${medicoId}` : painel;
+  const quem = primeiroNome(nome, "doutor(a)");
+  const assunto = "Bem-vindo à BION: seu cadastro foi aprovado";
+  const passos = VIDEOS_APROVACAO.map((v, i) => {
+    const { url, gif } = linkVideo(base, v.videoUrl, v.tela);
+    return `${i + 1}. ${v.titulo}: ${v.texto} ${gif ? `Animação: ${gif}` : `Abrir esta tela: ${url}`}`;
+  });
   const texto = [
-    `Olá, ${primeiroNome}!`,
+    `Olá, ${quem}!`,
     "",
-    "Seu cadastro de médico na BION foi aprovado. Você já pode entrar na plataforma com o e-mail e a senha que cadastrou:",
+    "Bem-vindo à BION. Seu cadastro de médico foi aprovado. Você já pode entrar na plataforma com o e-mail e a senha que cadastrou:",
     entrar,
     "",
-    "Agora, complete seu perfil para começar a atender:",
+    "Para começar a atender, complete seu perfil:",
     "1. Defina seus horários de atendimento na agenda;",
     "2. Defina o preço da sua consulta;",
     "3. Complete o cadastro (formação, experiência, bio e especialidades);",
-    "4. Envie uma foto de perfil — perfis com foto transmitem mais confiança aos pacientes.",
+    "4. Envie uma foto de perfil;",
+    "5. Abra o perfil público, copie o link e compartilhe com seus pacientes.",
     "",
-    `Tudo isso fica no seu painel: ${painel}`,
+    `Perfil público: ${perfilPublico}`,
+    `Painel: ${painel}`,
+    "",
+    "Vídeos curtos de cada tela:",
+    ...passos,
     "",
     "Qualquer dúvida, responda este e-mail.",
     "Equipe BION",
   ].join("\n");
-  const nomeSeguro = escaparHtml(primeiroNome);
-  const html = `
-<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#0E1013;">
-  <div style="background:#2F62C4;color:#fff;padding:20px 24px;border-radius:12px 12px 0 0;">
-    <strong style="font-size:18px;">BION</strong>
-  </div>
-  <div style="background:#EFF3F4;padding:24px;border-radius:0 0 12px 12px;">
-    <p>Olá, <strong>${nomeSeguro}</strong>!</p>
-    <p>Seu cadastro de médico na BION foi <strong>aprovado</strong>. Você já pode entrar na plataforma com o e-mail e a senha que cadastrou.</p>
-    <p style="margin:24px 0;">
-      <a href="${entrar}" style="background:#2F62C4;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;display:inline-block;">Entrar na plataforma</a>
-    </p>
-    <p>Para começar a atender, complete seu perfil:</p>
-    <ol style="padding-left:20px;line-height:1.8;">
-      <li>Defina seus <strong>horários de atendimento</strong> na agenda;</li>
-      <li>Defina o <strong>preço da sua consulta</strong>;</li>
-      <li><strong>Complete o cadastro</strong> (formação, experiência, bio e especialidades);</li>
-      <li>Envie uma <strong>foto de perfil</strong> — perfis com foto transmitem mais confiança aos pacientes.</li>
-    </ol>
-    <p>Tudo isso fica no <a href="${painel}" style="color:#2F62C4;">seu painel</a>.</p>
-    <p style="color:#555;font-size:13px;">Qualquer dúvida, responda este e-mail.<br/>Equipe BION</p>
-  </div>
-</div>`.trim();
+
+  const nomeSeguro = escaparHtml(quem);
+  const itens = VIDEOS_APROVACAO.map((v) => {
+    const { url, gif } = linkVideo(base, v.videoUrl, v.tela);
+    const titulo = escaparHtml(v.titulo);
+    const figura = gif
+      ? `<img src="${escaparHtml(gif)}" width="320" alt="${titulo}" style="display:block;width:100%;max-width:320px;height:auto;border-radius:16px;border:0;">`
+      : `<a href="${escaparHtml(url)}" style="color:#2f62c4;font-size:13px;font-weight:500;text-decoration:none;">Abrir esta tela</a>`;
+    return `<tr><td style="padding:0 0 16px 0;">
+<p class="em-strong" style="margin:0 0 4px 0;color:#242424;font-size:15px;font-weight:500;">${titulo}</p>
+<p class="em-sub" style="margin:0 0 8px 0;color:#6e6e6e;font-size:13px;line-height:1.45;">${escaparHtml(v.texto)}</p>
+${figura}
+</td></tr>`;
+  }).join("");
+
+  const corpo = [
+    cartao(`<p style="margin:0 0 12px 0;color:#242424;font-size:15px;line-height:1.5;">Olá, <b class="em-strong">${nomeSeguro}</b>. Bem-vindo à BION. Seu cadastro foi <b>aprovado</b> e você já pode entrar com o e-mail e a senha que cadastrou.</p>${botaoEmail(entrar, "Entrar na plataforma")}`),
+    `<div style="height:14px;"></div>`,
+    cartao(`<p class="em-strong" style="margin:0 0 8px 0;color:#242424;font-size:15px;font-weight:500;">Complete seu perfil</p>
+<ol style="margin:0;padding-left:18px;color:#242424;font-size:14px;line-height:1.7;">
+<li>Defina seus <b>horários de atendimento</b> na agenda;</li>
+<li>Defina o <b>preço da sua consulta</b>;</li>
+<li><b>Complete o cadastro</b> (formação, experiência, bio e especialidades);</li>
+<li>Envie uma <b>foto de perfil</b>;</li>
+<li>Abra o <b>perfil público</b>, copie o link e compartilhe.</li>
+</ol>
+<p style="margin:12px 0 0 0;font-size:13px;"><a href="${escaparHtml(perfilPublico)}" style="color:#2f62c4;">Seu perfil público</a></p>`),
+    `<div style="height:14px;"></div>`,
+    cartao(`<p class="em-strong" style="margin:0 0 12px 0;color:#242424;font-size:15px;font-weight:500;">Veja cada tela</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itens}</table>`),
+  ].join("");
+
+  const html = cascaEmail({
+    preheader: "Seu cadastro foi aprovado. Falta agenda, preço, foto e o link do perfil.",
+    etiqueta: "Cadastro aprovado",
+    tituloHtml: `Bem-vindo à <b class="em-strong" style="font-weight:500;">BION</b>`,
+    subtitulo: "Seu cadastro de médico foi aprovado. Estes são os próximos passos.",
+    corpo,
+  });
   return { assunto, texto, html };
 }

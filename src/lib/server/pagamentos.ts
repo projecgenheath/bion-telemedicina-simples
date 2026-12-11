@@ -174,6 +174,14 @@ export async function confirmarPagamentoSeMudou(pagamentoId: string, via: "webho
       },
     });
   }
+  if (mudou && !reembolsar && statusConsulta === "confirmada" && p.consulta) {
+    try {
+      const { enviarEmailConsultaAgendadaUmaVez } = await import("@/lib/server/emails-agendados");
+      await enviarEmailConsultaAgendadaUmaVez(p.consulta.id);
+    } catch (e) {
+      console.error("[email] consulta marcada:", e instanceof Error ? e.message : e);
+    }
+  }
   return { pagamento: await db.pagamento.findUnique({ where: { id: p.id } }), mudou };
 }
 
