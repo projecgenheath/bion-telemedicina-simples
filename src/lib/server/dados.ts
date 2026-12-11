@@ -17,6 +17,7 @@ import { arquivoParaAdmin, auditoriaParaAdmin } from "@/lib/mascara-admin";
 import { alturaCanonica, pesoCanonico } from "@/lib/medidas-paciente";
 import { dataNascimentoParaIso, idadeDeNascimento } from "@/lib/idade";
 import { codigoVerificacaoOuNulo } from "./verificacao-documento";
+import { IDS_DEMO, ehContaDemo, foraDemo } from "@/lib/contas-demo";
 
 /* ------------------------------------------------------------------ */
 /* Utilitários de data (rótulos do cliente: "Hoje", "Amanhã", "12 Dez") */
@@ -538,6 +539,18 @@ export async function carregarDados(usuario: UsuarioSessao) {
   // Dependências de visibilidade primeiro (evita carregar todos os pacientes).
   const idsPacientes = souMedico ? await idsPacientesDoMedico(usuario.id) : ([] as string[]);
 
+  // Contas demo não aparecem para outras pessoas (nem para o admin): só a
+  // própria conta demo se vê, para o fluxo de apresentação continuar possível.
+  const esconderDemo = !ehContaDemo(usuario.id);
+  const semDemo = esconderDemo ? foraDemo() : {};
+  const semDemoMedico = esconderDemo ? { userId: { notIn: IDS_DEMO } } : {};
+  const idsPacientesVisiveis = esconderDemo ? idsPacientes.filter((id) => !ehContaDemo(id)) : idsPacientes;
+  const whereMedicos: Prisma.PerfilMedicoWhereInput = souAdmin
+    ? { ...semDemoMedico }
+    : souMedico
+      ? { OR: [{ status: "ativo" }, { userId: usuario.id }], ...semDemoMedico }
+      : { status: "ativo", ...semDemoMedico };
+
   const [consultasRaw, medicosRaw, pacientesRaw, anamnesesRaw] = await Promise.all([
     db.consulta.findMany({
       where: consultaWhere,
@@ -559,24 +572,20 @@ export async function carregarDados(usuario: UsuarioSessao) {
     // O médico também recebe o PRÓPRIO perfil mesmo "pendente" (cadastro
     // público em análise), para o app dele mostrar o aviso de aprovação.
     db.perfilMedico.findMany({
-      ...(souAdmin
-        ? {}
-        : souMedico
-          ? { where: { OR: [{ status: "ativo" as const }, { userId: usuario.id }] } }
-          : { where: { status: "ativo" as const } }),
+      where: whereMedicos,
       include: { user: { select: { id: true, nome: true } } },
     }),
     // P2: pacientes só no escopo do papel (admin=todos, médico=vinculados, paciente=[])
     souAdmin
       ? db.user.findMany({
-          where: { role: "PACIENTE" },
+          where: { role: "PACIENTE", ...semDemo },
           include: { perfilPaciente: true },
           orderBy: { createdAt: "desc" },
           take: 500,
         })
-      : souMedico && idsPacientes.length > 0
+      : souMedico && idsPacientesVisiveis.length > 0
         ? db.user.findMany({
-            where: { role: "PACIENTE", id: { in: idsPacientes } },
+            where: { role: "PACIENTE", id: { in: idsPacientesVisiveis } },
             include: { perfilPaciente: true },
             orderBy: { createdAt: "desc" },
           })

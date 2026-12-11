@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { exigirPapel } from "@/lib/server/auth";
 import { pacienteWire } from "@/lib/server/dados";
 import {ok, falha, lerCorpoJson} from "@/lib/server/http";
+import { foraDemo } from "@/lib/contas-demo";
 import {
   PendenciasLgpdError,
   anonimizarPacienteCompleto,
@@ -27,6 +28,8 @@ export async function GET(req: NextRequest) {
 
     const where = {
       role: "PACIENTE",
+      // Contas demo não entram na lista de titulares (nem na contagem).
+      ...foraDemo(),
       ...(busca
         ? {
             OR: [

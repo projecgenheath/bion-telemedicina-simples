@@ -10,6 +10,14 @@ import { chavePublicaBruta, classeChavePublica, modoStripe } from "@/lib/stripe-
 type Env = Record<string, string | undefined>;
 
 /**
+ * Minutos que o horário fica reservado para quem está pagando no cartão.
+ * Passou disso sem pagamento, o horário volta a ficar livre (job do toque).
+ * O checkout embutido expira em `expiracaoReservaSeg()` (31 min), então um
+ * pagamento atrasado nunca cai numa reserva já liberada.
+ */
+export const RESERVA_CONSULTA_MIN = 30;
+
+/**
  * Flag do fluxo Stripe. Desligada: só o gateway simulado (demonstração)
  * confirma; com gateway real configurado, a cobrança responde 503
  * "pagamento_indisponivel" (ver decisaoCobranca). Nunca Pix.
@@ -296,6 +304,19 @@ export function parametrosSessao(e: EntradaSessao) {
     // Formulário na própria tela da BION. Cartão comum não troca de página
     // (if_required). success_url/cancel_url não existem neste modo.
     ui_mode: "embedded_page",
+    // A marca e o visual do formulário são da BION, não o nome padrão da
+    // conta ("bion-telem"): o Stripe usa isto no topo do checkout embutido.
+    branding_settings: {
+      display_name: "BION",
+      background_color: "#ffffff",
+      button_color: "#2f62c4",
+      border_style: "rounded",
+    },
+    custom_text: {
+      submit: {
+        message: "Pagamento processado pelo Stripe. A BION não vê os dados do seu cartão.",
+      },
+    },
     redirect_on_completion: "if_required",
     return_url: `${base}/pagamento/sucesso?${q}&session_id={CHECKOUT_SESSION_ID}`,
   } satisfies Stripe.Checkout.SessionCreateParams; // parâmetro removido pelo Stripe = erro no tsc

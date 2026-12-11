@@ -739,7 +739,7 @@ export function ChatBion({
     const r = await pagarEAgendarCompartilhado("Agendamento pela BION IA — Cartão");
     if (!r) return;
     if (r.tipo === "checkout") {
-      setMensagens((m) => [...m, { remetente: "ia", texto: "Reservei o horário. O cartão abre aqui embaixo, nesta tela. Nada é cobrado até você concluir." }]);
+      setMensagens((m) => [...m, { remetente: "ia", texto: "Reservei o horário por 30 minutos. O cartão abre aqui, nesta tela — nada é cobrado até você concluir. Se o pagamento não for concluído, o horário volta a ficar livre." }]);
       return;
     }
     if (r.tipo === "erro") {

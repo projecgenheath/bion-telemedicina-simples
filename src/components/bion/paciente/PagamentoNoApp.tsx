@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { abrirCheckoutStripe, type AlvoCheckout } from "./pagamento-stripe-cliente";
+import { abrirCheckoutStripe, type AlvoCheckout, type ResumoCobranca } from "./pagamento-stripe-cliente";
 
 type CheckoutEmbutido = { destroy: () => void; mount: (alvo: HTMLElement) => void };
 
@@ -47,35 +47,45 @@ export function PagamentoNoApp({
   consultaIdVolta,
   tipoVolta,
   onConcluido,
+  onResumo,
 }: {
   alvo: AlvoCheckout;
   consultaIdVolta?: string | null;
   tipoVolta?: string | null;
   onConcluido?: () => void;
+  /** Resumo do servidor (título, valor, horário, prazo da reserva). */
+  onResumo?: (r: ResumoCobranca) => void;
 }) {
   const router = useRouter();
   const caixa = useRef<HTMLDivElement>(null);
   const aoConcluir = useRef(onConcluido);
+  const aoResumo = useRef(onResumo);
   // Ref atualizada fora do render (regra react-hooks/refs).
   useEffect(() => {
     aoConcluir.current = onConcluido;
-  }, [onConcluido]);
-  const [erro, setErro] = useState<string | null>(null);
-  const [abrindo, setAbrindo] = useState(true);
+    aoResumo.current = onResumo;
+  }, [onConcluido, onResumo]);
   const chaveAlvo = JSON.stringify(alvo);
+  const [estado, setEstado] = useState<{ alvo: string; erro: string | null; abrindo: boolean }>({
+    alvo: chaveAlvo,
+    erro: null,
+    abrindo: true,
+  });
+  // Quando o alvo muda, o estado "reinicia" na leitura — sem setState no efeito.
+  const atual = estado.alvo === chaveAlvo ? estado : { alvo: chaveAlvo, erro: null, abrindo: true };
+  const erro = atual.erro;
+  const abrindo = atual.abrindo;
 
   useEffect(() => {
     let vivo = true;
     let checkout: CheckoutEmbutido | null = null;
     const alvoAtual = JSON.parse(chaveAlvo) as AlvoCheckout;
-    setErro(null);
-    setAbrindo(true);
     void (async () => {
       const r = await abrirCheckoutStripe(alvoAtual);
       if (!vivo) return;
+      if (r.resumo) aoResumo.current?.(r.resumo);
       if (!r.clientSecret || !r.chavePublica) {
-        setAbrindo(false);
-        setErro(r.erro ?? "Não foi possível abrir o pagamento. Nada foi cobrado.");
+        setEstado({ alvo: chaveAlvo, erro: r.erro ?? "Não foi possível abrir o pagamento. Nada foi cobrado.", abrindo: false });
         return;
       }
       try {
@@ -102,11 +112,10 @@ export function PagamentoNoApp({
         }
         checkout = criado;
         criado.mount(caixa.current);
-        setAbrindo(false);
+        setEstado({ alvo: chaveAlvo, erro: null, abrindo: false });
       } catch {
         if (vivo) {
-          setAbrindo(false);
-          setErro("Não foi possível abrir o pagamento aqui. Nada foi cobrado.");
+          setEstado({ alvo: chaveAlvo, erro: "Não foi possível abrir o pagamento aqui. Nada foi cobrado.", abrindo: false });
         }
       }
     })();
@@ -117,15 +126,20 @@ export function PagamentoNoApp({
   }, [chaveAlvo, consultaIdVolta, tipoVolta, router]);
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm leading-relaxed">O cartão fica nesta tela. A BION não vê o número.</p>
-      {abrindo && !erro ? <p className="text-sm">Abrindo o pagamento…</p> : null}
+    <div className="space-y-2">
+      {abrindo && !erro ? <p className="text-sm bpp-sheet-suave">Abrindo o pagamento seguro…</p> : null}
       {erro ? (
         <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">
           {erro}
         </p>
       ) : null}
-      <div ref={caixa} aria-label="Pagamento com cartão" />
+      {/* Fundo branco: o formulário do Stripe é claro e fica nítido como um
+          terminal de pagamento, sem “buraco” transparente enquanto carrega. */}
+      <div
+        ref={caixa}
+        aria-label="Pagamento com cartão"
+        className={`w-full overflow-hidden rounded-2xl bg-white ring-1 ring-black/10 ${erro ? "hidden" : "min-h-[360px]"}`}
+      />
     </div>
   );
 }
