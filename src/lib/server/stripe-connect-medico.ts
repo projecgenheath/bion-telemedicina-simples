@@ -59,7 +59,10 @@ export type DepsConnect = { stripe?: () => ClienteStripe; tipo?: TipoContaConnec
  */
 export const CODIGO_CHAVES_STRIPE = "stripe_chaves_inconsistentes";
 export const CODIGO_TENTE_NOVAMENTE = "stripe_tente_novamente";
+export const CODIGO_PLATAFORMA_INCOMPLETA = "stripe_plataforma_incompleta";
 export const MSG_TENTE_NOVAMENTE = "Não foi possível concluir o cadastro no Stripe agora. Tente de novo em alguns minutos.";
+export const MSG_PLATAFORMA_INCOMPLETA =
+  "A BION ainda precisa concluir o cadastro da plataforma no Stripe: documento de identificação e confirmação dos dados. Sem isso o Stripe não abre a conta do médico.";
 
 /**
  * Mesma regra do checkout (conferirChavesStripe): chaves misturadas → erro 503
@@ -146,10 +149,24 @@ export function statusDoPerfil(p: PerfilStatus | null): StatusContaMedico {
   };
 }
 
-/** 503 de chaves misturadas ou 409 de idempotência sem conta para reaproveitar; null para outros erros. */
+/**
+ * A plataforma BION ainda não pode criar conta live de médico: o Stripe pede
+ * o questionário / documento do dono da plataforma ("complete your platform
+ * profile"). Sem isso, o create devolve 400 sem code e o app mostrava erro interno.
+ */
+export function ehPerfilPlataformaIncompleto(e: unknown): boolean {
+  const x = e as { message?: string; raw?: { message?: string } } | null;
+  const msg = `${x?.message ?? ""} ${x?.raw?.message ?? ""}`;
+  return /complete your platform profile to use Connect/i.test(msg);
+}
+
+/** 503 de chaves misturadas, 503 de plataforma incompleta ou 409 de idempotência; null para outros erros. */
 export function respostaErroConnect(e: unknown): Response | null {
   if (ehChavesStripeBloqueadas(e)) {
     return Response.json({ erro: "Cadastro no Stripe indisponível no momento.", codigo: CODIGO_CHAVES_STRIPE }, { status: 503 });
+  }
+  if (ehPerfilPlataformaIncompleto(e)) {
+    return Response.json({ erro: MSG_PLATAFORMA_INCOMPLETA, codigo: CODIGO_PLATAFORMA_INCOMPLETA }, { status: 503 });
   }
   const x = e as { codigo?: string; message?: string; status?: number } | null;
   if (x?.codigo === CODIGO_TENTE_NOVAMENTE) {
