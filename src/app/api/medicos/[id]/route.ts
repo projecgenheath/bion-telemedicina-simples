@@ -57,6 +57,27 @@ function erroHttp(mensagem: string, status: number) {
 }
 
 /**
+ * Dá baixa no alerta "Novo médico aguardando aprovação" deste médico. O aviso
+ * é um broadcast para a administração criado no cadastro (cadastro.ts); quando
+ * o caso é resolvido (aprovado ou suspenso) ele não pode seguir pendente de
+ * leitura. O registro permanente fica na auditoria (MEDICO_APROVADO/SUSPENSO).
+ * Casa pelo CRM no texto do aviso ("… · CRM 17410 MT. Confira…"), com espaço
+ * antes e ponto depois para não confundir "12345 GO" com "123456 GO".
+ */
+async function baixarAlertaPendenteMedico(crm: string) {
+  const nucleo = crm.replace(/^CRM\s+/i, "").trim();
+  if (!nucleo) return;
+  await db.notificacao.deleteMany({
+    where: {
+      usuarioId: null,
+      paraRole: "ADMIN",
+      titulo: "Novo médico aguardando aprovação",
+      texto: { contains: ` ${nucleo}.` },
+    },
+  });
+}
+
+/**
  * Valida pausas semanais (mesma regra da UI em AgendaSheet): cada pausa
  * precisa de dia (0–6) e inicio/fim em HH:MM, com inicio < fim, e pausas do
  * mesmo dia não podem se sobrepor (inicio < fim da outra e vice-versa).
@@ -320,6 +341,7 @@ export async function PATCH(
         db.user.update({ where: { id }, data: { status: "ativo" } }),
         db.perfilMedico.update({ where: { userId: id }, data: { status: "ativo" } }),
       ]);
+      await baixarAlertaPendenteMedico(medico.perfilMedico.crm);
       efeitos = await aplicarSideEffects(
         ator,
         [
@@ -365,6 +387,7 @@ export async function PATCH(
         db.perfilMedico.update({ where: { userId: id }, data: { status: "suspenso" } }),
         db.sessao.deleteMany({ where: { userId: id } }),
       ]);
+      await baixarAlertaPendenteMedico(medico.perfilMedico.crm);
       efeitos = await aplicarSideEffects(
         ator,
         [

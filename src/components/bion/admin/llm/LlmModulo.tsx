@@ -65,7 +65,9 @@ export function LlmModulo() {
   const latencia = useMemo(() => serieLatencia(eventos, 40), [eventos]);
   const falhas = useMemo(() => falhasRecentes(eventos, 4), [eventos]);
   const falhasCliente = falhasNoNavegador(resumo);
-  const modelo = modeloAtual(eventos);
+  // "Modelo em uso" = o que a cadeia usa AGORA pela configuração; o modelo do
+  // último turno é só fallback (podia ser de semanas atrás, de canal já desligado).
+  const modelo = monitor.dados?.modeloConfigurado?.modelo ?? modeloAtual(eventos);
   const modelos = (resumo?.modelos ?? []).filter(Boolean) as string[];
   const ultimo = eventos.length ? Math.max(...eventos.map((e) => e.ts)) : null;
 

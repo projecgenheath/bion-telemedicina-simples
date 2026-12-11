@@ -618,6 +618,15 @@ export async function PATCH(
         if (data.status === "cancelada" || data.status === "aguardando_reagendamento" || ev?.tipo === "remarcada") {
           await cancelarReservasPendentes(tx, id);
         }
+        // Consulta encerrada por esta via (cancelar/concluir/admin) também
+        // encerra a espera do médico: sem isso a espera ficava "expirada" na
+        // fila do admin mesmo com a consulta já cancelada (caso resolvido).
+        if (data.status === "cancelada" || data.status === "concluida") {
+          await tx.esperaMedico.updateMany({
+            where: { consultaId: id, status: { in: ["aguardando", "expirada"] } },
+            data: { status: "cancelada", resolvidoEm: new Date() },
+          });
+        }
         if (por === "medico" && body.acao === "cancelar" && body.cancelarDia) {
           await cancelarReservasDoDia(tx, consulta.medicoId, consulta.dataInicio);
         }
