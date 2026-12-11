@@ -59,7 +59,7 @@ export function LlmModulo() {
 
   const resumo = monitor.dados?.resumo ?? null;
   const eventos = useMemo(() => (monitor.dados?.eventos ?? []).filter((e) => Number.isFinite(e.ts)), [monitor.dados]);
-  const saude = estadoSaude(resumo, eventos, monitor.dados?.pausada === true);
+  const saude = estadoSaude(resumo, eventos, monitor.dados?.pausada === true, agora);
   const tend = useMemo(() => tendencia(eventos), [eventos]);
   const horas = useMemo(() => porHora(eventos, agora, 24), [eventos, agora]);
   const latencia = useMemo(() => serieLatencia(eventos, 40), [eventos]);
@@ -108,7 +108,7 @@ export function LlmModulo() {
                   <p className="text-sm mt-2 break-words">{saude.texto}</p>
                   {resumo?.turnos ? (
                     <p className="text-xs ba-texto-2 mt-1">
-                      {resumo.ok} com resposta · {resumo.falhas} {resumo.falhas === 1 ? "falha" : "falhas"} · {resumo.turnos} turnos
+                      {resumo.ok} com resposta · {resumo.falhas} {resumo.falhas === 1 ? "falha" : "falhas"} · {resumo.turnos} turnos no histórico
                     </p>
                   ) : null}
                 </div>
