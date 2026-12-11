@@ -49,6 +49,12 @@ export const viewport: Viewport = {
   // Sem isto, env(safe-area-inset-*) vale 0 no iOS e o padding do notch
   // (sheet, conta, rodapé) simplesmente não existe.
   viewportFit: "cover",
+  // O teclado do Android, por padrão, só encolhe a área visível: o layout
+  // (100dvh, position: fixed) continua do tamanho da tela e o campo de
+  // mensagem fica atrás do teclado. `resizes-content` faz o layout encolher
+  // junto (Chrome 108+). Em PWA/WebView que ignora a diretiva, o
+  // visualViewport cobre em TelaMensagensPaciente e ChatBion.
+  interactiveWidget: "resizes-content",
 };
 
 // Aplica o tema salvo ANTES da primeira pintura para evitar flash branco (FOUC)
