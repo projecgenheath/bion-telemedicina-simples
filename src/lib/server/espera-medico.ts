@@ -860,7 +860,13 @@ export type EsperaFila = {
 /** Esperas ativas e expiradas sem desfecho (últimas 24 h), mais antigas primeiro. */
 export async function listarEsperasFila(agora: Date = new Date(), limite = 200): Promise<EsperaFila[]> {
   const linhas = await db.esperaMedico.findMany({
-    where: { status: { in: ["aguardando", "expirada"] }, iniciadaEm: { gte: new Date(agora.getTime() - 24 * 3_600_000) } },
+    where: {
+      status: { in: ["aguardando", "expirada"] },
+      iniciadaEm: { gte: new Date(agora.getTime() - 24 * 3_600_000) },
+      // Consulta já encerrada (cancelada/concluída) não tem decisão pendente:
+      // a espera não pode seguir na fila do admin como caso em aberto.
+      consulta: { status: { notIn: ["cancelada", "concluida"] } },
+    },
     orderBy: { expiraEm: "asc" },
     take: Math.min(Math.max(limite, 1), 500),
     select: {

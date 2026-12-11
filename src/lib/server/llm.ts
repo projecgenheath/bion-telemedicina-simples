@@ -1099,6 +1099,25 @@ export function estadoCanais(): EstadoCanais {
 export type ProbeCanal = { canal: FonteLlm; ok: boolean; detalhe: string; ms: number };
 
 /**
+ * Modelo que a cadeia vai usar AGORA, conforme a configuração (env), na mesma
+ * ordem de chatComFonte: DeepSeek → NVIDIA → Gemini/Gemma (se a reserva estiver
+ * ativa) → credenciais próprias. O monitor mostra isto como "Modelo em uso" —
+ * antes ele mostrava o modelo do último turno registrado, que podia ser de
+ * semanas atrás e de um canal já desligado (ex.: nemotron após desativar NVIDIA).
+ * Nunca expõe chaves. IA pausada ou nenhum canal configurado → null.
+ */
+export function modeloAtualConfigurado(): { fonte: FonteLlm | null; modelo: string | null } {
+  if (iaPausada()) return { fonte: null, modelo: null };
+  if (deepseekConfigurado()) return { fonte: "deepseek", modelo: deepseekConfig().model };
+  if (nvidiaConfigurado()) return { fonte: "nvidia", modelo: nvidiaConfig().model };
+  if (reservaGeminiAtiva() && geminiHabilitado() && geminiConfig().apiKey) {
+    return { fonte: "gemini", modelo: geminiConfig().model };
+  }
+  if (clienteEnv()) return { fonte: "env", modelo: process.env.BION_LLM_MODEL?.trim() || null };
+  return { fonte: null, modelo: null };
+}
+
+/**
  * Reproduz uma chamada REAL ao canal Gemini com as mensagens informadas
  * (mesmo caminho de chamarGemini, incluindo normalização de alternância) e
  * devolve o texto + os registros de cada tentativa (status, finishReason,

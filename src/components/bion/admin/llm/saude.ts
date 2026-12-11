@@ -39,7 +39,13 @@ export type ResumoLlm = {
   falhasCliente?: number;
 };
 
-export type RespostaMonitor = { resumo?: ResumoLlm | null; eventos?: EventoLlm[] | null; pausada?: boolean };
+export type RespostaMonitor = {
+  resumo?: ResumoLlm | null;
+  eventos?: EventoLlm[] | null;
+  pausada?: boolean;
+  /** Modelo que a cadeia usa AGORA pela configuração (não o do último turno). */
+  modeloConfigurado?: { fonte: string | null; modelo: string | null } | null;
+};
 
 /**
  * Limites do estado de saúde (decisão de produto, ajustáveis aqui):
