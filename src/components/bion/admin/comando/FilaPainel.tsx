@@ -42,7 +42,9 @@ export function FilaPainel({ onAbrir, comTitulo = true }: { onAbrir: (view: stri
 
   const abrir = (i: ItemFila) => {
     if (!i.destino) return;
-    fechar();
+    // Avisa a casca que a tela vai navegar: ela tira o #fila sem andar no
+    // histórico (o `history.back()` cancelava a navegação e o item não abria).
+    fechar(true);
     onAbrir(i.destino);
   };
 

@@ -83,7 +83,7 @@ export function CentroComando() {
   const [soValidacao, setSoValidacao] = useState(false);
 
   const ir = (v: View, consulta?: string) => {
-    fechar();
+    fechar(true);
     router.push(consulta ? `${urlDa(v)}?${consulta}` : urlDa(v));
   };
 
