@@ -16,6 +16,10 @@ cd android && echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 Para instalar no celular: copie o APK, abra e permita "instalar apps desconhecidos".
 Para a Play Store: `./gradlew bundleRelease` com uma chave de upload própria (não comitar a chave).
 
+Versões já geradas (assinadas com a mesma chave `bion`): 1.1 (2), 1.2 (3), 1.3 (4), **1.4 (5)** —
+a 1.4 traz o plugin `BionPermissoes` (câmera, microfone e notificações; PR #288).
+Suba `versionCode` a cada APK/AAB novo, senão o Android não instala por cima.
+
 Câmera e microfone: o manifest declara CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS e
 POST_NOTIFICATIONS. Quando a página chama `getUserMedia`, o `BridgeWebChromeClient` do
 Capacitor pede a permissão em tempo de execução e só então libera a câmera/microfone para a WebView.
