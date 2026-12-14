@@ -10,6 +10,7 @@ export const CHAVE_CONSENTIMENTO = "bion-consentimento-marketing";
 export const VERSAO_CONSENTIMENTO = "2026-12-11";
 export const EVENTO_CONSENTIMENTO = "bion:consentimento-marketing";
 export const EVENTO_META = "bion:meta";
+export const EVENTO_GOOGLE = "bion:google";
 
 export type ConsentimentoMarketing = {
   versao: string;

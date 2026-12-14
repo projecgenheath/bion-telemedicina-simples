@@ -13,14 +13,13 @@ import { usePathname } from "next/navigation";
 import { useAppNativo } from "@/lib/useAppNativo";
 import { capturarOrigem } from "@/lib/aquisicao/atribuicao";
 import { assinarConsentimento, instantaneoConsentimento } from "@/lib/aquisicao/consentimento";
+import { rotaDeCaptacao } from "@/lib/aquisicao/rotas-medidas";
 import { BannerConsentimento } from "./BannerConsentimento";
+import { GoogleTag } from "./GoogleTag";
 import { PixelMeta } from "./PixelMeta";
 
-/** Rotas em que a medição de anúncios é permitida. */
-export function rotaDeCaptacao(pathname: string): boolean {
-  const p = pathname.split("?")[0].replace(/\/+$/, "") || "/";
-  return p === "/" || p === "/entrar" || p.startsWith("/entrar/") || p.startsWith("/p/");
-}
+/** Rotas em que a medição de anúncios é permitida (regra em lib pura). */
+export { rotaDeCaptacao };
 
 export function Rastreamento() {
   const pathname = usePathname() || "/";
@@ -42,6 +41,7 @@ export function Rastreamento() {
     <>
       <BannerConsentimento />
       <PixelMeta ativo={aceito} />
+      <GoogleTag ativo={aceito} />
     </>
   );
 }

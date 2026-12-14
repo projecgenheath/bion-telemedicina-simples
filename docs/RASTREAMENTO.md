@@ -1,4 +1,4 @@
-# Rastreamento de aquisição (Meta Pixel + API de Conversões)
+# Rastreamento de aquisição (Meta Pixel + API de Conversões + Google tag)
 
 Este documento explica como a BION mede os anúncios que trazem pacientes. O
 objetivo é responder, no admin, **qual campanha trouxe cadastros, consultas
@@ -35,6 +35,43 @@ de novo).
 
 A duplicidade navegador/servidor é resolvida pelo `event_id`: a Meta conta uma
 vez. O servidor continua funcionando com bloqueador de anúncio.
+
+## 2b. Google tag (Ads + GA4)
+
+Mesmo gate do pixel: só carrega nas páginas públicas, só depois do aceite, e
+nada em `/paciente`.
+
+| Evento | Onde dispara | Destino |
+|---|---|---|
+| `page_view` | a cada página pública | GA4 |
+| `generate_lead` | formulário de cadastro de paciente aberto | GA4 + conversão "Início de cadastro" (secundária) |
+| `sign_up` | cadastro de paciente concluído | GA4 + conversão "Cadastro concluído", com Enhanced Conversions |
+| `purchase` | pagamento confirmado, pelo **servidor** (webhook do Stripe) | GA4 (`transaction_id` = `compra_<pagamentoId>`) |
+
+- **Consent Mode v2:** o primeiro comando enviado ao gtag é o estado
+  **negado** (`ad_storage`, `ad_user_data`, `ad_personalization`,
+  `analytics_storage`); logo depois vem `granted`, porque o script só é baixado
+  depois do aceite. Recusar = nada de script do Google e nenhum cookie de
+  publicidade.
+- **Sem ID, nada acontece:** sem `NEXT_PUBLIC_GOOGLE_ADS_ID` e sem
+  `NEXT_PUBLIC_GA4_ID`, o componente fica inerte. ID mal copiado também é
+  tratado como ausência de ID.
+- **Enhanced Conversions:** e-mail e telefone são normalizados e viram SHA-256
+  **no navegador** (cadastro) ou no servidor (compra), só com consentimento e
+  para usuário logado. Nunca vão em claro, e nenhum evento leva dado de saúde,
+  médico, especialidade ou conteúdo de consulta.
+- **Compra pelo servidor:** a tela de sucesso fica na área logada, onde a tag
+  não é montada. Por isso a compra sai do webhook, pelo Measurement Protocol do
+  GA4, com `value`, `currency` (BRL), `transaction_id` e o `gclid` do último
+  clique. Sem `GA4_API_SECRET` o envio é um no-op.
+- **Atribuição do Ads:** o `gclid` só fecha a conversão se a conta do Google Ads
+  estiver **vinculada** à propriedade GA4 e a conversão for importada de lá.
+- **Modo de teste:** `NEXT_PUBLIC_GOOGLE_DEBUG=1` (DebugView do GA4) e
+  `GOOGLE_DEBUG=1` (compra do servidor em debug). O Google Ads não tem um
+  "evento de teste" por evento como o `test_event_code` da Meta; para não
+  poluir a otimização, teste numa conta/conversão separada. Deixe as duas
+  variáveis vazias em produção.
+
 
 ## 3. Atribuição e relatório
 
@@ -79,6 +116,19 @@ acrescentar `fbclid` automaticamente.
 | `META_CAPI_TOKEN` | token da API de Conversões (segredo) |
 | `META_TEST_EVENT_CODE` | só para testar no Events Manager; **vazio em produção** |
 
+Google (opcionais, também públicas):
+
+| Variável | Para que serve |
+|---|---|
+| `NEXT_PUBLIC_GOOGLE_ADS_ID` | conta do Google Ads (`AW-...`); sem ela não há conversão |
+| `NEXT_PUBLIC_GA4_ID` | propriedade GA4 (`G-...`) |
+| `NEXT_PUBLIC_GOOGLE_ADS_LABEL_CADASTRO_INICIO` | rótulo da conversão secundária "Início de cadastro" |
+| `NEXT_PUBLIC_GOOGLE_ADS_LABEL_CADASTRO_CONCLUIDO` | rótulo da conversão "Cadastro concluído" |
+| `NEXT_PUBLIC_GOOGLE_ADS_LABEL_CONSULTA_PAGA` | rótulo da conversão primária "Consulta paga" |
+| `GA4_API_SECRET` | segredo do Measurement Protocol (só servidor) |
+| `NEXT_PUBLIC_GOOGLE_DEBUG` | `1` liga o DebugView; vazio em produção |
+| `GOOGLE_DEBUG` | `1` marca a compra do servidor como debug; vazio em produção |
+
 Sem essas variáveis o app funciona igual: o rastreamento é um no-op silencioso.
 Depois de configurar, **redeploy** (variável `NEXT_PUBLIC_` entra no build).
 
@@ -108,12 +158,20 @@ aparece uma vez, com o mesmo `event_id` do navegador.
   divergir; use a da BION para decisão de negócio.
 - O app nativo não usa este pixel; para medir instalação seria necessário o
   SDK da Meta (avaliar depois).
+- Google: a compra só chega ao Ads se a conta estiver vinculada ao GA4; sem o
+  vínculo, ela aparece no GA4 e não fecha a conversão do Ads.
+- Google: a tag não é montada na área logada, então não existe `purchase` no
+  navegador. A compra é medida pelo servidor.
 
 ## 7. Arquivos principais
 
 - `src/lib/aquisicao/atribuicao.ts` — leitura/merge de UTM e click ids.
 - `src/lib/aquisicao/consentimento.ts` — escolha versionada no aparelho.
-- `src/lib/aquisicao/meta-cliente.ts` — ponte de eventos do navegador.
+- `src/lib/aquisicao/meta-cliente.ts` — ponte de eventos do navegador (Meta).
+- `src/lib/aquisicao/google-logica.ts` — regras puras do Google (IDs, consentimento, corpo da compra).
+- `src/lib/aquisicao/google-cliente.ts` — ponte de eventos do navegador (Google) e SHA-256.
+- `src/components/bion/rastreamento/GoogleTag.tsx` — gtag.js, Consent Mode v2 e eventos.
+- `src/lib/server/google-conversoes.ts` — compra enviada pelo Measurement Protocol.
 - `src/components/bion/rastreamento/` — banner, pixel e montagem pública.
 - `src/lib/server/meta-capi.ts` — chamada à API de Conversões.
 - `src/lib/server/meta-conversoes.ts` — eventos de cadastro e compra.
