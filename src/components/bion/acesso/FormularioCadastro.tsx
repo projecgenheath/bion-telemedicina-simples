@@ -11,6 +11,7 @@ import { validarSenhaForte } from "@/lib/senha-forte";
 import { capturarOrigem, lerOrigem, origemParaCorpo } from "@/lib/aquisicao/atribuicao";
 import { consentimentoMarketingAtivo, VERSAO_CONSENTIMENTO } from "@/lib/aquisicao/consentimento";
 import { dispararMeta, idEventoMeta } from "@/lib/aquisicao/meta-cliente";
+import { dispararGoogle } from "@/lib/aquisicao/google-cliente";
 import {
   ESPECIALIDADE_OUTRA,
   IDADE_MINIMA_MEDICO,
@@ -167,10 +168,13 @@ export function FormularioCadastro({
   const router = useRouter();
   const { cadastrar } = useBion();
   const googleDisponivel = useGoogleDisponivel();
-  // Lead: abriu o cadastro de paciente (só vira evento se o pixel estiver
+  // Lead: abriu o cadastro de paciente (só vira evento se o pixel/tag estiver
   // ativo, ou seja, depois do consentimento).
   useEffect(() => {
-    if (perfil === "paciente" && !google) dispararMeta("Lead", { content_name: "Cadastro de paciente" });
+    if (perfil === "paciente" && !google) {
+      dispararMeta("Lead", { content_name: "Cadastro de paciente" });
+      dispararGoogle("generate_lead", { content_name: "cadastro" });
+    }
   }, [perfil, google]);
   const semGuardar: (keyof Form)[] = ["senha", "confirma"];
   const { valor: f, setValor, etapa, setEtapa, limpar } = useRascunho<Form>(
@@ -279,6 +283,12 @@ export function FormularioCadastro({
         limpar();
         if (medir && metaEventId) {
           dispararMeta("CompleteRegistration", { content_name: "Cadastro de paciente" }, metaEventId);
+          // Mesmo momento, mesmo id: o Google recebe `sign_up` e, no Enhanced
+          // Conversions, e-mail e telefone já em SHA-256 (nunca em claro).
+          dispararGoogle("sign_up", { content_name: "cadastro" }, {
+            eventId: metaEventId,
+            usuario: { email: form.email, telefone: form.telefone },
+          });
         }
         toast.success(
           perfil === "medico"
