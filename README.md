@@ -37,6 +37,131 @@ Outros pacientes: `joao.pereira@email.com`, `carlos.souza@email.com`. Outros mé
 
 ---
 
+## Identidade visual
+
+Os **valores canônicos de marca** (cor, fonte, raio) estão em **um só lugar**:
+`src/app/globals.css`. Nenhum componente inventa cor, fonte ou raio por conta própria — ele consome
+token ou utilitário. Se este README e o `globals.css` divergirem, o `globals.css` está certo, e o
+ajuste é nos dois.
+
+O `@theme inline` do mesmo arquivo transforma os tokens `--bion-*` em utilitários Tailwind
+(`bion-ink`, `bion-sea`, `bion-deep`, `bion-sky`, `bion-night`, `bion-paper`, `bion-alerta`), então
+o JS de gráficos consome `var(--bion-*)` e o JSX usa a classe.
+
+### Arquivos de marca (`public/`)
+
+| Arquivo | Uso |
+|---|---|
+| `logo.svg` | Marca completa (56 px e 112 px), traço preto `#000000`, para fundo claro |
+| `logo-escuro.svg` | Marca completa em branco `#FFFFFF`, para fundo escuro |
+| `logo-simples.svg` / `logo-simples-escuro.svg` | Versão simplificada (pontos em "x" maiores e mais grossos), para 40 px ou menos |
+| `icone.svg` / `icone-simples.svg` | Símbolo isolado; o `icone-simples.svg` é o que o PWA e o `favicon` usam |
+| `favicon.ico`, `icons/icon-192.png`, `icons/icon-512.png` | Aba do navegador e ícone do app instalado (PWA) |
+| `icons/maskable-512.png` | Ícone adaptativo do Android |
+| `apple-touch-icon.png` | Ícone no iOS |
+| `og-image.png` (1200×630) | Prévia do link em WhatsApp, Meta, LinkedIn e X |
+
+**Regra de uso:** em tela, use o componente `<Logo size="sm" | "md" | "lg" />` de
+`src/components/bion/brand.tsx`. Ele escolhe sozinho a versão simples (40 px) ou completa (56/112 px)
+e troca preto↔branco pelo tema `.dark`. Não recolora o SVG com filtro CSS nem troca o arquivo à mão.
+
+Os ícones e a `og-image.png` são registrados em `src/app/layout.tsx` (`icons`, `openGraph.images`), e o
+manifesto do app instalável (`src/app/manifest.ts`) aponta para `icone-simples.svg`,
+`icons/icon-192.png`, `icons/icon-512.png` e `icons/maskable-512.png`. Não renomeie nem mova: esses
+caminhos são públicos e já estão instalados em quem baixou o app.
+
+### Paleta — tema claro (`:root`)
+
+| Token | Valor | Uso | Contraste |
+|---|---|---|---|
+| `--primary` | `#24058D` | Azul de marca: botões, links, foco | 14,18:1 sobre branco (AAA) |
+| `--primary-foreground` | `#FFFFFF` | Texto sobre o azul de marca | 14,18:1 |
+| `--primary-soft` | `#EDEBF6` | Fundo de destaque suave | — |
+| `--accent` | `oklch(0.52 0.15 155)` | Verde de confirmação e estado positivo | ≥ 4,5:1 sobre branco (AA) |
+| `--accent-soft` | `oklch(0.95 0.05 155)` | Fundo do verde de estado | — |
+| `--background` | `oklch(0.99 0.005 240)` | Fundo das telas | — |
+| `--foreground` | `oklch(0.2 0.04 250)` | Texto principal | — |
+| `--muted-foreground` | `oklch(0.5 0.03 250)` | Texto secundário | — |
+| `--destructive` | `oklch(0.6 0.22 25)` | Erro, cancelamento | — |
+| `--bion-ink` | `#0A1F44` | Azul-marinho institucional (blocos e texto de marca) | — |
+| `--bion-paper` | `#F2F6FC` | Papel claro (texto no escuro) | — |
+| `--bion-sea` | `#123E7D` | Início do gradiente de marca | — |
+| `--bion-deep` | `#14457F` | Azul profundo do gradiente | — |
+| `--bion-sky` | `#9AC1F4` | Azul claro de gráficos de área | — |
+| `--bion-night` | `#0B1424` | Fundo escuro de painéis | — |
+| `--bion-alerta` | `#C2410C` | Alerta clínico | — |
+
+### Paleta — tema escuro (`.dark`)
+
+| Token | Valor | Observação |
+|---|---|---|
+| `--primary` | `#96A5FF` | Tint do azul de marca: 8,00:1 no fundo escuro, 7,32:1 no card |
+| `--primary-foreground` | `#24058D` | 6,16:1 sobre `#96A5FF` |
+| `--primary-soft` | `#2A2150` | — |
+| `--background` | `oklch(0.19 0.03 250)` | Preto puro não é usado |
+| `--foreground` | `oklch(0.96 0.01 240)` | — |
+| `--card` | `oklch(0.23 0.035 250)` | — |
+| `--accent` | `oklch(0.72 0.15 155)` | Verde clareado para o fundo escuro |
+| `--muted-foreground` | `oklch(0.80 0.02 250)` | — |
+
+Regra que não se quebra: **`#24058D` não é usado como cor de texto ou ícone no tema escuro** — ele
+fica em ~1,3:1 ali e reprova em AA. No escuro, o azul de marca é sempre o tint `#96A5FF`.
+
+### Gradiente de marca
+
+```css
+linear-gradient(135deg, #123E7D 0%, #0A1F44 100%)
+```
+
+É o fundo da landing e do app imersivo do paciente. Não use atrás de texto longo de leitura.
+
+### Tipografia
+
+- Uma família só: **Inter**, carregada por `next/font/google` em `src/app/layout.tsx`
+  (`subsets: ["latin"]`, `display: "swap"`), exposta na variável `--font-inter`.
+- Token: `--font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif`.
+- Pesos em uso: 400 (`font-normal`), 500 (`font-medium`), 600 (`font-semibold`), 700 (`font-bold`)
+  e 800 (`font-extrabold`, só em número/realce grande).
+- Não há fonte de marca própria (sem serifa customizada). Não introduza uma segunda família sem
+  passar pelo design.
+
+### Onde o estilo mora
+
+Os tokens são globais, mas cada área tem a sua folha de estilo — não existe um CSS único:
+
+| Arquivo | Cobre |
+|---|---|
+| `src/app/globals.css` | Tokens de cor/tema, `--radius`, `.bp-shell` e o vidro base `.bp-glass` |
+| `src/components/bion/telas/landing.css` | Landing pública (classes `bl-*`) |
+| `src/components/bion/paciente/paciente.css` | App do paciente (`bp-painel`, `bp-secao-*`, `bp-impressao`) |
+| `src/components/bion/paciente/paciente-v2.css` | Tela nova do paciente (`bp2-*`) |
+| `src/components/bion/medico/medico.css` | Painel do médico (`bm-*`) |
+| `src/components/bion/medico/sala/sala-medico.css` | Sala de vídeo do médico (`bms-*`) |
+| `src/components/bion/admin/admin.css` | Painel administrativo |
+| `src/components/bion/acesso/acesso.css` | Login e cadastro |
+| `src/components/bion/chamada/chamada-paciente.css` | Chamada de vídeo do paciente |
+
+### Forma
+
+- Raio base: `--radius: 0.875rem` (14px). O vidro `.bp-glass` usa `1.5rem`; os cartões da tela
+  nova do paciente usam `1.25rem`.
+- Botões de ação são pílula (`rounded-full`).
+- Elevação: no app do paciente é vidro (`.bp-glass`: fundo branco translúcido, `blur(20px)`, borda
+  clara e sombra baixa); nos painéis é cartão opaco com borda de 1px. Em aparelho fraco o vidro
+  cai para fundo opaco — por isso nenhuma informação depende do blur.
+
+### Regras de contribuição
+
+1. Cor nova entra como token em `globals.css`, nos dois temas. Nunca `#hex` solto no componente.
+2. Contraste mínimo AA (4,5:1 para texto normal, 3:1 para texto grande e ícones). Onde a tabela
+   traz um número, ele foi medido; o `—` significa que aquele token não é usado como cor de texto.
+3. Logo e ícone: use o componente `<Logo />` ou o arquivo da variante certa (claro/escuro), nunca
+   filtro CSS por cima.
+4. Texto de marca com promessa (CRM, receita, preço, prazo) é conteúdo de Marketing/Jurídico, não
+   identidade visual — a fonte é `src/components/bion/telas/Landing.tsx`.
+
+---
+
 ## Funcionalidades
 
 **Paciente**
