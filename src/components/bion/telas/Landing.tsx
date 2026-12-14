@@ -56,7 +56,7 @@ const PASSOS = [
     cor: "bp2-lavanda",
     titulo: "Agende",
     texto:
-      "Escolha o médico pelo perfil profissional e o horário conveniente. Pagamento com cartão em segundos, sem sair de casa.",
+      "Escolha o médico pelo perfil profissional e o horário conveniente. Pagamento com cartão no próprio app, sem sair de casa.",
   },
   {
     n: "02",
@@ -102,7 +102,7 @@ const BENEFICIOS_PACIENTE = [
     icone: CalendarCheck,
     titulo: "Agende em poucos toques",
     texto:
-      "Médico com CRM conferido pela BION e horário em poucos toques. Pague com cartão e acompanhe a confirmação pelo app.",
+      "Médico com CRM ativo e horário em poucos toques. Pague com cartão e acompanhe a confirmação pelo app.",
   },
   {
     icone: Video,
@@ -439,7 +439,7 @@ export function Landing() {
                     <div>
                       <div className="text-[13px]">Receita enviada</div>
                       <div className="bl-texto-2 text-[11px]">
-                        assina em segundos
+                        emitida pelo médico
                       </div>
                     </div>
                   </div>
