@@ -210,6 +210,8 @@ export function consultaWire(c: ConsultaComNomes & { remarcacoes?: ReservaRemarc
     resumoMedico: c.resumoMedico ?? undefined,
     valor: c.valor,
     pago: c.pago,
+    // Piloto sem cobrança: consulta confirmada, valor 0 e sem Pagamento.
+    semCobranca: c.semCobranca || undefined,
     remarcada: c.remarcada || undefined,
     remarcacaoPendente: reserva
       ? {

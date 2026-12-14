@@ -266,6 +266,16 @@ export function AgendamentoFluxo({
       });
     });
 
+    // Piloto sem cobrança: consulta já nasce confirmada, valor 0 e sem
+    // Pagamento. Não abre checkout nem pede cartão.
+    if (criada.semCobranca) {
+      toast.success("Consulta confirmada", {
+        description: `${med.nome} — ${data} às ${hora}. Nenhum pagamento será cobrado por esta consulta.`,
+      });
+      setStep(steps.length - 1);
+      return;
+    }
+
     // Só cartão. Consulta ainda não paga e cartão ligado: o formulário abre
     // neste passo. O webhook confirma. Na demonstração (gateway simulado) o
     // servidor já confirmou e segue como antes.

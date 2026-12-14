@@ -468,6 +468,7 @@ export function PacienteApp() {
     etiquetaConsulta({
       status: c.status,
       pago: c.pago,
+      semCobranca: c.semCobranca,
       remarcacaoPendente: c.remarcacaoPendente,
       salaAberta: salaAbertaEm(c.ts, agoraSala),
       triagem: statusTriagem(c.id),

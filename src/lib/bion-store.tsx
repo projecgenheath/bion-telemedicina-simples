@@ -132,7 +132,7 @@ type EstadoFresco = {
     id: string; medicoId: string; medico: string; pacienteId: string; paciente: string;
     especialidade: string; dataInicio: string; status: string;
     motivoConsulta?: string; motivoCancelamento?: string; resumoMedico?: string;
-    valor: number; pago: boolean; remarcada?: boolean;
+    valor: number; pago: boolean; semCobranca?: boolean; remarcada?: boolean;
     remarcacaoPendente?: Consulta["remarcacaoPendente"];
     falta?: boolean;
     reembolsoManual?: Consulta["reembolsoManual"];
@@ -276,6 +276,7 @@ const mapConsulta = (c: EstadoFresco["consultas"][number]): Consulta => ({
   resumoMedico: c.resumoMedico,
   valor: fmtValorBRL(c.valor),
   pago: c.pago,
+  semCobranca: c.semCobranca ?? false,
   dataISO: c.dataInicio,
   remarcacaoPendente: c.remarcacaoPendente ?? null,
   falta: c.falta ?? false,

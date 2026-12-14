@@ -47,6 +47,8 @@ export type Consulta = {
   motivoConsulta?: string;
   valor?: string;
   pago?: boolean;
+  /** Piloto sem cobrança: confirmada, valor 0, pago=false e fora do repasse. */
+  semCobranca?: boolean;
   resumoMedico?: string;
   dataISO?: string;
   // Remarcação com multa aguardando pagamento: dataISO continua valendo;

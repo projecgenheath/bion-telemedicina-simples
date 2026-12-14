@@ -65,15 +65,21 @@ export function PassoConfirmacao(p: AgendamentoCorpoProps) {
     )
     .sort((a, b) => b.ts - a.ts)[0];
   const pagamentoAprovado = consultaCriada?.pago === true;
+  // Piloto sem cobrança: confirmada com pago=false de propósito (nunca conta
+  // como venda). A tela mostra confirmada e não pede pagamento.
+  const semCobranca = consultaCriada?.semCobranca === true;
+  const confirmada = pagamentoAprovado || semCobranca;
 
   const rotuloSuperior = !consultaCriada
     ? "Consulta não localizada"
-    : pagamentoAprovado
-      ? "Pagamento Aprovado"
+    : confirmada
+      ? semCobranca
+        ? "Consulta confirmada"
+        : "Pagamento Aprovado"
       : "Consulta reservada, aguardando pagamento";
   const titulo = !consultaCriada
     ? "Não foi possível confirmar esta reserva"
-    : pagamentoAprovado
+    : confirmada
       ? "Consulta Agendada!"
       : "Reserva feita — falta o pagamento";
 
@@ -83,7 +89,7 @@ export function PassoConfirmacao(p: AgendamentoCorpoProps) {
         className="w-20 h-20 rounded-full mx-auto flex items-center justify-center shadow-lg"
         style={{ backgroundColor: "var(--accent-soft)" }}
       >
-        {pagamentoAprovado ? (
+        {confirmada ? (
           <Check className="w-10 h-10" style={{ color: "var(--accent)" }} />
         ) : (
           <Clock className="w-10 h-10 text-amber-600" />
@@ -101,13 +107,13 @@ export function PassoConfirmacao(p: AgendamentoCorpoProps) {
               Não encontramos os dados desta reserva no momento. Verifique em Minhas consultas —
               nenhum código de confirmação é exibido sem uma consulta real.
             </>
-          ) : pagamentoAprovado ? (
+          ) : confirmada ? (
             <>
               Sua teleconsulta com <strong>{medicoAtual.nome}</strong> está confirmada para{" "}
               <strong>
                 {dataSelecionada} às {horaSelecionada}
               </strong>
-              .
+              .{semCobranca ? " Nenhum pagamento será cobrado por esta consulta." : ""}
             </>
           ) : (
             <>
@@ -148,7 +154,7 @@ export function PassoConfirmacao(p: AgendamentoCorpoProps) {
           className="w-full sm:w-auto px-8 py-3.5 rounded-2xl text-primary-foreground font-bold text-sm shadow-md hover:opacity-90 transition flex items-center justify-center gap-2"
           style={{ backgroundColor: "var(--accent)" }}
         >
-          {pagamentoAprovado ? "Voltar ao Início" : "Ver em Minhas consultas"} <ChevronRight className="w-4 h-4" />
+          {confirmada ? "Voltar ao Início" : "Ver em Minhas consultas"} <ChevronRight className="w-4 h-4" />
         </button>
       </div>
     </div>

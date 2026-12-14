@@ -23,6 +23,8 @@ export type EtiquetaConsulta = { texto: string; tom: TomEtiqueta };
 export type EntradaEtiqueta = {
   status: string;
   pago?: boolean;
+  /** Piloto sem cobrança: pago=false de propósito; não é "aguardando pagamento". */
+  semCobranca?: boolean;
   remarcacaoPendente?: { status: string; expiraEm: string } | null;
   salaAberta: boolean;
   triagem: StatusTriagem;
@@ -32,7 +34,8 @@ export type EntradaEtiqueta = {
 
 export function etiquetaConsulta(e: EntradaEtiqueta): EtiquetaConsulta {
   const agora = e.agora ?? Date.now();
-  if (e.status === "em_espera" || e.pago === false) return { texto: "Aguardando pagamento", tom: "pagamento" };
+  if (e.status === "em_espera" || (e.pago === false && !e.semCobranca))
+    return { texto: "Aguardando pagamento", tom: "pagamento" };
   if (e.salaAberta) return { texto: "Sala aberta", tom: "sala" };
   const r = e.remarcacaoPendente;
   if (r && r.status === "pendente" && new Date(r.expiraEm).getTime() > agora) {

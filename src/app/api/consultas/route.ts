@@ -437,13 +437,15 @@ export async function POST(req: NextRequest) {
         motivoCancelamento: consulta.motivoCancelamento ?? undefined,
         valor: consulta.valor,
         pago: pagoFinal,
+        semCobranca: consulta.semCobranca || undefined,
         tipoAtendimento: consulta.tipoAtendimento,
         consultaOrigemId: consulta.consultaOrigemId,
       },
       anamnese,
       pagamento,
       // Cartão ligado e ainda não paga: o cliente abre o checkout Stripe.
-      pagarComCartao: decisao === "stripe" && !pagoFinal,
+      // Piloto sem cobrança nunca abre checkout: não há o que pagar.
+      pagarComCartao: decisao === "stripe" && !pagoFinal && !consulta.semCobranca,
       consultaCriada: consulta.id,
       ...(efeitos.notificacoes.length ? { notificacoes: efeitos.notificacoes } : {}),
       ...(efeitos.audit ? { audit: efeitos.audit } : {}),
