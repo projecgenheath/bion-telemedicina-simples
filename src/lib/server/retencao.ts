@@ -21,6 +21,8 @@ export type ResultadoRetencao = {
   auditoriaPseudonimizada: number;
   monitorIaApagado: number;
   auditoriaApagada: number;
+  /** Visitas da landing com mais de 90 dias (parecer 10 do Juridico). */
+  visitasApagadas: number;
   /** Último chamado (id) processado; a próxima execução retoma daí. null = recomeça do início. */
   cursorChamados: string | null;
   etapasPuladasPorTempo: string[];
@@ -50,6 +52,28 @@ async function apagarEmLotes(
     const ids = lote.filter((r) => !conferir || conferir(r)).map((r) => r.id);
     if (ids.length) total += (await db.auditLog.deleteMany({ where: { id: { in: ids } } })).count;
     if (lote.length < LOTE || ids.length < lote.length) break;
+  }
+  return total;
+}
+
+/**
+ * Visitas da landing com mais de 90 dias: apaga em lotes, sem tocar em nada
+ * mais. Em simulação só conta.
+ */
+async function apagarVisitas(corte: Date, ctx: Ctx): Promise<number> {
+  const where = { criadoEm: { lt: corte } };
+  if (ctx.simulacao) return Math.min(await db.visitaLanding.count({ where }), LIMITE_APAGAR);
+  let total = 0;
+  while (total < LIMITE_APAGAR && !semTempo(ctx)) {
+    const lote = await db.visitaLanding.findMany({
+      where,
+      select: { id: true },
+      orderBy: { criadoEm: "asc" },
+      take: Math.min(LOTE, LIMITE_APAGAR - total),
+    });
+    if (!lote.length) break;
+    total += (await db.visitaLanding.deleteMany({ where: { id: { in: lote.map((l) => l.id) } } })).count;
+    if (lote.length < LOTE) break;
   }
   return total;
 }
@@ -191,10 +215,14 @@ export async function executarRetencao(
     auditoriaPseudonimizada: 0,
     monitorIaApagado: 0,
     auditoriaApagada: 0,
+    visitasApagadas: 0,
     cursorChamados: inicio,
     etapasPuladasPorTempo: [],
   };
   const etapas: [string, () => Promise<void>][] = [
+    ["visitas90dias", async () => {
+      r.visitasApagadas = await apagarVisitas(c.visitas, ctx);
+    }],
     ["monitorIa", async () => {
       r.monitorIaApagado = await apagarEmLotes({ acao: ACAO_MONITOR_IA, createdAt: { lt: c.monitorIa } }, LIMITE_APAGAR, ctx);
     }],

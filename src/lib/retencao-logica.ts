@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { DIAS_RETENCAO_VISITA } from "@/lib/visitas-logica";
 
 /**
  * Prazos de retenção definidos pelo Jurídico (20/10/2026):
@@ -28,6 +29,8 @@ export function cortesRetencao(agora: Date) {
     pseudonimizar: subtrairMeses(agora, MESES_PSEUDONIMIZAR),
     monitorIa: subtrairMeses(agora, MESES_MONITOR_IA),
     auditoria: subtrairMeses(agora, ANOS_AUDITORIA * 12),
+    // Contador de visita: 90 dias, como o Juridico fechou no parecer 10.
+    visitas: new Date(agora.getTime() - DIAS_RETENCAO_VISITA * 86_400_000),
   };
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Landing } from "@/components/bion/telas/Landing";
+import { VisitasLanding } from "@/components/bion/VisitasLanding";
 import { estaNoAppNativo } from "@/lib/app-nativo";
 
 const semAssinatura = () => () => {};
@@ -19,5 +20,10 @@ export default function PaginaInicial() {
   }, [noApp, router]);
 
   if (noApp) return null;
-  return <Landing />;
+  return (
+    <>
+      <VisitasLanding />
+      <Landing />
+    </>
+  );
 }
