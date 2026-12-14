@@ -1,12 +1,14 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { exigirPapel } from "@/lib/server/auth";
+import { exigirPapel, registrarAudit } from "@/lib/server/auth";
+import { enviarEmailAprovacaoMedico } from "@/lib/server/email";
 import { aplicarSideEffects, medicoWire, type EfeitosCriados } from "@/lib/server/dados";
 import { notaReal } from "@/lib/server/notas-medico";
 import { estaAnonimizado } from "@/lib/server/lgpd";
 import {ok, falha, lerCorpoJson, corpoObjeto} from "@/lib/server/http";
 import { erroGradeVedada, horariosVedadosDaGrade } from "@/lib/server/bloqueio-agenda";
 import { normalizarGrade, serializarGrade, listasDaGrade } from "@/lib/grade-semana";
+import { lerDiasAtendimentoDoCorpo } from "@/lib/dias-atendimento";
 
 type MedicoPatch = {
   acao?: "aprovar" | "suspender" | "atualizar";
@@ -52,6 +54,27 @@ const TAM_MAX_FOTO = 700_000; // data URL (~500 KB de imagem)
 
 function erroHttp(mensagem: string, status: number) {
   return Response.json({ erro: mensagem }, { status });
+}
+
+/**
+ * Dá baixa no alerta "Novo médico aguardando aprovação" deste médico. O aviso
+ * é um broadcast para a administração criado no cadastro (cadastro.ts); quando
+ * o caso é resolvido (aprovado ou suspenso) ele não pode seguir pendente de
+ * leitura. O registro permanente fica na auditoria (MEDICO_APROVADO/SUSPENSO).
+ * Casa pelo CRM no texto do aviso ("… · CRM 17410 MT. Confira…"), com espaço
+ * antes e ponto depois para não confundir "12345 GO" com "123456 GO".
+ */
+async function baixarAlertaPendenteMedico(crm: string) {
+  const nucleo = crm.replace(/^CRM\s+/i, "").trim();
+  if (!nucleo) return;
+  await db.notificacao.deleteMany({
+    where: {
+      usuarioId: null,
+      paraRole: "ADMIN",
+      titulo: "Novo médico aguardando aprovação",
+      texto: { contains: ` ${nucleo}.` },
+    },
+  });
 }
 
 /**
@@ -181,9 +204,13 @@ function validarCamposComuns(body: MedicoPatch): string | null {
     }
   }
   if (body.diasAtendimento !== undefined) {
-    if (!Array.isArray(body.diasAtendimento) || body.diasAtendimento.some(d => typeof d !== "number" || d < 0 || d > 6)) {
+    // Aceita dias como texto ("1"), formato antigo gravado em produção, e
+    // troca no próprio corpo pelos números, para gravar já normalizado.
+    const lido = lerDiasAtendimentoDoCorpo(body.diasAtendimento);
+    if (!lido.ok) {
       return "diasAtendimento deve ser um array de números de 0 (Dom) a 6 (Sáb).";
     }
+    body.diasAtendimento = lido.dias;
   }
   if (body.pausasSemanais !== undefined) {
     const erroPausas = validarPausas(body.pausasSemanais);
@@ -314,6 +341,7 @@ export async function PATCH(
         db.user.update({ where: { id }, data: { status: "ativo" } }),
         db.perfilMedico.update({ where: { userId: id }, data: { status: "ativo" } }),
       ]);
+      await baixarAlertaPendenteMedico(medico.perfilMedico.crm);
       efeitos = await aplicarSideEffects(
         ator,
         [
@@ -333,6 +361,21 @@ export async function PATCH(
           detalhes: `CRM de ${medico.nome} validado e ativado`,
         },
       );
+      // E-mail de aprovação (dez/2026): avisa que pode entrar, definir
+      // horários e preço, completar o cadastro e enviar foto de perfil.
+      // A aprovação já foi gravada: falha de envio nunca a desfaz — vira
+      // auditoria para o admin saber que o aviso não saiu.
+      const correio = await enviarEmailAprovacaoMedico(medico.nome, medico.email, medico.id);
+      await registrarAudit(ator, {
+        acao: correio.ok ? "EMAIL_APROVACAO_MEDICO_ENVIADO" : "EMAIL_APROVACAO_MEDICO_FALHOU",
+        categoria: "admin",
+        severidade: correio.ok ? "info" : "warning",
+        entidade: "medico",
+        entidadeId: id,
+        detalhes: correio.ok
+          ? `E-mail de aprovação enviado para ${medico.email}`
+          : `E-mail de aprovação NÃO enviado para ${medico.email} (motivo: ${correio.motivo})`,
+      });
     } else if (acao === "suspender") {
       // P1 (2026-09): a suspensão antes mexia SÓ no perfilMedico.status — o
       // User.status continuava "ativo", então login e getSessao seguiam
@@ -344,6 +387,7 @@ export async function PATCH(
         db.perfilMedico.update({ where: { userId: id }, data: { status: "suspenso" } }),
         db.sessao.deleteMany({ where: { userId: id } }),
       ]);
+      await baixarAlertaPendenteMedico(medico.perfilMedico.crm);
       efeitos = await aplicarSideEffects(
         ator,
         [

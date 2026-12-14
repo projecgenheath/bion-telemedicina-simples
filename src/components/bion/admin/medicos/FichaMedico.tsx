@@ -181,6 +181,7 @@ function Perfil({ medico: m, onArquivar }: { medico: Medico; onArquivar?: () => 
           </>
         ) : null}
       </dl>
+      <Contato id={m.id} />
       <div>
         <p className="ba-rotulo">Horários da grade (padrão — todos os dias)</p>
         <div className="flex flex-wrap gap-1.5 mt-1.5">
@@ -201,7 +202,7 @@ function Perfil({ medico: m, onArquivar }: { medico: Medico; onArquivar?: () => 
           </p>
         ))}
       </div>
-      <p className="text-xs ba-texto-2">O CNPJ aparece na aba Financeiro (vem dos repasses).</p>
+      <p className="text-xs ba-texto-2">O documento do cadastro (CPF ou CNPJ) fica em Contato e acesso. A aba Financeiro mostra o CNPJ usado nos repasses da Stripe.</p>
       {onArquivar ? (
         <section className="ba-card" data-tom="critico" data-denso="true" aria-label="Zona de cuidado">
           <p className="font-bold">Zona de cuidado</p>
@@ -212,6 +213,66 @@ function Perfil({ medico: m, onArquivar }: { medico: Medico; onArquivar?: () => 
         </section>
       ) : null}
     </div>
+  );
+}
+
+type ContaMedico = {
+  email: string;
+  emailConfirmado: boolean | null;
+  confirmadoEm: string | null;
+  precisaTrocarSenha: boolean;
+  telefone: string;
+  cpf: string;
+  cnpj: string;
+};
+
+/** Contato e acesso da conta: e-mail, confirmação do e-mail, telefone. A senha nunca sai do servidor. */
+function Contato({ id }: { id: string }) {
+  const r = useRecurso<ContaMedico>(`/api/admin/medicos/${encodeURIComponent(id)}/conta`);
+  if (r.carregando && !r.dados) return <Esqueleto quantidade={2} />;
+  if (r.erro && !r.dados)
+    return (
+      <p className="text-sm" style={{ color: "var(--ba-critico)" }}>
+        {r.erro}{" "}
+        <button type="button" onClick={r.recarregar} className="underline">
+          Tentar de novo
+        </button>
+      </p>
+    );
+  const c = r.dados;
+  if (!c) return null;
+  return (
+    <section className="ba-card space-y-2" data-denso="true" aria-label="Contato e acesso">
+      <p className="ba-rotulo">Contato e acesso</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+        <dt className="ba-texto-2">E-mail</dt>
+        <dd className="break-words">{c.email}</dd>
+        <dt className="ba-texto-2">Confirmação</dt>
+        <dd>
+          {c.emailConfirmado === null ? (
+            <ChipEstado tom="neutro" ponto={false}>
+              Conta sem login Supabase
+            </ChipEstado>
+          ) : c.emailConfirmado ? (
+            <ChipEstado tom="ok">Confirmado{c.confirmadoEm ? ` em ${dataLonga(Date.parse(c.confirmadoEm))}` : ""}</ChipEstado>
+          ) : (
+            <ChipEstado tom="atencao">Pendente de confirmação</ChipEstado>
+          )}
+        </dd>
+        <dt className="ba-texto-2">Telefone</dt>
+        <dd className="break-words">{c.telefone || "—"}</dd>
+        <dt className="ba-texto-2">Documento</dt>
+        <dd className="break-words tabular-nums">
+          {c.cnpj ? `CNPJ ${formatarDocumento(c.cnpj)}` : c.cpf ? `CPF ${c.cpf}` : "não informado"}
+        </dd>
+      </dl>
+      {c.precisaTrocarSenha ? (
+        <p className="text-sm" style={{ color: "var(--ba-atencao)" }}>
+          Conta criada pela administração: a senha padrão ainda não foi trocada pelo médico.
+        </p>
+      ) : null}
+      <p className="text-xs ba-texto-2">A senha nunca é exibida: só o médico a define e troca em Entrar → “Esqueci minha senha”.</p>
+    </section>
   );
 }
 

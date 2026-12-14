@@ -153,7 +153,7 @@ export async function perguntarBionIa(
       // Pausa da BION IA (opt-in): 503 bion_ia_pausada → aviso amigável.
       if (res.status === 503 && j?.erro === "bion_ia_pausada")
         throw new ErroBionIa(j.mensagem || "A BION IA volta em breve.", "pausada");
-      // Portão jurídico: aceite da nova versão (NVIDIA) pendente → tela de aceite.
+      // Portão jurídico: aceite da nova versão (DeepSeek) pendente → tela de aceite.
       // LGPD: médico sem o aceite do Copilot → caixa de aceite (nada foi à IA).
       if (ehAceiteCopilotMedicoPendente(res.status, j))
         throw new ErroBionIa(MSG_ACEITE_COPILOT_MEDICO_PENDENTE, "aceite_copilot");

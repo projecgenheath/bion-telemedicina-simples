@@ -9,10 +9,10 @@
 
 export type PerfilAceite = "PACIENTE" | "MEDICO";
 
-export const VERSAO_TERMOS_PACIENTE = "termos-paciente-v3-2026-11-09";
+export const VERSAO_TERMOS_PACIENTE = "termos-paciente-v4-2026-12-09";
 /** Termos do médico (src/conteudo/juridico/02-…), rota /termos-medico. */
-export const VERSAO_TERMOS_MEDICO = "termos-medico-v3-2026-11-09";
-export const VERSAO_PRIVACIDADE = "privacidade-v3-2026-11-09";
+export const VERSAO_TERMOS_MEDICO = "termos-medico-v4-2026-12-09";
+export const VERSAO_PRIVACIDADE = "privacidade-v4-2026-12-09";
 /** Texto provisório (minuta), aguardando revisão jurídica. */
 export const VERSAO_MARKETING_OPTIN = "marketing-optin-v0-2026-10-21";
 

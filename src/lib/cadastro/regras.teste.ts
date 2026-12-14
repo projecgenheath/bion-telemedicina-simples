@@ -7,6 +7,7 @@ import {
   chaveCrm,
   enderecoDaViaCep,
   mascaraCep,
+  mascaraCnpj,
   mascaraCpf,
   mascaraTelefone,
   validarCrm,
@@ -32,6 +33,12 @@ describe("máscaras", () => {
     expect(mascaraCpf("52998224725")).toBe("529.982.247-25");
     expect(mascaraCpf("5299")).toBe("529.9");
     expect(mascaraCpf("529.982.247-2599")).toBe("529.982.247-25");
+  });
+  test("CNPJ numérico e alfanumérico", () => {
+    expect(mascaraCnpj("11222333000181")).toBe("11.222.333/0001-81");
+    expect(mascaraCnpj("12abc34501de35")).toBe("12.ABC.345/01DE-35");
+    expect(mascaraCnpj("11.222")).toBe("11.222");
+    expect(mascaraCnpj("1122233300018199")).toBe("11.222.333/0001-81");
   });
   test("telefone celular e fixo", () => {
     expect(mascaraTelefone("62999998888")).toBe("(62) 99999-8888");
@@ -82,7 +89,7 @@ describe("paciente", () => {
 
 describe("médico", () => {
   const MEDICO = {
-    cpf: "52998224725",
+    cnpj: "11.222.333/0001-81",
     dataNascimento: "1985-03-10",
     genero: "Masculino",
     telefone: "(62) 99360-2088",
@@ -96,7 +103,33 @@ describe("médico", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.valor.crm).toBe("CRM 12345 GO");
-    expect(r.valor.cpf).toBe("529.982.247-25");
+    expect(r.valor.cnpj).toBe("11222333000181");
+    expect(r.valor.cpf).toBe("");
+  });
+  test("documento: CPF ou CNPJ, um basta; CNPJ tem prioridade se ambos", () => {
+    // Sem nenhum documento → erro.
+    expect(validarDadosMedico({ ...MEDICO, cnpj: "" }, AGORA)).toMatchObject({ ok: false, campo: "cpf" });
+    // CNPJ inválido → erro no campo cnpj.
+    expect(validarDadosMedico({ ...MEDICO, cnpj: "11.222.333/0001-82" }, AGORA)).toMatchObject({ ok: false, campo: "cnpj" });
+    // Só CPF (sem cnpj) → aceito, gravado formatado; cnpj vazio.
+    const soCpf = { ...MEDICO } as Record<string, unknown>;
+    delete soCpf.cnpj;
+    soCpf.cpf = "529.982.247-25";
+    const rc = validarDadosMedico(soCpf, AGORA);
+    expect(rc.ok).toBe(true);
+    if (rc.ok) {
+      expect(rc.valor.cpf).toBe("529.982.247-25");
+      expect(rc.valor.cnpj).toBe("");
+    }
+    // CPF inválido → erro no campo cpf.
+    expect(validarDadosMedico({ ...soCpf, cpf: "529.982.247-26" }, AGORA)).toMatchObject({ ok: false, campo: "cpf" });
+    // Ambos preenchidos → CNPJ vence, cpf vazio.
+    const ambos = validarDadosMedico({ ...MEDICO, cpf: "529.982.247-25" }, AGORA);
+    expect(ambos.ok && ambos.valor.cnpj).toBe("11222333000181");
+    expect(ambos.ok && ambos.valor.cpf).toBe("");
+    // CNPJ alfanumérico continua aceito.
+    const alfa = validarDadosMedico({ ...MEDICO, cnpj: "12.abc.345/01de-35" }, AGORA);
+    expect(alfa.ok && alfa.valor.cnpj).toBe("12ABC34501DE35");
   });
   test("especialidade Outra exige texto", () => {
     expect(validarDadosMedico({ ...MEDICO, especialidade: "Outra", especialidadeOutra: "" }, AGORA)).toMatchObject({ ok: false, campo: "especialidadeOutra" });

@@ -218,7 +218,7 @@ export default function PaginaAgendarMedica() {
 
   if (!id || carregando) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f1ecfb] text-[#1a1040] dark:bg-[#0a0618] dark:text-[#f4f1fd]">
+      <div className="flex min-h-screen items-center justify-center bg-[#eff3f4] text-[#242424] dark:bg-[#0e1013] dark:text-[#f2f4f7]">
         <p>Carregando agenda...</p>
       </div>
     );
@@ -226,11 +226,11 @@ export default function PaginaAgendarMedica() {
 
   if (erroCarga || !agenda) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f1ecfb] p-6 text-[#1a1040] dark:bg-[#0a0618] dark:text-[#f4f1fd]">
+      <div className="flex min-h-screen items-center justify-center bg-[#eff3f4] p-6 text-[#242424] dark:bg-[#0e1013] dark:text-[#f2f4f7]">
         <div className="text-center">
           <p className="text-lg font-bold">Agenda não encontrada</p>
-          <p className="mt-2 text-sm opacity-80">{erroCarga}</p>
-          <a href={`/p/${id}`} className="mt-4 inline-flex min-h-11 items-center text-sm font-bold underline">
+          <p className="mt-2 text-sm text-[#5f5f5f] dark:text-[#b6bcc6]">{erroCarga}</p>
+          <a href={`/p/${id}`} className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-[#2f62c4] underline dark:text-[#9dbcf7]">
             Voltar ao perfil
           </a>
         </div>
@@ -241,25 +241,25 @@ export default function PaginaAgendarMedica() {
   const preco = agenda.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   return (
-    <div className="min-h-screen bg-[#f1ecfb] text-[#1a1040] dark:bg-[#0a0618] dark:text-[#f4f1fd]">
-      <div className="mx-auto max-w-md p-6">
-        <a href={`/p/${id}`} className="inline-flex min-h-11 items-center text-sm font-bold opacity-80">
+    <div className="min-h-screen bg-[#eff3f4] text-[#242424] dark:bg-[#0e1013] dark:text-[#f2f4f7]">
+      <div className="mx-auto max-w-md px-5 pb-10 pt-[max(1rem,env(safe-area-inset-top))]">
+        <a href={`/p/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#5f5f5f] dark:text-[#b6bcc6]">
           ← {agenda.nome}
         </a>
-        <p className="mt-2 text-xs font-bold uppercase tracking-wide opacity-70">
+        <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#5f5f5f] dark:text-[#b6bcc6]">
           {etapa === "agenda" ? "1 de 4 · Agenda" : etapa === "pagar" ? "3 de 4 · Pagamento" : "4 de 4 · Aplicativo, se quiser"}
         </p>
-        <h1 className="mt-1 text-xl font-black">
+        <h1 className="mt-1 text-[22px] leading-7 font-bold tracking-tight">
           {etapa === "agenda" ? "Horários disponíveis" : etapa === "pagar" ? "Pagar a consulta" : "Pronto"}
         </h1>
-        <p className="mt-1 text-sm opacity-80">
+        <p className="mt-1 text-sm text-[#5f5f5f] dark:text-[#b6bcc6]">
           {agenda.especialidade} · {preco}
         </p>
 
         {etapa === "agenda" ? (
           <div className="mt-5 space-y-4">
             {dias.length === 0 ? (
-              <p className="rounded-3xl bg-white p-5 text-sm leading-relaxed dark:bg-white/[0.06]">
+              <p className="rounded-[20px] bg-white p-5 text-sm leading-relaxed ring-1 ring-[#242424]/5 dark:bg-[#181b20] dark:ring-white/10">
                 Não há horário livre nos próximos 14 dias.
               </p>
             ) : (
@@ -275,21 +275,23 @@ export default function PaginaAgendarMedica() {
                         setDiaIso(d.iso);
                         setHora("");
                       }}
-                      className={`min-w-[4.5rem] rounded-2xl px-3 py-2 text-center ${
-                        d.iso === dia?.iso ? "bg-[#24058D] text-white" : "bg-white dark:bg-white/[0.06]"
+                      className={`min-w-[4.5rem] shrink-0 rounded-2xl px-3 py-2.5 text-center ${
+                        d.iso === dia?.iso
+                          ? "bg-[#76a1f3] text-[#242424] dark:bg-[#9dbcf7] dark:text-[#0e1013]"
+                          : "bg-white ring-1 ring-[#242424]/5 dark:bg-[#181b20] dark:ring-white/10"
                       }`}
                     >
-                      <span className="block text-[11px] font-bold uppercase opacity-80">{d.sub}</span>
-                      <span className="block text-sm font-black">{d.rotulo}</span>
+                      <span className="block text-[11px] font-bold uppercase tracking-[0.06em] opacity-70">{d.sub}</span>
+                      <span className="block text-sm font-bold">{d.rotulo}</span>
                     </button>
                   ))}
                 </div>
                 {dia ? (
-                  <div className="space-y-3 rounded-3xl bg-white p-4 dark:bg-white/[0.06]">
+                  <div className="space-y-4 rounded-[20px] bg-white p-4 ring-1 ring-[#242424]/5 dark:bg-[#181b20] dark:ring-white/10">
                     {(["manha", "tarde"] as const).map((turno) =>
                       turnos[turno].length === 0 ? null : (
                         <div key={turno}>
-                          <p className="text-xs font-bold uppercase opacity-70">{turno === "manha" ? "Manhã" : "Tarde"}</p>
+                          <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#5f5f5f] dark:text-[#b6bcc6]">{turno === "manha" ? "Manhã" : "Tarde"}</p>
                           <div className="mt-2 flex flex-wrap gap-2" role="listbox" aria-label={turno === "manha" ? "Manhã" : "Tarde"}>
                             {turnos[turno].map((h) => (
                               <button
@@ -298,8 +300,10 @@ export default function PaginaAgendarMedica() {
                                 role="option"
                                 aria-selected={h === horaOk}
                                 onClick={() => setHora(h)}
-                                className={`min-h-11 rounded-full px-4 text-sm font-bold ${
-                                  h === horaOk ? "bg-[#24058D] text-white" : "bg-[#24058D]/10 text-[#24058D] dark:text-[#DDD6FE]"
+                                className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
+                                  h === horaOk
+                                    ? "bg-[#76a1f3] text-[#242424] dark:bg-[#9dbcf7] dark:text-[#0e1013]"
+                                    : "bg-[#2f62c4]/10 text-[#2f62c4] dark:bg-white/10 dark:text-[#9dbcf7]"
                                 }`}
                               >
                                 {h}
@@ -311,7 +315,7 @@ export default function PaginaAgendarMedica() {
                     )}
                   </div>
                 ) : (
-                  <p className="text-sm opacity-80">Escolha um dia para ver os horários.</p>
+                  <p className="text-sm text-[#5f5f5f] dark:text-[#b6bcc6]">Escolha um dia para ver os horários.</p>
                 )}
               </>
             )}
@@ -324,18 +328,18 @@ export default function PaginaAgendarMedica() {
               type="button"
               disabled={!dia || !horaOk}
               onClick={() => void continuar()}
-              className="w-full min-h-11 rounded-full bg-[#24058D] px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+              className="w-full min-h-12 rounded-full bg-[#76a1f3] px-4 py-3 text-sm font-semibold text-[#242424] disabled:bg-[#242424]/10 disabled:text-[#242424]/40 dark:bg-[#9dbcf7] dark:text-[#0e1013] dark:disabled:bg-white/10 dark:disabled:text-white/40"
             >
               Continuar
             </button>
-            <p className="text-xs leading-relaxed opacity-70">
+            <p className="text-xs leading-relaxed text-[#5f5f5f] dark:text-[#b6bcc6]">
               Quem já tem conta entra com ela. O pagamento vem em seguida. Baixar o aplicativo é opcional: dá para continuar no navegador.
             </p>
           </div>
         ) : null}
 
         {etapa === "pagar" && escolha ? (
-          <div className="mt-5 space-y-4 rounded-3xl bg-white p-5 dark:bg-white/[0.06]">
+          <div className="mt-5 space-y-4 rounded-[20px] bg-white p-5 ring-1 ring-[#242424]/5 dark:bg-[#181b20] dark:ring-white/10">
             <p className="text-sm leading-relaxed">
               {agenda.nome}
               <br />
@@ -358,7 +362,7 @@ export default function PaginaAgendarMedica() {
                 type="button"
                 disabled={enviando || cartao === "carregando"}
                 onClick={() => void pagar()}
-                className="w-full min-h-11 rounded-full bg-[#24058D] px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+                className="w-full min-h-12 rounded-full bg-[#76a1f3] px-4 py-3 text-sm font-semibold text-[#242424] disabled:bg-[#242424]/10 disabled:text-[#242424]/40 dark:bg-[#9dbcf7] dark:text-[#0e1013] dark:disabled:bg-white/10 dark:disabled:text-white/40"
               >
                 {enviando ? "Aguarde..." : "Pagar a consulta"}
               </button>
@@ -366,7 +370,7 @@ export default function PaginaAgendarMedica() {
             <button
               type="button"
               onClick={() => setEtapa("agenda")}
-              className="w-full min-h-11 text-sm font-bold underline"
+              className="w-full min-h-11 text-sm font-semibold text-[#2f62c4] underline dark:text-[#9dbcf7]"
             >
               Escolher outro horário
             </button>
@@ -374,7 +378,7 @@ export default function PaginaAgendarMedica() {
         ) : null}
 
         {etapa === "pronto" ? (
-          <div className="mt-5 rounded-3xl bg-white p-5 dark:bg-white/[0.06]">
+          <div className="mt-5 rounded-[20px] bg-white p-5 ring-1 ring-[#242424]/5 dark:bg-[#181b20] dark:ring-white/10">
             <p className="text-sm leading-relaxed">{avisoPronto}</p>
             <OfertaInstalarApp />
           </div>

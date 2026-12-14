@@ -36,7 +36,7 @@ export function ContaPainel({ onAbrir, onSair, comTitulo = true }: { onAbrir: (v
               <button
                 type="button"
                 onClick={() => {
-                  fechar();
+                  fechar(true);
                   onAbrir(l.view);
                 }}
                 className="ba-trilho-item"

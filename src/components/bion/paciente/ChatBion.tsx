@@ -151,11 +151,11 @@ export function ChatBion({
   } = useAgendamentoPaciente();
   const [anamneseAtiva, setAnamneseAtiva] = useState<AnamneseAtiva | null>(null);
   const [enviandoLaudo, setEnviandoLaudo] = useState(false);
-  // Laudo escolhido aguardando o aceite do aviso de envio à NVIDIA (LGPD).
+  // Laudo escolhido aguardando o aceite do aviso de envio à DeepSeek (LGPD).
   const [laudoPendente, setLaudoPendente] = useState<File | null>(null);
-  // Novo aceite da IA (NVIDIA) pendente: o que repetir depois do aceite.
+  // Novo aceite da IA (DeepSeek) pendente: o que repetir depois do aceite.
   const [aceiteIaPendente, setAceiteIaPendente] = useState<{ texto?: string; arquivo?: File } | null>(null);
-  // Trava do aceite (NVIDIA): null = verificando; false = card de aceite no
+  // Trava do aceite (DeepSeek): null = verificando; false = card de aceite no
   // topo e entrada bloqueada; true = liberado. O servidor também recusa (403).
   const [iaLiberada, setIaLiberada] = useState<boolean | null>(null);
   // A IA é opcional: a paciente escolheu "Usar o app sem a IA" (só nesta
@@ -739,7 +739,7 @@ export function ChatBion({
     const r = await pagarEAgendarCompartilhado("Agendamento pela BION IA — Cartão");
     if (!r) return;
     if (r.tipo === "checkout") {
-      setMensagens((m) => [...m, { remetente: "ia", texto: "Reservei o horário. O cartão abre aqui embaixo, nesta tela. Nada é cobrado até você concluir." }]);
+      setMensagens((m) => [...m, { remetente: "ia", texto: "Reservei o horário por 30 minutos. O cartão abre aqui, nesta tela — nada é cobrado até você concluir. Se o pagamento não for concluído, o horário volta a ficar livre." }]);
       return;
     }
     if (r.tipo === "erro") {
@@ -1123,7 +1123,7 @@ export function ChatBion({
               <button type="button"
                 key={chip}
                 onClick={() => void enviarAnamnese(chip)}
-                className="shrink-0 rounded-full bg-bion-sea/10 dark:bg-[#C4B5FD]/10 border border-bion-sea/25 dark:border-[#C4B5FD]/25 px-4 py-2 text-xs font-semibold text-bion-sea dark:text-[#C4B5FD]"
+                className="shrink-0 rounded-full bg-bion-sea/10 dark:bg-[#9DBCF7]/10 border border-bion-sea/25 dark:border-[#9DBCF7]/25 px-4 py-2 text-xs font-semibold text-bion-sea dark:text-[#9DBCF7]"
               >
                 {chip}
               </button>
@@ -1134,10 +1134,10 @@ export function ChatBion({
         {/* Chips iniciais quando só existe a saudação (modo geral) */}
         {mensagens.length === 1 && etapa === null && !anamneseAtiva && !modoLaudo && (
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={iniciarAgendamento} className="rounded-full bg-bion-sea/10 dark:bg-[#C4B5FD]/10 border border-bion-sea/25 dark:border-[#C4B5FD]/25 px-4 py-2.5 text-sm font-semibold text-bion-sea dark:text-[#C4B5FD]">
+            <button type="button" onClick={iniciarAgendamento} className="rounded-full bg-bion-sea/10 dark:bg-[#9DBCF7]/10 border border-bion-sea/25 dark:border-[#9DBCF7]/25 px-4 py-2.5 text-sm font-semibold text-bion-sea dark:text-[#9DBCF7]">
               Agendar consulta
             </button>
-            {iaLiberada === true ? <button type="button" onClick={iniciarExame} className="rounded-full bg-bion-sea/10 dark:bg-[#C4B5FD]/10 border border-bion-sea/25 dark:border-[#C4B5FD]/25 px-4 py-2.5 text-sm font-semibold text-bion-sea dark:text-[#C4B5FD]">
+            {iaLiberada === true ? <button type="button" onClick={iniciarExame} className="rounded-full bg-bion-sea/10 dark:bg-[#9DBCF7]/10 border border-bion-sea/25 dark:border-[#9DBCF7]/25 px-4 py-2.5 text-sm font-semibold text-bion-sea dark:text-[#9DBCF7]">
               Enviar laudo de exame
             </button> : null}
           </div>

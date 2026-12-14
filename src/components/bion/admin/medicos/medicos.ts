@@ -211,7 +211,9 @@ export function validarFormMedico(f: FormMedico, cadastro: boolean): ErrosForm {
   }
   const vedados = f.horarios.filter(horarioVedado);
   if (vedados.length) e.horarios = `Sem consultas entre 23:00 e 00:00: tire ${vedados.join(", ")}.`;
-  else if (!f.horarios.length) e.horarios = "Deixe pelo menos um horário na grade.";
+  // Grade é OPCIONAL: sem horários o médico fica sem slots até definir a
+  // grade (aqui ou no app dele). Obrigar horário travava a edição de qualquer
+  // outro dado do cadastro.
   return e;
 }
 

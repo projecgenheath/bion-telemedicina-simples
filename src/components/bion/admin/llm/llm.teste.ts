@@ -75,8 +75,16 @@ igual("lento (p95 > 12 s)", estadoSaude(resumo({ msP95: 15_000 })).rotulo, "Lent
 igual("crítico (< 80%)", estadoSaude(resumo({ taxaOk: 70, falhas: 6 })), { tom: "critico", rotulo: "Crítico", texto: "Só 70% dos turnos tiveram resposta." });
 const tresFalhas = [ev(agora - MIN, false, 30_000), ev(agora - 2 * MIN, false, 30_000), ev(agora - 3 * MIN, false, 30_000), ev(agora - 4 * MIN, true, 900)];
 igual("falhas seguidas no topo", falhasSeguidas(tresFalhas), 3);
-igual("crítico por 3 falhas seguidas mesmo com taxa boa", estadoSaude(resumo({ taxaOk: 96 }), tresFalhas).texto, "As 3 últimas respostas falharam.");
+igual("crítico por 3 falhas seguidas mesmo com taxa boa", estadoSaude(resumo({ taxaOk: 96 }), tresFalhas, false, agora).texto, "As 3 últimas respostas falharam.");
 igual("falhas seguidas ignora ordem de chegada", falhasSeguidas([...tresFalhas].reverse()), 3);
+// Janela de 7 dias (dez/2026): falha velha não julga o estado de hoje.
+const DIA = 24 * 3_600_000;
+const velho = [ev(agora - 40 * DIA - 13 * MIN, false, 17_000), ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => ev(agora - 40 * DIA - i * MIN, true, 900))];
+igual("sem turnos na janela: Sem atividade, neutro", estadoSaude(resumo({ turnos: 13, ok: 12, falhas: 1, taxaOk: 92 }), velho, false, agora), { tom: "neutro", rotulo: "Sem atividade", texto: "Último turno há 40 dias. A saúde volta a ser avaliada quando houver novos turnos." });
+const falhaVelhaRecentesBons = [ev(agora - 40 * DIA, false, 17_000), ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => ev(agora - i * MIN, true, 900))];
+igual("falha fora da janela não derruba saúde", estadoSaude(resumo({ turnos: 13, ok: 12, falhas: 1, taxaOk: 92 }), falhaVelhaRecentesBons, false, agora), { tom: "ok", rotulo: "Saudável", texto: "100% de sucesso e p95 de 900 ms nos últimos 7 dias." });
+const falhaNaJanela = [ev(agora - 2 * DIA, false, 17_000), ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => ev(agora - i * MIN, true, 900))];
+igual("falha dentro da janela pesa", estadoSaude(resumo({ turnos: 13, ok: 12, falhas: 1, taxaOk: 92 }), falhaNaJanela, false, agora), { tom: "atencao", rotulo: "Instável", texto: "1 falha em 13 turnos nos últimos 7 dias." });
 
 /* ---------------- formatos ---------------- */
 igual("ms", segundos(850), "850 ms");
@@ -343,6 +351,7 @@ igual("motivo: 429", motivoFalhaIa([{ status: 429, erro: "x" }]), "A cota da IA 
   process.env.BION_LLM_NVIDIA_ATIVO = "true";
   process.env.BION_LLM_RESERVA_GEMINI = "0";
   delete process.env.BION_LLM_NVIDIA_BASE_URL;
+  delete process.env.BION_LLM_DEEPSEEK_API_KEY;
   const fetchOriginal = globalThis.fetch;
   globalThis.fetch = (async () =>
     new Response(
@@ -358,7 +367,7 @@ igual("motivo: 429", motivoFalhaIa([{ status: 429, erro: "x" }]), "A cota da IA 
   const ev = eventosLlmMemoria().find((e) => e.requestId === "ia_teste_cort");
   igual("stream: corte registrado ok=false", [ev?.ok, ev?.erro], [false, "stream_interrompido"]);
   globalThis.fetch = fetchOriginal;
-  for (const k of ["NVIDIA_API_KEY", "BION_LLM_NVIDIA_ATIVO", "BION_LLM_RESERVA_GEMINI"]) {
+  for (const k of ["NVIDIA_API_KEY", "BION_LLM_NVIDIA_ATIVO", "BION_LLM_RESERVA_GEMINI", "BION_LLM_DEEPSEEK_API_KEY"]) {
     if (salvo[k] === undefined) delete process.env[k];
     else process.env[k] = salvo[k];
   }
@@ -372,6 +381,7 @@ igual("motivo: 429", motivoFalhaIa([{ status: 429, erro: "x" }]), "A cota da IA 
   process.env.BION_LLM_NVIDIA_ATIVO = "true";
   process.env.BION_LLM_RESERVA_GEMINI = "0";
   delete process.env.BION_LLM_NVIDIA_BASE_URL;
+  delete process.env.BION_LLM_DEEPSEEK_API_KEY;
   const fetchOriginal = globalThis.fetch;
   const sse = [
     { choices: [{ delta: { reasoning_content: `pensando ${SEGREDO}` } }] },
@@ -411,7 +421,7 @@ igual("motivo: 429", motivoFalhaIa([{ status: 429, erro: "x" }]), "A cota da IA 
   igual("monitor: sem raciocínio", monitor.includes(SEGREDO), false);
   igual("registros da chamada: sem raciocínio", JSON.stringify(naoStream.registros ?? []).includes(SEGREDO), false);
   igual("logs: sem raciocínio", logs.join("\n").includes(SEGREDO), false);
-  for (const k of ["NVIDIA_API_KEY", "BION_LLM_NVIDIA_ATIVO", "BION_LLM_RESERVA_GEMINI"]) {
+  for (const k of ["NVIDIA_API_KEY", "BION_LLM_NVIDIA_ATIVO", "BION_LLM_RESERVA_GEMINI", "BION_LLM_DEEPSEEK_API_KEY"]) {
     if (salvo[k] === undefined) delete process.env[k];
     else process.env[k] = salvo[k];
   }

@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       categoria: "consentimento",
       entidade: "consentimento",
       entidadeId: VERSAO_CONSENTIMENTO_IA,
-      detalhes: `Consentimento específico da BION IA (NVIDIA, EUA), separado dos Termos/Política — versão ${VERSAO_CONSENTIMENTO_IA} em ${registro.createdAt.toISOString()}`,
+      detalhes: `Consentimento específico da BION IA (DeepSeek, Alibaba Cloud, Singapura), separado dos Termos/Política — versão ${VERSAO_CONSENTIMENTO_IA} em ${registro.createdAt.toISOString()}`,
     });
     if (!audit) {
       // sem trilha de auditoria o aceite não vale: desfaz
@@ -72,7 +72,7 @@ export async function DELETE() {
       severidade: "warning",
       entidade: "consentimento",
       entidadeId: registro.id,
-      detalhes: `Revogação da BION IA (NVIDIA) — versão ${VERSAO_CONSENTIMENTO_IA} em ${registro.createdAt.toISOString()}`,
+      detalhes: `Revogação da BION IA (DeepSeek, Alibaba Cloud, Singapura) — versão ${VERSAO_CONSENTIMENTO_IA} em ${registro.createdAt.toISOString()}`,
     });
     if (!audit) {
       // como no POST: sem trilha de auditoria a revogação não vale; desfaz

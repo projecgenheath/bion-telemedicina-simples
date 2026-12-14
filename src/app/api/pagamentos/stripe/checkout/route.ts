@@ -26,6 +26,7 @@ import {
   type DadosConnect,
   sessaoReaproveitavel,
   stripeAtivo,
+  RESERVA_CONSULTA_MIN,
 } from "@/lib/stripe-checkout-logica";
 
 /**
@@ -54,6 +55,7 @@ const selecaoConsulta = {
   pago: true,
   valor: true,
   dataInicio: true,
+  createdAt: true,
   tipoAtendimento: true,
   especialidade: true,
   medicoId: true,
@@ -67,9 +69,15 @@ export async function GET(req: NextRequest) {
     const consultaId = req.nextUrl.searchParams.get("consultaId");
     if (!consultaId) return Response.json({ ativo });
     const usuario = await exigirSessao();
-    const c = await db.consulta.findUnique({ where: { id: consultaId }, select: { pacienteId: true, status: true, pago: true } });
+    const c = await db.consulta.findUnique({ where: { id: consultaId }, select: { pacienteId: true, status: true, pago: true, pagamento: { select: { id: true, valor: true } } } });
     if (!c || c.pacienteId !== usuario.id) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });
-    return Response.json({ ativo, status: c.status, pago: c.pago });
+    return Response.json({
+      ativo,
+      status: c.status,
+      pago: c.pago,
+      // Para o Purchase do navegador (mesmo event_id do servidor).
+      pagamento: c.pagamento ? { id: c.pagamento.id, valor: c.pagamento.valor } : null,
+    });
   } catch (erro) {
     return falha(erro);
   }
@@ -120,6 +128,11 @@ export async function POST(req: NextRequest) {
       descricao: `Teleconsulta BION — ${consulta.especialidade} com ${consulta.medico.nome}`,
       entidade: { tipo: "consulta", id: consulta.id },
       base,
+      // Sessão do Stripe expira junto com a reserva (31 min); o horário volta
+      // a ficar livre para outro paciente depois disso.
+      expiraEmSeg: expiracaoReservaSeg(),
+      quando: consulta.dataInicio,
+      reservaExpiraEm: new Date(consulta.createdAt.getTime() + RESERVA_CONSULTA_MIN * 60_000),
     });
   } catch (erro) {
     // Chaves misturadas barradas na fábrica stripe(): mesma resposta do bloqueio do checkout.
@@ -143,6 +156,10 @@ type Alvo = {
   expiraEmSeg?: number | null;
   /** Só na multa: sessão já aberta (RemarcacaoPendente.gatewayRef "stripe_cs:<id>"). */
   sessaoMulta?: string | null;
+  /** Quando a consulta acontece (resumo do cartão). */
+  quando?: Date | null;
+  /** Quando a reserva do horário vence (resumo do cartão). */
+  reservaExpiraEm?: Date | null;
 };
 
 /**
@@ -308,12 +325,18 @@ async function abrirSessao(usuario: Usuario, a: Alvo) {
 
   const gateway = gatewayCheckout();
   const contaDireta = modo === "direta" && connect ? connect.contaMedico : null;
+  const resumo = {
+    titulo: a.descricao,
+    valorCentavos: a.valorCentavos,
+    quando: a.quando?.toISOString() ?? null,
+    reservaExpiraEm: a.reservaExpiraEm?.toISOString() ?? null,
+  };
   // Conta conectada que recebe esta cobrança (direta/destino) — é a marca que
   // tira o pagamento do repasse PIX. Ver gravarContaMedicoDaCobranca.
   const contaMedicoMarca = contaMedicoDaCobranca(modo, connect);
   if (sessaoAnterior) {
     const s = await gateway.lerSessao(sessaoAnterior, contaDireta);
-    if (s && sessaoReaproveitavel(s, a.valorCentavos)) return respostaNoApp(s, contaDireta);
+    if (s && sessaoReaproveitavel(s, a.valorCentavos)) return respostaNoApp(s, contaDireta, resumo);
     // Sessão antiga de página externa: encerra, para não cobrar duas vezes.
     if (s?.status === "open") await gateway.expirarSessao(sessaoAnterior, contaDireta);
   }
@@ -363,11 +386,19 @@ async function abrirSessao(usuario: Usuario, a: Alvo) {
     entidadeId: a.entidade.id,
     detalhes: `Sessão de checkout aberta (${a.tipo}, ${a.valorCentavos} centavos)`,
   });
-  return respostaNoApp(sessao, contaDireta);
+  return respostaNoApp(sessao, contaDireta, resumo);
 }
 
-/** O que a tela precisa para montar o cartão aqui. Nunca a URL de outra página. */
-function respostaNoApp(s: { clientSecret: string | null }, conta: string | null) {
+/**
+ * O que a tela precisa para montar o cartão aqui. Nunca a URL de outra página.
+ * O resumo (o que está sendo pago e até quando o horário fica reservado) vai
+ * junto para o cartão não depender de outra chamada.
+ */
+function respostaNoApp(
+  s: { clientSecret: string | null },
+  conta: string | null,
+  resumo: { titulo: string; valorCentavos: number; quando: string | null; reservaExpiraEm: string | null },
+) {
   const chavePublica = chavePublicaCartao();
   if (!s.clientSecret || !chavePublica) {
     return Response.json(
@@ -378,6 +409,7 @@ function respostaNoApp(s: { clientSecret: string | null }, conta: string | null)
   return Response.json({
     clientSecret: s.clientSecret,
     chavePublica,
+    resumo,
     ...(conta?.startsWith("acct_") ? { conta } : {}),
   });
 }

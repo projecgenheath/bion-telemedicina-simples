@@ -4,6 +4,7 @@ import { JANELA_DIAS, TETO_JANELA, montarPainel, type LinhaPainel } from "@/lib/
 import { db } from "@/lib/db";
 import { exigirPapel } from "@/lib/server/auth";
 import { falha, ok } from "@/lib/server/http";
+import { foraDemo } from "@/lib/contas-demo";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +43,8 @@ export async function GET() {
           paciente: { select: { nome: true } },
         },
       }),
-      db.user.count({ where: { role: "PACIENTE" } }),
-      db.user.count({ where: { role: "PACIENTE", status: "ativo" } }),
+      db.user.count({ where: { role: "PACIENTE", ...foraDemo() } }),
+      db.user.count({ where: { role: "PACIENTE", status: "ativo", ...foraDemo() } }),
     ]);
     const linhas: LinhaPainel[] = rows.map((c) => ({
       id: c.id,

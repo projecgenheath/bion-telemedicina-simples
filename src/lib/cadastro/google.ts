@@ -98,6 +98,10 @@ export function mensagemErroLogin(codigo: string | null): string | null {
       return "Sua conta está suspensa. Fale com o suporte.";
     case "inativa":
       return "Sua conta está inativa. Fale com o suporte.";
+    case "redefinir-expirado":
+      return "Este link de redefinição expirou ou já foi usado. Peça um novo em Entrar → Esqueci minha senha.";
+    case "redefinir-sem-conta":
+      return "Este login não está vinculado a uma conta BION. Entre com e-mail e senha.";
     default:
       return null;
   }

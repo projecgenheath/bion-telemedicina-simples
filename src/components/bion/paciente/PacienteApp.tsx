@@ -965,7 +965,7 @@ function CardReembolso({ consulta }: { consulta: Consulta }) {
       ? "bg-emerald-600/15 text-emerald-800 dark:text-emerald-200"
       : rotulo.tom === "erro"
         ? "bg-red-600/10 text-red-800 dark:bg-red-400/15 dark:text-red-300"
-        : "bg-bion-sea/12 text-bion-sea dark:bg-[#C4B5FD]/15 dark:text-[#DDD6FE]";
+        : "bg-bion-sea/12 text-bion-sea dark:bg-[#9DBCF7]/15 dark:text-[#9DBCF7]";
   return (
     <div className="bp-glass mt-3 w-full px-5 py-4" aria-label={`Reembolso da consulta de ${consulta.especialidade}: ${rotulo.texto}`}>
       <div className="flex items-start justify-between gap-2">
@@ -1012,10 +1012,10 @@ function CardRemarcacaoPendente({ consulta, onContinuar }: { consulta: Consulta;
   };
 
   return (
-    <div className="bp-glass p-5 w-full mb-3 border border-bion-sea/40 dark:border-[#C4B5FD]/40" role="group" aria-label={`Remarcação de ${consulta.especialidade} aguardando pagamento da multa`}>
+    <div className="bp-glass p-5 w-full mb-3 border border-bion-sea/40 dark:border-[#9DBCF7]/40" role="group" aria-label={`Remarcação de ${consulta.especialidade} aguardando pagamento da multa`}>
       <div className="flex items-center justify-between mb-3">
         <span className="text-xs font-bold uppercase tracking-wider text-bion-ink/75 dark:text-bion-paper/75">Remarcação</span>
-        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-bion-sea/12 text-bion-sea dark:bg-[#C4B5FD]/15 dark:text-[#DDD6FE]">
+        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-bion-sea/12 text-bion-sea dark:bg-[#9DBCF7]/15 dark:text-[#9DBCF7]">
           Aguardando pagamento
         </span>
       </div>

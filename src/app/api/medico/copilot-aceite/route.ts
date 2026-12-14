@@ -70,7 +70,7 @@ export async function POST(req: Request) {
       categoria: "consentimento",
       entidade: "consentimento",
       entidadeId: VERSAO_ACEITE_COPILOT_MEDICO,
-      detalhes: `Aceite do BION Copilot (NVIDIA, EUA) — versão ${VERSAO_ACEITE_COPILOT_MEDICO} em ${registro.createdAt.toISOString()}`,
+      detalhes: `Aceite do BION Copilot (DeepSeek, Alibaba Cloud, Singapura) — versão ${VERSAO_ACEITE_COPILOT_MEDICO} em ${registro.createdAt.toISOString()}`,
     }).catch(() => null);
     if (!audit) {
       await db.consentimento.delete({ where: { id: registro.id } }).catch(() => undefined);

@@ -10,6 +10,14 @@ import { chavePublicaBruta, classeChavePublica, modoStripe } from "@/lib/stripe-
 type Env = Record<string, string | undefined>;
 
 /**
+ * Minutos que o horário fica reservado para quem está pagando no cartão.
+ * Passou disso sem pagamento, o horário volta a ficar livre (job do toque).
+ * O checkout embutido expira em `expiracaoReservaSeg()` (31 min), então um
+ * pagamento atrasado nunca cai numa reserva já liberada.
+ */
+export const RESERVA_CONSULTA_MIN = 30;
+
+/**
  * Flag do fluxo Stripe. Desligada: só o gateway simulado (demonstração)
  * confirma; com gateway real configurado, a cobrança responde 503
  * "pagamento_indisponivel" (ver decisaoCobranca). Nunca Pix.
@@ -296,6 +304,19 @@ export function parametrosSessao(e: EntradaSessao) {
     // Formulário na própria tela da BION. Cartão comum não troca de página
     // (if_required). success_url/cancel_url não existem neste modo.
     ui_mode: "embedded_page",
+    // A marca e o visual do formulário são da BION, não o nome padrão da
+    // conta ("bion-telem"): o Stripe usa isto no topo do checkout embutido.
+    branding_settings: {
+      display_name: "BION",
+      background_color: "#ffffff",
+      button_color: "#2f62c4",
+      border_style: "rounded",
+    },
+    custom_text: {
+      submit: {
+        message: "Pagamento processado pelo Stripe. A BION não vê os dados do seu cartão.",
+      },
+    },
     redirect_on_completion: "if_required",
     return_url: `${base}/pagamento/sucesso?${q}&session_id={CHECKOUT_SESSION_ID}`,
   } satisfies Stripe.Checkout.SessionCreateParams; // parâmetro removido pelo Stripe = erro no tsc
@@ -308,10 +329,27 @@ export function referenciaCliente(e: Pick<EntradaSessao, "consultaId" | "pagamen
   return `pagamento:${e.pagamentoId ?? ""}`;
 }
 
-/** O Pagamento achado pelo metadata é o da sessão? (confere o client_reference_id) */
+/**
+ * O Pagamento achado é o da sessão? Confere o client_reference_id.
+ * Referência vazia NÃO confere: quem cobra na própria conta Stripe pode
+ * omitir esse campo. Sem ela, a confirmação só vale pelo id da sessão
+ * que a BION gravou (podeConfirmarPelaSessao).
+ */
 export function referenciaConfere(ref: string | null | undefined, p: { id: string; consultaId: string | null }): boolean {
-  if (!ref) return true;
-  return p.consultaId ? ref === p.consultaId : ref === `pagamento:${p.id}`;
+  const r = ref?.trim();
+  if (!r) return false;
+  return p.consultaId ? r === p.consultaId : r === `pagamento:${p.id}`;
+}
+
+/**
+ * A sessão do aviso é a que a BION abriu? O id (cs_…) só existe no banco
+ * depois do nosso checkout. Uma sessão criada na conta do médico, mesmo
+ * com o mesmo valor e o id interno da cobrança, não passa.
+ */
+export function podeConfirmarPelaSessao(sessaoId: string | null | undefined, idGravado: string | null | undefined): boolean {
+  const id = sessaoId?.trim();
+  const gravado = idGravado?.trim();
+  return !!id && !!gravado && id === gravado;
 }
 
 /** Remarcação com multa da sessão (metadata.tipo "multa"), ou null. */

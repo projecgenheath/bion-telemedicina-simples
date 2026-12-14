@@ -10,13 +10,14 @@ import { ehGeneroMedico, type DadosPessoaisMedico } from "@/components/bion/medi
 /** Teto do corpo (texto JSON) — 4 campos curtos. */
 const CORPO_MAX_CHARS = 4_000;
 
-const SELECAO = { dataNascimento: true, genero: true, telefone: true, cnpj: true } as const;
+const SELECAO = { dataNascimento: true, genero: true, telefone: true, cpf: true, cnpj: true } as const;
 
-function wire(p: { dataNascimento: Date | null; genero: string | null; telefone: string; cnpj: string }): DadosPessoaisMedico {
+function wire(p: { dataNascimento: Date | null; genero: string | null; telefone: string; cpf: string; cnpj: string }): DadosPessoaisMedico {
   return {
     dataNascimento: dataNascimentoParaIso(p.dataNascimento),
     genero: ehGeneroMedico(p.genero) ? p.genero : null,
     telefone: p.telefone,
+    cpf: p.cpf,
     cnpj: p.cnpj,
   };
 }
@@ -27,7 +28,7 @@ function naoEncontrado() {
 
 /**
  * GET /api/medico/perfil — dados pessoais do PRÓPRIO médico da sessão
- * (data de nascimento, sexo, telefone, CNPJ).
+ * (data de nascimento, sexo, telefone, CPF, CNPJ).
  *
  * Privacidade: estes campos são PRIVADOS. Nunca entram no diretório público
  * de médicos (medicoWire / bootstrap / /api/medicos), que pacientes recebem.
@@ -46,7 +47,7 @@ export async function GET() {
 
 /**
  * PATCH /api/medico/perfil — atualiza os dados pessoais do próprio médico.
- * Corpo: subconjunto de { dataNascimento, genero, telefone, cnpj }; chaves
+ * Corpo: subconjunto de { dataNascimento, genero, telefone, cpf, cnpj }; chaves
  * desconhecidas → 400. Erros de validação → 400 { erro, campo }.
  * Auditoria MEDICO_DADOS_PESSOAIS_ATUALIZADOS lista só os NOMES dos campos.
  */

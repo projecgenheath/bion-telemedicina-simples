@@ -9,7 +9,6 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
 import { validarDadosMedico, validarDadosPaciente, validarNome } from "@/lib/cadastro/regras";
 import {
-  cpfEmUsoPorOutroMedico,
   crmEmUso,
   criarContaMedico,
   criarContaPaciente,
@@ -24,7 +23,7 @@ import { auditarAceiteCadastro } from "@/lib/server/aceite-termos";
  *
  * O /auth/callback já abriu a sessão no Supabase Auth, mas a conta BION
  * (User + perfil + aceite) só nasce aqui, depois que a pessoa informa o que
- * o Google não dá (CPF, nascimento, telefone, endereço / CRM…) e aceita os
+ * o Google não dá (CPF do paciente ou CNPJ do médico, nascimento, telefone, endereço / CRM…) e aceita os
  * termos. O e-mail vem SEMPRE do login (verificado pelo Google), nunca do
  * corpo da requisição.
  */
@@ -96,7 +95,7 @@ export async function POST(req: NextRequest) {
     } else {
       const d = validarDadosMedico(bruto);
       if (!d.ok) return NextResponse.json({ erro: d.erro, campo: d.campo }, { status: 400 });
-      if ((await cpfEmUsoPorOutroMedico(d.valor.cpf)) || (await crmEmUso(d.valor.crm))) {
+      if (await crmEmUso(d.valor.crm)) {
         return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 409 });
       }
       criado = await db.$transaction((tx) => criarContaMedico(tx, conta, d.valor, aceite.valor));

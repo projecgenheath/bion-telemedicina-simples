@@ -62,8 +62,11 @@ const fmtHora = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
 });
 
-/** Quem está dentro da casca (Fila, Conta) pode fechar as camadas antes de navegar. */
-const CamadasCtx = createContext<{ fechar: () => void; abrirFila: () => void }>({
+/**
+ * Quem está dentro da casca (Fila, Conta) pode fechar as camadas antes de navegar.
+ * `fechar(true)` = a tela vai navegar em seguida (ver `fecharCamadas`).
+ */
+const CamadasCtx = createContext<{ fechar: (navegando?: boolean) => void; abrirFila: () => void }>({
   fechar: () => {},
   abrirFila: () => {},
 });
@@ -140,13 +143,21 @@ export function AdminShell({
     setLancador(false);
   }
 
-  const fecharCamadas = useCallback(() => {
+  const fecharCamadas = useCallback((navegando = false) => {
     setLancador(false);
     // Fechar a Fila que nós empilhamos consome a entrada, para o Voltar
     // seguinte não cair numa URL idêntica.
     if (lateral === "fila" && window.location.hash === "#fila" && filaEmpilhada.current) {
       filaEmpilhada.current = false;
-      window.history.back();
+      if (navegando) {
+        // Vai navegar logo em seguida (item da Fila, atalho da Conta): tira o
+        // #fila sem andar no histórico. O `history.back()` é assíncrono e
+        // atropelava o `router.push` — o sheet fechava e o item não abria,
+        // parecendo que a tela sumia.
+        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+      } else {
+        window.history.back();
+      }
     }
     setLateral(null);
   }, [lateral]);

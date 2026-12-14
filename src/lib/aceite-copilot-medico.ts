@@ -1,9 +1,10 @@
 /**
  * Aceite do BION Copilot do MÉDICO (LGPD, pedido do Jurídico em 2026-11-03).
  *
- * O Copilot manda à NVIDIA (EUA) o texto livre que o médico digita. Antes do
- * primeiro uso o médico marca a caixa (desmarcada por padrão) e confirma; o
- * aceite fica no `Consentimento` com prefixo PRÓPRIO (não se mistura com o
+ * O Copilot manda à DeepSeek (Alibaba Cloud, Singapura) o texto livre que o
+ * médico digita. Antes do primeiro uso o médico marca a caixa (desmarcada
+ * por padrão) e confirma; o aceite fica no `Consentimento` com prefixo
+ * PRÓPRIO (não se mistura com o
  * consentimento da IA da paciente, "Uso da BION IA").
  *
  * Mudou o texto do aviso ou da caixa? Troque a VERSÃO: aceites antigos
@@ -11,7 +12,7 @@
  *
  * Textos aguardando revisão do Jurídico.
  */
-export const VERSAO_ACEITE_COPILOT_MEDICO = "copilot-medico-v1-2026-11-03";
+export const VERSAO_ACEITE_COPILOT_MEDICO = "copilot-medico-v2-2026-12-09";
 export const CODIGO_ACEITE_COPILOT_MEDICO = "aceite_copilot_medico";
 export const STATUS_ACEITE_COPILOT_MEDICO = 403;
 
@@ -19,13 +20,13 @@ export const STATUS_ACEITE_COPILOT_MEDICO = 403;
 export const PREFIXO_FINALIDADE_COPILOT_MEDICO = "BION Copilot do médico";
 
 export const TEXTO_AVISO_COPILOT_MEDICO =
-  "Não cole nem digite dados que identifiquem pacientes (nome, CPF, contatos, documentos ou prontuário). O que você escreve aqui vai para a NVIDIA, nos EUA. Use apenas casos descritos de forma anônima.";
+  "Não cole nem digite dados que identifiquem pacientes (nome, CPF, contatos, documentos ou prontuário). O que você escreve aqui vai para a DeepSeek, pela Alibaba Cloud, em Singapura. Use apenas casos descritos de forma anônima.";
 
 export const TEXTO_CAIXA_COPILOT_MEDICO =
-  "Entendi que o BION Copilot é opcional, usa a NVIDIA (EUA) e que não devo inserir dados que identifiquem pacientes.";
+  "Entendi que o BION Copilot é opcional, usa a DeepSeek (Alibaba Cloud, Singapura) e que não devo inserir dados que identifiquem pacientes.";
 
 export const FINALIDADE_ACEITE_COPILOT_MEDICO =
-  `${PREFIXO_FINALIDADE_COPILOT_MEDICO}: texto livre enviado à NVIDIA (EUA), sem dados que identifiquem pacientes (versão ${VERSAO_ACEITE_COPILOT_MEDICO})`;
+  `${PREFIXO_FINALIDADE_COPILOT_MEDICO}: texto livre enviado à DeepSeek, pela Alibaba Cloud (Singapura), sem dados que identifiquem pacientes (versão ${VERSAO_ACEITE_COPILOT_MEDICO})`;
 
 export const FINALIDADE_REVOGACAO_COPILOT_MEDICO =
   `${PREFIXO_FINALIDADE_COPILOT_MEDICO}: aceite revogado pelo médico (versão ${VERSAO_ACEITE_COPILOT_MEDICO})`;

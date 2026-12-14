@@ -1,6 +1,6 @@
 ---
 title: "Termos de Uso do Paciente — BION Telemedicina"
-subtitle: "Versão provisória v3 — 09/11/2026"
+subtitle: "Versão provisória v4 — 09/12/2026"
 lang: pt-BR
 ---
 
@@ -163,13 +163,13 @@ As funcionalidades podem mudar; mudanças relevantes serão informadas (cláusul
 
 # 10. Assistente de IA (ChatBion / BION IA) e leitura de exames
 
-10.1. **O que é.** A BION IA usa o modelo Nemotron, da NVIDIA Corporation (EUA). Quando ele não responde, entram respostas automáticas pré-programadas.
+10.1. **O que é.** A BION IA usa o modelo DeepSeek, pela Alibaba Cloud (Singapura). Quando ele não responde, entram respostas automáticas pré-programadas.
 
 10.2. **O que a IA NÃO faz:** ela **não faz diagnóstico, não prescreve, não indica dose de remédio e não substitui o médico.** As respostas podem conter erros ou ser incompletas. **Não tome decisões de saúde só com base na IA.** Em caso de dúvida, fale com um médico; em emergência, ligue 192.
 
 10.3. **Seus dados e a IA.** Antes de enviar suas mensagens ao provedor, um filtro automático da BION **tenta remover** seu nome, e-mail, CPF, telefone, CEP, datas, endereço e nomes de outras pessoas, **e pode falhar**. Seguem as últimas 12 mensagens e as informações clínicas necessárias para a resposta (por exemplo, sintomas, medicamentos em uso, alergias, condições e as consultas, com especialidade e data). Os médicos aparecem só por um código interno (M1, M2…) e pela especialidade, nunca pelo nome. **Evite digitar endereço ou dados de outras pessoas.** A conversa com a IA **não é salva** no banco de dados da BION (fica apenas na tela do seu aparelho); guardamos por 6 meses só dados técnicos de funcionamento (horário, tempo de resposta, modelo, tamanho do texto, erros), **sem o conteúdo**. O que já tiver sido enviado ao provedor de IA fica sujeito às regras de retenção desse provedor e não é apagado pela exclusão da sua conta na BION.
 
-10.4. **Leitura de exames.** Você pode enviar um laudo (PDF ou foto, até 10 MB) para a BION IA organizar os resultados. **Antes de cada envio, a BION pede o seu consentimento específico e destacado**, e você pode **recusar** sem nenhum prejuízo para as suas consultas (você ainda pode anexar o exame à consulta para o médico ver, sem passar pela IA). Atenção: **o conteúdo do laudo é enviado ao provedor de IA (NVIDIA) como está**, inclusive com o seu nome e outros dados impressos no documento, porque a IA precisa ler o laudo e conferir se ele é seu. Quando possível, a BION remove o nome do arquivo e os metadados técnicos antes do envio, mas **não é possível garantir a anonimização do conteúdo do laudo**. Os valores extraídos ficam na sua linha do tempo de exames; o arquivo original não é guardado nessa função. Confira sempre os valores com o laudo original e com o seu médico.
+10.4. **Leitura de exames.** Você pode enviar um laudo (PDF ou foto, até 10 MB) para a BION IA organizar os resultados. **Antes de cada envio, a BION pede o seu consentimento específico e destacado**, e você pode **recusar** sem nenhum prejuízo para as suas consultas (você ainda pode anexar o exame à consulta para o médico ver, sem passar pela IA). Atenção: **o conteúdo do laudo é enviado à DeepSeek, pela Alibaba Cloud (Singapura), como está**, inclusive com o seu nome e outros dados impressos no documento, porque a IA precisa ler o laudo e conferir se ele é seu. Quando possível, a BION remove o nome do arquivo e os metadados técnicos antes do envio, mas **não é possível garantir a anonimização do conteúdo do laudo**. Os valores extraídos ficam na sua linha do tempo de exames; o arquivo original não é guardado nessa função. Confira sempre os valores com o laudo original e com o seu médico.
 
 10.5. **Consentimento específico.** O uso da BION IA (chat e triagem assistida) e da leitura de exames depende do seu **consentimento específico**, que você pode **retirar a qualquer momento** na Central de Privacidade, sem prejuízo das consultas médicas.
 

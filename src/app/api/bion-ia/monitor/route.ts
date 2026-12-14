@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { exigirPapel } from "@/lib/server/auth";
 import { ok, falha } from "@/lib/server/http";
-import { iaPausada } from "@/lib/server/llm";
+import { iaPausada, modeloAtualConfigurado } from "@/lib/server/llm";
 import { chaveEvento, eventosLlmMemoria, resumir, type EventoLlm } from "@/lib/server/llm-monitor";
 
 export async function GET() {
@@ -35,6 +35,7 @@ export async function GET() {
     return ok({
       resumo: resumir(eventos),
       pausada: iaPausada(),
+      modeloConfigurado: modeloAtualConfigurado(),
       eventos,
     });
   } catch (e) {

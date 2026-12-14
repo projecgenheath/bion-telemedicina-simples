@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, FileText, HeartPulse, LayoutGrid, Plus } from "lucide-react";
+import { FileText, FlaskConical, HeartPulse, LayoutGrid, Plus } from "lucide-react";
 import type { ComponentType } from "react";
 import type { DestinoBarra } from "./destino";
 
@@ -48,7 +48,7 @@ export function BarraInferiorPaciente({
     { id: "saude", nome: "Minha saúde", Icone: HeartPulse, onClick: onSaude },
   ];
   const direita: Item[] = [
-    { id: "exames", nome: "Exames", Icone: ClipboardList, onClick: onExames },
+    { id: "exames", nome: "Exames", Icone: FlaskConical, onClick: onExames },
     { id: "documentos", nome: "Documentos e mensagens", Icone: FileText, onClick: onDocumentos, contador: naoLidas },
   ];
   const botao = (it: Item) => {

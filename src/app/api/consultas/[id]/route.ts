@@ -291,8 +291,11 @@ export async function PATCH(
         // lib/resumo-medico) é 400 claro e nada é gravado — antes um
         // slice(0, 300) cortava o registro clínico em silêncio e o médico
         // só descobria (se descobrisse) relendo o prontuário depois.
+        // Só o médico da consulta grava esse texto. O admin pode marcar
+        // concluída, mas não escreve resumo clínico.
         const resumoConclusao = textoDoCorpo(body.resumo);
-        if (resumoConclusao !== undefined && resumoConclusao.length > LIMITE_RESUMO_MEDICO) {
+        const medicoGravaResumo = ehDonoMedico && !ehAdmin;
+        if (medicoGravaResumo && resumoConclusao !== undefined && resumoConclusao.length > LIMITE_RESUMO_MEDICO) {
           return Response.json(
             {
               erro: `O resumo tem ${resumoConclusao.length.toLocaleString("pt-BR")} caracteres e passa do limite de ${LIMITE_RESUMO_MEDICO.toLocaleString("pt-BR")}: encurte o texto para concluir. Nada foi salvo nem cortado.`,
@@ -341,7 +344,9 @@ export async function PATCH(
         // O2: resumo já validado no início desta ação (teto explícito,
         // sem truncar); grava o texto INTEIRO, ou null quando o corpo
         // não traz string (guarda de tipo do B8, sem o corte).
-        if (body.resumo !== undefined) data.resumoMedico = resumoConclusao ?? null;
+        // O admin não entra aqui: o texto clínico fica só no prontuário
+        // que o médico gravou, e a auditoria não leva trecho nenhum.
+        if (medicoGravaResumo && body.resumo !== undefined) data.resumoMedico = resumoConclusao ?? null;
         eventos.push({
           tipo: "agenda",
           titulo: "Consulta concluída",
@@ -349,9 +354,7 @@ export async function PATCH(
           usuarioId: consulta.pacienteId,
         });
         audit.acao = "CONSULTA_CONCLUIDA";
-        // O slice(0, 100) aqui é só a PRÉVIA no log de auditoria — o
-        // registro clínico completo é o resumoMedico gravado acima.
-        audit.detalhes = `Consulta ${consulta.especialidade} (${quando}) concluída${resumoConclusao ? ` — Resumo: ${resumoConclusao.slice(0, 100)}` : ""}`;
+        audit.detalhes = `Consulta ${consulta.especialidade} (${quando}) concluída`;
         break;
       }
       case "remarcar": {
@@ -614,6 +617,15 @@ export async function PATCH(
         // a reserva de remarcação paga perde a validade na mesma transação.
         if (data.status === "cancelada" || data.status === "aguardando_reagendamento" || ev?.tipo === "remarcada") {
           await cancelarReservasPendentes(tx, id);
+        }
+        // Consulta encerrada por esta via (cancelar/concluir/admin) também
+        // encerra a espera do médico: sem isso a espera ficava "expirada" na
+        // fila do admin mesmo com a consulta já cancelada (caso resolvido).
+        if (data.status === "cancelada" || data.status === "concluida") {
+          await tx.esperaMedico.updateMany({
+            where: { consultaId: id, status: { in: ["aguardando", "expirada"] } },
+            data: { status: "cancelada", resolvidoEm: new Date() },
+          });
         }
         if (por === "medico" && body.acao === "cancelar" && body.cancelarDia) {
           await cancelarReservasDoDia(tx, consulta.medicoId, consulta.dataInicio);

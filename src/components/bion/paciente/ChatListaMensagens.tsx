@@ -8,7 +8,7 @@ import { BlocoRaciocinio } from "../BlocoRaciocinio";
  * marcadores, o resto da resposta virava negrito; agora o `**` que ficou
  * aberto aparece como texto, como a pessoa escreveu.
  */
-function TextoComNegrito({ texto }: { texto: string }) {
+export function TextoComNegrito({ texto }: { texto: string }) {
   const partes = texto.split("**");
   // Marcador aberto sobrando: a última parte era um `**` sem par.
   const sobrouMarcador = partes.length % 2 === 0;
@@ -17,7 +17,13 @@ function TextoComNegrito({ texto }: { texto: string }) {
       {partes.map((parte, j) => {
         if (j === 0) return <span key={j}>{parte}</span>;
         const negrito = j % 2 === 1 && !(sobrouMarcador && j === partes.length - 1);
-        return negrito ? <strong key={j}>{parte}</strong> : <span key={j}>**{parte}</span>;
+        if (negrito) return <strong key={j}>{parte}</strong>;
+        // Parte normal entre negritos: o marcador já foi consumido pelo
+        // split e NÃO volta como texto (antes todo trecho após o primeiro
+        // negrito ganhava um `**` literal na frente). Só o marcador aberto
+        // sem par (última parte ímpar) aparece literal.
+        const abertoSemPar = sobrouMarcador && j === partes.length - 1;
+        return <span key={j}>{abertoSemPar ? `**${parte}` : parte}</span>;
       })}
     </>
   );
@@ -43,7 +49,7 @@ export function ChatListaMensagens({
             className={`max-w-[85%] px-4 py-3 text-sm leading-relaxed whitespace-pre-line ${
               m.remetente === "usuario"
                 ? "bp-acao rounded-3xl rounded-br-md"
-                : `bp-glass rounded-3xl rounded-bl-md text-bion-ink dark:text-bion-paper ${m.tipo === "erro" ? "border-2 border-amber-500/60" : ""} ${m.tipo?.startsWith("sucesso") ? "border-2 border-emerald-500/60" : ""} ${m.tipo === "anamnese" ? "border-l-4 border-l-bion-sea dark:border-l-[#C4B5FD]" : ""}`
+                : `bp-glass rounded-3xl rounded-bl-md text-bion-ink dark:text-bion-paper ${m.tipo === "erro" ? "border-2 border-amber-500/60" : ""} ${m.tipo?.startsWith("sucesso") ? "border-2 border-emerald-500/60" : ""} ${m.tipo === "anamnese" ? "border-l-4 border-l-bion-sea dark:border-l-[#9DBCF7]" : ""}`
             }`}
           >
             <TextoComNegrito texto={m.texto} />

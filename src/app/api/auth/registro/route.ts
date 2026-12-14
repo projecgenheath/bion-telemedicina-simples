@@ -15,13 +15,52 @@ import {
   validarSenhaForte,
   LIMITE_REGISTRO_IP_POR_HORA,
 } from "@/lib/server/rate-limit";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
 import { validarDadosPaciente, validarNome } from "@/lib/cadastro/regras";
+import { urlRetornoAuth } from "@/lib/cadastro/retorno-auth";
+import { erroFilaEmail } from "@/lib/cadastro/fila-email";
 import { criarContaPaciente, desfazerAuth, ERRO_CADASTRO_GENERICO } from "@/lib/server/cadastro";
 import { cpfEmUsoPorOutroPaciente } from "@/lib/server/cpf-paciente";
 import { validarAceiteTermos } from "@/lib/aceite-termos";
 import { auditarAceiteCadastro, type LinhasAceite } from "@/lib/server/aceite-termos";
+import { lerOrigemDoCorpo, registrarOrigemAquisicao } from "@/lib/server/aquisicao";
+import { enviarCadastroMeta } from "@/lib/server/meta-conversoes";
+
+/**
+ * Guarda a origem (só com consentimento) e avisa a Meta pelo servidor.
+ * Qualquer falha aqui é registro de anúncio: nunca derruba o cadastro.
+ */
+async function registrarRastreamentoDoCadastro(
+  usuario: { id: string; nome: string; email: string },
+  telefone: string | null,
+  origem: ReturnType<typeof lerOrigemDoCorpo>,
+  consentimento: { aceito: boolean; versao: string | null | undefined; eventoId: string | null | undefined },
+  req: NextRequest,
+): Promise<void> {
+  if (!consentimento.aceito || !origem) return;
+  try {
+    await registrarOrigemAquisicao({
+      usuarioId: usuario.id,
+      origem,
+      consentimentoVersao: consentimento.versao,
+    });
+  } catch (erro) {
+    console.warn("[aquisicao] origem não gravada:", erro instanceof Error ? erro.message : erro);
+  }
+  await enviarCadastroMeta({
+    usuarioId: usuario.id,
+    nome: usuario.nome,
+    email: usuario.email,
+    telefone,
+    eventId: consentimento.eventoId || null,
+    ip: obterIp(req),
+    userAgent: req.headers.get("user-agent"),
+    fbclid: origem.primeiro.fbclid,
+    fbclidEm: origem.primeiro.em,
+    origemUrl: origem.primeiro.landing,
+  });
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -35,7 +74,14 @@ export async function POST(req: NextRequest) {
       email: textoDoCorpo(bruto.email),
       senha: textoDoCorpo(bruto.senha),
       aceiteTermos: bruto.aceiteTermos,
+      // Medição de anúncios (LGPD): só existe quando o paciente aceitou no
+      // banner. Inválido = ignorado, nunca recusa o cadastro.
+      origem: bruto.origem,
+      consentimentoMarketing: bruto.consentimentoMarketing === true,
+      consentimentoVersao: textoDoCorpo(bruto.consentimentoVersao),
+      metaEventId: textoDoCorpo(bruto.metaEventId),
     };
+    const origem = lerOrigemDoCorpo(body.origem);
 
     const teto = await limitarAsync(
       `registro:ip:${obterIp(req)}`,
@@ -88,19 +134,49 @@ export async function POST(req: NextRequest) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password: senha,
-        // O link do e-mail de confirmação volta para /auth/callback, que troca
-        // o código pela sessão e já entra no app (precisa estar nas Redirect
-        // URLs do Supabase; sem isso o Supabase usa a Site URL).
-        options: { data: { nome }, emailRedirectTo: `${req.nextUrl.origin}/auth/callback` },
+        // O link abre no celular. Localhost e hostname vazio não servem:
+        // a URL https pública também precisa estar nas Redirect URLs do
+        // Supabase; sem isso o Supabase usa a Site URL.
+        options: {
+          data: { nome },
+          emailRedirectTo: urlRetornoAuth(req.nextUrl.origin, process.env.NEXT_PUBLIC_APP_URL),
+        },
       });
+      let supabaseId: string | null = null;
+      let sessaoViva = !!data.session;
       if (error || !data.user) {
-        // B3: nunca repassar o error.message cru do Supabase (ele distingue
-        // "usuário já registrado" de outros erros — enumeração + vazamento
-        // de detalhe do provedor). Detalhe fica só no log do servidor.
-        if (error) console.error("[registro] Supabase Auth recusou o cadastro:", error.message);
-        return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
+        // Incidente (dez/2026): com a fila de e-mail cheia o signUp era
+        // recusado e a pessoa ficava sem conta. Fallback: cria no Auth já
+        // confirmada (service role) e abre sessão com a senha informada.
+        // Com SMTP normal o fluxo de confirmação por e-mail continua valendo.
+        if (erroFilaEmail(error)) {
+          console.warn("[registro] fila de e-mail cheia; fallback sem confirmação por e-mail:", error?.message);
+          const semEmail = await createSupabaseAdminClient().auth.admin.createUser({
+            email,
+            password: senha,
+            email_confirm: true,
+            user_metadata: { nome },
+          });
+          if (semEmail.error || !semEmail.data.user) {
+            if (semEmail.error) console.error("[registro] fallback recusou:", semEmail.error.message);
+            return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
+          }
+          supabaseId = semEmail.data.user.id;
+          const login = await supabase.auth.signInWithPassword({ email, password: senha });
+          sessaoViva = !!login.data.session;
+          if (!sessaoViva) {
+            return NextResponse.json({ ok: true, role: "PACIENTE", mensagem: "Conta criada. Entre com sua senha." }, { status: 201 });
+          }
+        } else {
+          // B3: nunca repassar o error.message cru do Supabase (ele distingue
+          // "usuário já registrado" de outros erros — enumeração + vazamento
+          // de detalhe do provedor). Detalhe fica só no log do servidor.
+          if (error) console.error("[registro] Supabase Auth recusou o cadastro:", error.message);
+          return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
+        }
+      } else {
+        supabaseId = data.user.id;
       }
-      const supabaseId = data.user.id;
 
       // Usuário + perfil + aceite numa transação só (tudo ou nada). Se falhar,
       // desfaz também a conta no Supabase Auth para não sobrar conta sem aceite.
@@ -135,9 +211,20 @@ export async function POST(req: NextRequest) {
         entidadeId: usuario.id,
         detalhes: "Novo paciente via Supabase Auth",
       });
+      await registrarRastreamentoDoCadastro(
+        usuario,
+        dados.telefone ?? null,
+        origem,
+        {
+          aceito: body.consentimentoMarketing,
+          versao: body.consentimentoVersao ?? null,
+          eventoId: body.metaEventId ?? null,
+        },
+        req,
+      );
 
       // Se o projeto exige confirmação de e-mail, pode não haver sessão ainda
-      if (!data.session) {
+      if (!sessaoViva) {
         return NextResponse.json(
           {
             erro:
@@ -171,6 +258,17 @@ export async function POST(req: NextRequest) {
       entidadeId: usuario.id,
       detalhes: "Novo paciente (legado)",
     });
+    await registrarRastreamentoDoCadastro(
+      usuario,
+      dados.telefone ?? null,
+      origem,
+      {
+        aceito: body.consentimentoMarketing,
+        versao: body.consentimentoVersao ?? null,
+        eventoId: body.metaEventId ?? null,
+      },
+      req,
+    );
     return ok(await carregarDados(usuario));
   } catch (erro) {
     return falha(erro);

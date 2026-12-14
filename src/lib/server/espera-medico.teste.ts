@@ -384,6 +384,17 @@ delete process.env.BION_PAGAMENTO_WEBHOOK_SECRET;
   igual("fila mostra a expirada", fila.some((x) => x.consultaId === c.id && x.status === "expirada"), true);
 }
 
+// --- fila: consulta encerrada não deixa espera pendente (caso já resolvido)
+{
+  const { c } = await cenario();
+  await m.abrirEspera(c.id, new Date(AGORA.getTime() - 15 * 60_000));
+  await m.rodarEsperaMedico(AGORA); // vira "expirada"
+  igual("fila mostra antes de encerrar", (await m.listarEsperasFila(AGORA)).some((x) => x.consultaId === c.id), true);
+  // Consulta cancelada por outra via (admin/agenda): a espera não pode seguir na fila.
+  await db.consulta.update({ where: { id: c.id }, data: { status: "cancelada" } });
+  igual("fila esconde espera de consulta cancelada", (await m.listarEsperasFila(AGORA)).some((x) => x.consultaId === c.id), false);
+}
+
 // --- regra 3.3 (modelo plataforma): falta do SEGUNDO médico — espera renasce
 // "aguardando" na mesma consulta; cada nova falta reinicia o prazo de 7 dias;
 // sem escolha, reembolso integral automático no vencimento (decisão 3.3).

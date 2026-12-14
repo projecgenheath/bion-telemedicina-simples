@@ -22,6 +22,7 @@ import {
 } from "@/lib/server/rate-limit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
+import { erroEhEmailNaoConfirmado } from "@/lib/login-confirmacao";
 
 export async function POST(req: NextRequest) {
   try {
@@ -108,6 +109,19 @@ export async function POST(req: NextRequest) {
           detalhes: "Login via Supabase Auth",
         });
         return ok(await carregarDados(usuario));
+      }
+
+      // Senha certa, e-mail ainda não confirmado. Tem de sair ANTES da conta
+      // legada: o bcrypt confere e o updateUserById marcaria email_confirm.
+      // Não conta como senha errada.
+      if (erroEhEmailNaoConfirmado(error)) {
+        return NextResponse.json(
+          {
+            erro: "Confirme seu e-mail para entrar. Abra o link que enviamos no cadastro.",
+            precisaConfirmarEmail: true,
+          },
+          { status: 403 },
+        );
       }
 
       // Conta legada Prisma (bcrypt): valida e provisiona no Auth

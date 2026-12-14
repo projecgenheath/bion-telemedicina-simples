@@ -1,3 +1,4 @@
+import { deepseekConfigurado } from "@/lib/server/llm-deepseek";
 import { chatNvidia, nvidiaConfig, nvidiaConfigurado, nvidiaLiberado, reservaGeminiAtiva, type RegistroNvidia } from "@/lib/server/llm-nvidia";
 
 /** Texto fixo da sonda — sem nenhum dado de paciente. */
@@ -30,8 +31,9 @@ export async function sondaNvidia(timeoutMs = 20_000): Promise<SondaNvidia> {
   return { canal: "nvidia", ok: !!texto, detalhe, ms: Date.now() - inicio, modelo };
 }
 
-/** Ordem real dos canais: NVIDIA; Gemini/env/SDK só quando a reserva está ligada. */
+/** Ordem real dos canais. Com a chave do DeepSeek, a cadeia para nele. */
 export function ordemCanais(): string[] {
+  if (deepseekConfigurado()) return ["deepseek"];
   return reservaGeminiAtiva() ? ["nvidia", "gemini", "env", "sdk"] : ["nvidia"];
 }
 

@@ -24,9 +24,9 @@
 --    líquido no envio) e o status 'descontada' (líquido todo consumido pela
 --    dívida; nada a transferir). A fórmula do líquido NÃO muda.
 --
--- ⚠️ NÃO aplicada em produção. Aplicar só com ok do Alisson, ANTES do deploy
--- do código que usa estes campos (a 20261127b também segue não aplicada).
--- Aditiva e idempotente (IF NOT EXISTS / duplicate_object / DROP IF EXISTS).
+-- APLICADA em 03/12/2026, com ok do Alisson, depois do merge do #276.
+-- A 20261127b já estava aplicada. Aditiva e idempotente:
+-- IF NOT EXISTS / duplicate_object / DROP IF EXISTS.
 
 BEGIN;
 

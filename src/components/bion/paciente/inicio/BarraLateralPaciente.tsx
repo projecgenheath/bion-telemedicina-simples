@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, ClipboardList, FileText, HeartPulse, Info, LayoutGrid, LifeBuoy, MessageCircle, Settings, ShieldCheck, CircleHelp } from "lucide-react";
+import { CalendarPlus, FileText, FlaskConical, HeartPulse, Info, LayoutGrid, LifeBuoy, MessageCircle, Settings, ShieldCheck, CircleHelp } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Logo } from "@/components/bion/brand";
 import type { DestinoPaciente } from "./destino";
@@ -82,7 +82,7 @@ export function BarraLateralPaciente({
     { id: "inicio", nome: "Início", Icone: LayoutGrid, onClick: onInicio },
     { id: "mensagens", nome: "Mensagens com os médicos", Icone: MessageCircle, onClick: onMensagens, contador: naoLidas },
     { id: "saude", nome: "Minha saúde: remédios, IMC e pressão", Icone: HeartPulse, onClick: onSaude },
-    { id: "exames", nome: "Exames e laudos", Icone: ClipboardList, onClick: onExames },
+    { id: "exames", nome: "Exames e laudos", Icone: FlaskConical, onClick: onExames },
     { id: "documentos", nome: "Documentos: receitas, atestados e pedidos", Icone: FileText, onClick: onDocumentos },
     { id: "agendar", nome: "Agendar consulta", Icone: CalendarPlus, onClick: onAgendar },
   ];

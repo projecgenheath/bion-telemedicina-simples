@@ -35,3 +35,18 @@ test("rota de admin sem sessão continua 401", async () => {
   const r = await middleware(post("/api/admin/reembolsos"));
   expect(r.status).toBe(401);
 });
+
+test("pedido de redefinir senha é público (quem esqueceu está deslogado)", async () => {
+  const r = await middleware(post("/api/auth/redefinir-senha"));
+  expect(r.status).not.toBe(401);
+});
+
+test("troca autenticada de senha continua exigindo sessão", async () => {
+  const r = await middleware(post("/api/auth/senha"));
+  expect(r.status).toBe(401);
+});
+
+test("confirmar redefinição passa pelo portão; a guarda fica na rota (sessão + cookie)", async () => {
+  const r = await middleware(post("/api/auth/redefinir-senha/confirmar"));
+  expect(r.status).not.toBe(401);
+});

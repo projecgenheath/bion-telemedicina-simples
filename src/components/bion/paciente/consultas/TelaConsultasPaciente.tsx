@@ -16,6 +16,8 @@ import { Avatar, Estado } from "../inicio/TelaInicioPaciente";
 import { dataHora, iniciaisNome, plural } from "../inicio/inicio-dados";
 import { consultaDoPaciente } from "../consulta-do-paciente";
 import { consultaEmFoco, filtrarConsultas, fimDoHorario, podeMexer, proximasConsultas } from "./consultas-dados";
+import { consultasAguardandoPagamento } from "@/lib/sincronizar-pagamento";
+import { useSincronizarPagamento } from "./useSincronizarPagamento";
 
 /**
  * "Minhas consultas" (etapa 2 do redesign): a lista de consultas e
@@ -70,6 +72,8 @@ export function TelaConsultasPaciente(p: PropsTelaConsultas) {
   useFocoDialogo(true, p.onFechar, raizRef);
 
   const agora = Date.now();
+  const aguardandoIds = useMemo(() => consultasAguardandoPagamento(consultas), [consultas]);
+  useSincronizarPagamento(aguardandoIds);
   const minhas = useMemo(
     () => consultas.filter((c) => consultaDoPaciente(c, sessao)).sort((a, b) => b.ts - a.ts),
     [consultas, sessao],

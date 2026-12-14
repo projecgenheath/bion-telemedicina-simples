@@ -48,13 +48,34 @@ export function checkoutStripeAtivo(): Promise<boolean> {
  */
 export type AlvoCheckout = { consultaId: string } | { pagamentoId: string } | { remarcacaoId: string };
 
+/** Resumo do que está sendo pago, para o cartão mostrar sem outra chamada. */
+export type ResumoCobranca = {
+  titulo: string;
+  valorCentavos: number;
+  quando: string | null;
+  reservaExpiraEm: string | null;
+};
+
 /** O que a tela precisa para montar o cartão aqui. Não há endereço de outra página. */
 export type SessaoNoApp = {
   clientSecret?: string;
   chavePublica?: string;
   conta?: string;
+  resumo?: ResumoCobranca;
   erro?: string;
 };
+
+/** Resumo vindo do servidor, já validado campo a campo. */
+function resumoDoServidor(v: unknown): ResumoCobranca | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const r = v as Record<string, unknown>;
+  const titulo = typeof r.titulo === "string" ? r.titulo.trim().slice(0, 200) : "";
+  const valor = typeof r.valorCentavos === "number" && Number.isInteger(r.valorCentavos) && r.valorCentavos > 0 ? r.valorCentavos : 0;
+  if (!titulo || !valor) return undefined;
+  const quando = typeof r.quando === "string" && Number.isFinite(Date.parse(r.quando)) ? r.quando : null;
+  const reserva = typeof r.reservaExpiraEm === "string" && Number.isFinite(Date.parse(r.reservaExpiraEm)) ? r.reservaExpiraEm : null;
+  return { titulo, valorCentavos: valor, quando, reservaExpiraEm: reserva };
+}
 
 /** Segredo da sessão embutida (cs_test_… ou cs_live_…). Nunca a chave da API. */
 function segredoDeSessao(v: unknown): v is string {
@@ -84,25 +105,41 @@ export async function abrirCheckoutStripe(alvo: string | AlvoCheckout): Promise<
       clientSecret?: unknown;
       chavePublica?: unknown;
       conta?: unknown;
+      resumo?: unknown;
       erro?: unknown;
     };
     const erro = typeof j.erro === "string" ? j.erro : "Não foi possível abrir o pagamento.";
     if (!r.ok || !segredoDeSessao(j.clientSecret) || !chavePublicaCliente(j.chavePublica)) return { erro };
     if (!mesmoModoSessaoChave(j.clientSecret, j.chavePublica)) return { erro: "Não foi possível abrir o pagamento." };
     const conta = typeof j.conta === "string" && /^acct_[A-Za-z0-9]+$/.test(j.conta) ? j.conta : undefined;
-    return { clientSecret: j.clientSecret, chavePublica: j.chavePublica, conta };
+    return { clientSecret: j.clientSecret, chavePublica: j.chavePublica, conta, resumo: resumoDoServidor(j.resumo) };
   } catch {
     return { erro: "Sem conexão. Tente de novo." };
   }
 }
 
 /** Status da consulta para as telas de retorno (só leitura). */
-export async function lerStatusPagamento(consultaId: string): Promise<{ status: string; pago: boolean } | null> {
+export type StatusPagamento = {
+  status: string;
+  pago: boolean;
+  pagamentoId?: string;
+  valor?: number;
+};
+
+export async function lerStatusPagamento(consultaId: string): Promise<StatusPagamento | null> {
   try {
     const r = await fetch(`/api/pagamentos/stripe/checkout?consultaId=${encodeURIComponent(consultaId)}`, { cache: "no-store" });
     if (!r.ok) return null;
-    const j = (await r.json()) as { status?: string; pago?: boolean };
-    return typeof j.status === "string" ? { status: j.status, pago: j.pago === true } : null;
+    const j = (await r.json()) as {
+      status?: unknown;
+      pago?: unknown;
+      pagamento?: { id?: unknown; valor?: unknown } | null;
+    };
+    if (typeof j.status !== "string") return null;
+    const pago = j.pagamento;
+    const id = pago && typeof pago.id === "string" ? pago.id : undefined;
+    const valor = pago && typeof pago.valor === "number" && Number.isFinite(pago.valor) ? pago.valor : undefined;
+    return { status: j.status, pago: j.pago === true, ...(id ? { pagamentoId: id } : {}), ...(valor != null ? { valor } : {}) };
   } catch {
     return null;
   }

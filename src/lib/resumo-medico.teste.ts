@@ -58,5 +58,12 @@ checa("painel mostra Não salvou com retry", painel.includes("Não salvou") && p
 checa("painel mantém o teto O2 no textarea", painel.includes("maxLength={LIMITE_RESUMO_MEDICO}"));
 checa("o teto continua sendo 10.000", LIMITE_RESUMO_MEDICO === 10_000);
 
+// ── Conclusão: o texto clínico não vai para a auditoria, e o admin não o grava ──
+checa("concluir não copia trecho do resumo para a auditoria", !rota.includes("— Resumo:"));
+checa(
+  "concluir só grava resumoMedico quando é o médico e não o admin",
+  /const medicoGravaResumo = ehDonoMedico && !ehAdmin;[\s\S]*if \(medicoGravaResumo && body\.resumo !== undefined\) data\.resumoMedico/.test(rota),
+);
+
 console.log(`resumo-medico: ${ok} ok, ${falhas} falhas`);
 if (falhas > 0) process.exit(1);

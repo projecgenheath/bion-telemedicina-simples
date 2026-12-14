@@ -393,6 +393,11 @@
 .dark .bp2-app .bp2-barra-item:focus-visible,
 .dark .bp2-app .bp2-barra-mais:focus-visible,
 .dark .bp2-app .bp2-lateral-item:focus-visible { outline-color: #9dbcf7; }
+/* O anel de foco herdado do v1 era lilás (--bpp-realce): no app
+   redesenhado todo foco visível segue a paleta azul, inclusive no chat
+   e nos sheets (o botão de fechar do chat nascia com anel roxo). */
+.bp2-app :is(button, a, [role="button"]):focus-visible { outline: 2px solid #2f62c4; outline-offset: 2px; }
+.dark .bp2-app :is(button, a, [role="button"]):focus-visible { outline-color: #9dbcf7; }
 @media (min-width: 1024px) { .bp2-app .bp2-barra { display: none; } }
 
 /* Conteúdo das colunas não fica sob a barra (62 px + área segura) */
@@ -899,7 +904,7 @@
   --bpp-sheet-campo: #ffffff; --bion-sea: #2a4f9e; --bion-ink: #242424; --bion-paper: #242424;
 }
 .dark .bp2-app .bp2-triagem article.bp2-triagem-atual { --bion-sea: #2a4f9e; --bion-paper: #242424; }
-.bp2-app .bp2-triagem article.bp2-triagem-atual :is(.text-bion-sea, .dark\:text-\[\#C4B5FD\]) { color: #2a4f9e; }
+.bp2-app .bp2-triagem article.bp2-triagem-atual :is(.text-bion-sea, .dark\:text-\[\#9DBCF7\]) { color: #2a4f9e; }
 .bp2-app .bp2-triagem article.bp2-triagem-atual textarea { color: #242424; }
 .bp2-app .bp2-triagem article.bp2-triagem-atual textarea::placeholder { color: #6b6b6b; }
 .bp2-app .bp2-triagem article.bp2-triagem-atual .text-emerald-700 { color: #1e7a34; }
@@ -1564,7 +1569,12 @@
 /* ==================================================================== */
 .bp2-app .bp2-pf { min-height: 100%; display: flex; flex-direction: column; gap: 1rem; padding: calc(2rem + env(safe-area-inset-top)) 1.25rem 6rem; background: var(--bp2-fundo); color: var(--bp2-texto); }
 .bp2-app .bp2-pf-cab { display: flex; flex-direction: column; align-items: center; text-align: center; padding-bottom: 0.4rem; }
-.bp2-app .bp2-pf-foto { width: 6rem; height: 6rem; border-radius: 2rem; object-fit: cover; }
+.bp2-app .bp2-pf-quadro { width: 6rem; height: 6rem; border-radius: 2rem; overflow: hidden; }
+.bp2-app .bp2-pf-foto { width: 100%; height: 100%; object-fit: cover; }
+/* Fotos antigas foram salvas com uma faixa branca na borda (upload antigo).
+   Um zoom leve dentro do quadro esconde a faixa sem pedir novo upload; o
+   recorte de 3% por lado não muda o enquadramento de fotos normais. */
+.bp2-app img.bp2-pf-foto { transform: scale(1.06); }
 .bp2-app .bp2-pf-avatar { display: grid; place-items: center; background: #2f62c4; color: #ffffff; font-size: 1.9rem; font-weight: 500; letter-spacing: 0.01em; }
 .dark .bp2-app .bp2-pf-avatar { background: #2a4f9e; }
 .bp2-app .bp2-pf-camera { position: absolute; right: -0.35rem; bottom: -0.35rem; width: 2.25rem; height: 2.25rem; border-radius: 9999px; display: grid; place-items: center; background: #ffffff; color: #242424; box-shadow: 0 4px 14px rgba(16, 24, 40, 0.16); }
@@ -1705,7 +1715,9 @@
 /* ==================================================================== */
 .bp2-app .bp2-pf { gap: 1rem; padding: 1.25rem 1.25rem 5.375rem; --bp2-pf-t2: rgba(36, 36, 36, 0.75); --bp2-pf-div: rgba(36, 36, 36, 0.1); }
 .dark .bp2-app .bp2-pf { --bp2-pf-t2: rgba(242, 244, 247, 0.75); --bp2-pf-div: rgba(255, 255, 255, 0.1); }
-@media (max-width: 1023px) { .bp2-app .bp2-pf { padding-top: calc(0.25rem + env(safe-area-inset-top)); padding-bottom: 5.375rem; } }
+/* Mesmo respiro do topo das outras telas (bp-safe-top): com 0,25 rem a foto
+   nascia colada na barra do sistema e qualquer rolagem cortava o topo dela. */
+@media (max-width: 1023px) { .bp2-app .bp2-pf { padding-top: max(1.25rem, env(safe-area-inset-top)); padding-bottom: 5.375rem; } }
 @media (min-width: 1024px) { .bp2-app .bp2-pf { padding: 1.25rem 1.25rem 2.5rem; } }
 .bp2-app .bp2-pf-cab { padding-bottom: 0; margin-bottom: 0.5rem; }
 .bp2-app .bp2-pf-avatar { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: 0; background: #2f62c4; }
@@ -1906,9 +1918,10 @@ html.dark body:has(.bp2-pagto-pagina) { background: #0e1013; }
 .bp2-app .bp2-pagto-acoes [role="note"] { color: var(--bp2-texto-2); font-size: 13px; }
 
 /* M-13: alvos de toque com 44 px nos controles pequenos do perfil, sem
-   mudar o desenho (o ::before aumenta só a área clicável). */
+   mudar o desenho (o ::before aumenta só a área clicável). A câmera do
+   avatar fica FORA do position: relative: ela é absolute no canto da foto
+   (relative a jogava para baixo da foto, no fluxo do cabeçalho). */
 .bp2-app .bp2-pf-vertudo,
-.bp2-app .bp2-pf-camera,
 .bp2-app .bp2-pf-editar { position: relative; }
 .bp2-app .bp2-pf-vertudo::before,
 .bp2-app .bp2-pf-camera::before,

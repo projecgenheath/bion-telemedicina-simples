@@ -59,7 +59,10 @@ export type DepsConnect = { stripe?: () => ClienteStripe; tipo?: TipoContaConnec
  */
 export const CODIGO_CHAVES_STRIPE = "stripe_chaves_inconsistentes";
 export const CODIGO_TENTE_NOVAMENTE = "stripe_tente_novamente";
+export const CODIGO_PLATAFORMA_INCOMPLETA = "stripe_plataforma_incompleta";
 export const MSG_TENTE_NOVAMENTE = "Não foi possível concluir o cadastro no Stripe agora. Tente de novo em alguns minutos.";
+export const MSG_PLATAFORMA_INCOMPLETA =
+  "A BION ainda precisa concluir o cadastro da plataforma no Stripe: documento de identificação e confirmação dos dados. Sem isso o Stripe não abre a conta do médico.";
 
 /**
  * Mesma regra do checkout (conferirChavesStripe): chaves misturadas → erro 503
@@ -85,15 +88,26 @@ export function baseOnboardingValida(base: string, env: Record<string, string | 
 
 /**
  * A conta gravada não existe NESTE modo do Stripe? (ex.: conta criada com a
- * chave de teste e agora lida com a chave live: "No such account ... a
- * similar object exists in test mode"). Também cobre conta desconectada
+ * chave de teste e agora lida com a chave live). O Stripe devolve isso de
+ * dois jeitos: "No such account ... similar object exists in test mode"
+ * (code resource_missing) OU, sem code nenhum, status 400 "was a test
+ * account created with a testmode key". Também cobre conta desconectada
  * (Standard que revogou o acesso da BION).
  */
 export function ehContaInexistenteNoModo(e: unknown): boolean {
-  const x = e as { code?: string; raw?: { code?: string }; type?: string; statusCode?: number; message?: string } | null;
+  const x = e as {
+    code?: string;
+    raw?: { code?: string; message?: string };
+    type?: string;
+    statusCode?: number;
+    message?: string;
+  } | null;
   const code = x?.code ?? x?.raw?.code;
   if (code === "resource_missing" || code === "account_invalid") return true;
-  const msg = x?.message ?? "";
+  const msg = `${x?.message ?? ""} ${x?.raw?.message ?? ""}`;
+  if (/was a test account created with a testmode key|only be used with testmode keys|similar object exists in (test|live) mode/i.test(msg)) {
+    return true;
+  }
   return x?.statusCode === 403 && /does not have access to account|account.*(revoked|not connected)/i.test(msg);
 }
 
@@ -135,10 +149,24 @@ export function statusDoPerfil(p: PerfilStatus | null): StatusContaMedico {
   };
 }
 
-/** 503 de chaves misturadas ou 409 de idempotência sem conta para reaproveitar; null para outros erros. */
+/**
+ * A plataforma BION ainda não pode criar conta live de médico: o Stripe pede
+ * o questionário / documento do dono da plataforma ("complete your platform
+ * profile"). Sem isso, o create devolve 400 sem code e o app mostrava erro interno.
+ */
+export function ehPerfilPlataformaIncompleto(e: unknown): boolean {
+  const x = e as { message?: string; raw?: { message?: string } } | null;
+  const msg = `${x?.message ?? ""} ${x?.raw?.message ?? ""}`;
+  return /complete your platform profile to use Connect/i.test(msg);
+}
+
+/** 503 de chaves misturadas, 503 de plataforma incompleta ou 409 de idempotência; null para outros erros. */
 export function respostaErroConnect(e: unknown): Response | null {
   if (ehChavesStripeBloqueadas(e)) {
     return Response.json({ erro: "Cadastro no Stripe indisponível no momento.", codigo: CODIGO_CHAVES_STRIPE }, { status: 503 });
+  }
+  if (ehPerfilPlataformaIncompleto(e)) {
+    return Response.json({ erro: MSG_PLATAFORMA_INCOMPLETA, codigo: CODIGO_PLATAFORMA_INCOMPLETA }, { status: 503 });
   }
   const x = e as { codigo?: string; message?: string; status?: number } | null;
   if (x?.codigo === CODIGO_TENTE_NOVAMENTE) {

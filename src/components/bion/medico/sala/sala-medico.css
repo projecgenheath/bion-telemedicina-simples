@@ -211,3 +211,118 @@
   .bms-trava .bms-trava-acao { transition: none; }
   .bms-trava .bms-trava-acao:active { transform: none; }
 }
+
+/* Folha da evolução: de baixo no celular, ao lado em tela larga.
+   Sete seções não cabem no pill da ficha (três abas), então rolam. */
+.bms-evo.bms-ficha {
+  height: 88dvh;
+  max-height: 88dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bms-fundo, #eff3f4);
+  color: var(--bms-texto, #242424);
+  font-family: var(--bm-fonte), ui-sans-serif, system-ui, sans-serif;
+}
+.dark .bms-evo.bms-ficha {
+  background: #181b20;
+  color: #f2f6fc;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.7);
+}
+/* A folha de emitir fica por cima. Sem isto, o texto da evolução continua
+   visível através dela (a sala não pintava o fundo da folha). */
+.bms-evo.bms-ficha[data-emitindo="true"] { display: none; }
+.bms-evo-titulo {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+/* Abas no mesmo chip da folha de emitir, não no azul chapado da ficha da sala. */
+.bms-evo .bms-ficha-aba[aria-selected="true"] {
+  background: #fff;
+  color: #242424;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+}
+.dark .bms-evo .bms-ficha-aba[aria-selected="true"] {
+  background: #2a313c;
+  color: #f2f4f7;
+  box-shadow: none;
+}
+/* A folha da evolução não está dentro de .bms. Sem estas regras o cartão
+   fica branco e o texto herda #f4f6f8: a conduta some. */
+.dark .bms-evo .bms-ficha-abas { background: rgba(255, 255, 255, 0.08); }
+.dark .bms-evo .bms-ficha-cartao { background: #171b21; border-color: rgba(255, 255, 255, 0.08); }
+.dark .bms-evo .bms-ficha-cartao textarea,
+.dark .bms-evo .bms-ficha-linha input {
+  background: #12151a;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f4f6f8;
+}
+.dark .bms-evo .bms-ficha-cartao textarea::placeholder,
+.dark .bms-evo .bms-ficha-linha input::placeholder { color: #b6bcc6; opacity: 1; }
+.dark .bms-evo .bms-ficha-titulo,
+.dark .bms-evo .bms-ficha-rotulo { color: #9dbcf7; }
+.dark .bms-evo .bms-ficha-nota { color: #b6bcc6; }
+.bms-evo svg.lucide { stroke-width: 1.75; }
+@media (min-width: 1024px) {
+  .bms-evo.bms-ficha { height: 100%; max-height: none; }
+}
+.bms-evo-abas.bms-ficha-abas { overflow-x: auto; border-radius: 16px; margin-left: 20px; margin-right: 20px; }
+.bms-evo-abas .bms-ficha-aba { flex: 0 0 auto; padding-inline: 12px; }
+
+/* Painel da sala no desenho da ficha (Conversa, Triagem, Ficha). */
+.bms-ficha { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--bms-fundo); color: var(--bms-texto); }
+.dark .bms .bms-ficha { background: #0e1013; color: #f4f6f8; }
+.bms-ficha-abas { display: flex; gap: 4px; margin: 12px 12px 0; padding: 4px; border-radius: 999px; background: rgba(36, 36, 36, 0.06); }
+.dark .bms .bms-ficha-abas { background: rgba(255, 255, 255, 0.08); }
+.bms-ficha-aba { flex: 1; border: 0; background: transparent; border-radius: 999px; padding: 8px 6px; font-size: 13px; font-weight: 600; color: inherit; }
+.bms-ficha-aba[aria-selected="true"] { background: #76a1f3; color: #242424; }
+.bms-ficha-aba:focus-visible { outline: 3px solid #76a1f3; outline-offset: 2px; }
+.bms-ficha-corpo { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.bms-ficha-conversa { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.bms-ficha-msgs { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.bms-ficha-vazio { margin: auto; text-align: center; font-size: 14px; color: var(--bms-texto-2); }
+.dark .bms .bms-ficha-vazio { color: #b6bcc6; }
+.bms-ficha-balao { border-radius: 16px; padding: 10px 12px; background: #fff; border: 1px solid rgba(36, 36, 36, 0.08); font-size: 13px; line-height: 1.4; }
+.dark .bms .bms-ficha-balao { background: #171b21; border-color: rgba(255, 255, 255, 0.08); }
+.bms-ficha-balao-meu { background: rgba(118, 161, 243, 0.22); }
+.bms-ficha-balao-topo { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 700; color: var(--bms-texto-2); margin-bottom: 4px; }
+.bms-ficha-balao p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bms-ficha-compositor { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.bms-ficha-modelos { display: flex; gap: 6px; overflow-x: auto; }
+.bms-ficha-modelos button { border: 0; border-radius: 999px; padding: 6px 10px; font-size: 11px; font-weight: 700; white-space: nowrap; background: rgba(36, 36, 36, 0.06); color: inherit; }
+.dark .bms .bms-ficha-modelos button { background: rgba(255, 255, 255, 0.1); }
+.bms-ficha-nota { margin: 0; font-size: 12px; line-height: 1.45; color: var(--bms-texto-2); }
+.dark .bms .bms-ficha-nota { color: #b6bcc6; }
+.bms-ficha-nota-lista { margin-top: 12px; }
+.bms-ficha-linha { display: flex; gap: 8px; align-items: center; }
+.bms-ficha-linha input, .bms-ficha-cartao textarea { width: 100%; border-radius: 999px; border: 1px solid rgba(36, 36, 36, 0.12); background: rgba(255, 255, 255, 0.7); color: inherit; padding: 10px 14px; font-size: 14px; outline: none; }
+.bms-ficha-cartao textarea { border-radius: 16px; resize: vertical; min-height: 120px; }
+.dark .bms .bms-ficha-linha input, .dark .bms .bms-ficha-cartao textarea { background: #12151a; border-color: rgba(255, 255, 255, 0.12); }
+.bms-ficha-linha input:focus, .bms-ficha-cartao textarea:focus { border-color: #76a1f3; }
+.bms-ficha-enviar { width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 999px; display: grid; place-items: center; background: #76a1f3; color: #242424; }
+.bms-ficha-enviar svg { width: 18px; height: 18px; }
+.bms-ficha-cartao { border-radius: 22px; border: 1px solid rgba(36, 36, 36, 0.08); background: #fff; padding: 16px; }
+.dark .bms .bms-ficha-cartao { background: #171b21; border-color: rgba(255, 255, 255, 0.08); }
+.bms-ficha-titulo { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #2f62c4; }
+.dark .bms .bms-ficha-titulo { color: #9dbcf7; }
+.bms-ficha-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 12px 0 0; }
+.bms-ficha-grade-corte { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(36, 36, 36, 0.08); }
+.dark .bms .bms-ficha-grade-corte { border-top-color: rgba(255, 255, 255, 0.08); }
+.bms-ficha-rotulo { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #2f62c4; }
+.dark .bms .bms-ficha-rotulo { color: #9dbcf7; }
+.bms-ficha-valor { margin: 2px 0 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.bms-ficha-secao { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bms-ficha-acoes { display: inline-flex; align-items: center; gap: 8px; }
+.bms-ficha-anexar, .bms-ficha-modelo { border: 0; background: transparent; color: #2f62c4; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.dark .bms .bms-ficha-anexar, .dark .bms .bms-ficha-modelo { color: #9dbcf7; }
+.bms-ficha-anexar svg, .bms-ficha-modelo svg { width: 14px; height: 14px; }
+.bms-ficha-arquivos { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.bms-ficha-arquivos li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bms-ficha-arquivos svg { width: 16px; height: 16px; flex-shrink: 0; }
+.bms-ficha-arquivos span { min-width: 0; display: flex; flex-direction: column; }
+.bms-ficha-arquivos small { color: var(--bms-texto-2); }
+.bms-ficha-arquivos button { margin-left: auto; border: 0; background: transparent; color: inherit; }
+.bms-ficha-status { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--bms-texto-2); }
+.bms-ficha-status button { border: 0; background: transparent; color: #2f62c4; font-weight: 700; margin-left: 8px; }
+.dark .bms .bms-ficha-status button { color: #9dbcf7; }

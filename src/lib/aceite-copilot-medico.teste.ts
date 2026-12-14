@@ -13,14 +13,14 @@ import {
 } from "./aceite-copilot-medico";
 import { FINALIDADE_CONSENTIMENTO_IA, PREFIXO_FINALIDADE_IA } from "./consentimento-ia";
 
-assert.equal(VERSAO_ACEITE_COPILOT_MEDICO, "copilot-medico-v1-2026-11-03");
+assert.equal(VERSAO_ACEITE_COPILOT_MEDICO, "copilot-medico-v2-2026-12-09");
 assert.equal(
   TEXTO_AVISO_COPILOT_MEDICO,
-  "Não cole nem digite dados que identifiquem pacientes (nome, CPF, contatos, documentos ou prontuário). O que você escreve aqui vai para a NVIDIA, nos EUA. Use apenas casos descritos de forma anônima.",
+  "Não cole nem digite dados que identifiquem pacientes (nome, CPF, contatos, documentos ou prontuário). O que você escreve aqui vai para a DeepSeek, pela Alibaba Cloud, em Singapura. Use apenas casos descritos de forma anônima.",
 );
 assert.equal(
   TEXTO_CAIXA_COPILOT_MEDICO,
-  "Entendi que o BION Copilot é opcional, usa a NVIDIA (EUA) e que não devo inserir dados que identifiquem pacientes.",
+  "Entendi que o BION Copilot é opcional, usa a DeepSeek (Alibaba Cloud, Singapura) e que não devo inserir dados que identifiquem pacientes.",
 );
 assert.equal(aceiteCopilotMedicoVigente({ aceito: true, finalidade: FINALIDADE_ACEITE_COPILOT_MEDICO }), true);
 assert.equal(aceiteCopilotMedicoVigente({ aceito: false, finalidade: FINALIDADE_ACEITE_COPILOT_MEDICO }), false);

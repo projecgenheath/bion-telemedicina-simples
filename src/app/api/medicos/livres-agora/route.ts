@@ -6,6 +6,7 @@ import { foraDoHorarioVedado, medicoLivreAgora, reaisParaCentavos } from "@/lib/
 import { notaReal } from "@/lib/server/notas-medico";
 import { modeloPlataformaAtivo } from "@/lib/server/financeiro";
 import { diferencaParaListaLivresAgora } from "@/lib/espera-medico-logica";
+import { IDS_DEMO, ehContaDemo } from "@/lib/contas-demo";
 
 /**
  * GET /api/medicos/livres-agora?especialidade=...&consultaId=...
@@ -47,12 +48,18 @@ export async function GET(req: NextRequest) {
     if (!especialidade) return Response.json({ erro: "Informe especialidade ou consultaId." }, { status: 400 });
     if (!foraDoHorarioVedado()) return ok({ medicos: [] });
 
+    // Fora da lista: contas demo (para quem não é demo) e o médico original.
+    const excluirMedicos = [
+      ...(ehContaDemo(usuario.id) ? [] : IDS_DEMO),
+      ...(original ? [original.medicoId] : []),
+    ];
+
     const candidatos = await db.perfilMedico.findMany({
       where: {
         especialidade,
         status: "ativo",
         user: { status: "ativo", role: "MEDICO" },
-        ...(original ? { userId: { not: original.medicoId } } : {}),
+        ...(excluirMedicos.length ? { userId: { notIn: excluirMedicos } } : {}),
       },
       select: { userId: true, especialidade: true, valor: true, foto: true, avaliacao: true, user: { select: { nome: true } } },
       take: 50,

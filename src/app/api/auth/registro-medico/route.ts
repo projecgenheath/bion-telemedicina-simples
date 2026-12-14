@@ -11,11 +11,12 @@ import {
   validarSenhaForte,
   LIMITE_REGISTRO_IP_POR_HORA,
 } from "@/lib/server/rate-limit";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
+import { erroFilaEmail } from "@/lib/cadastro/fila-email";
 import { validarDadosMedico, validarEmail, validarNome } from "@/lib/cadastro/regras";
+import { urlRetornoAuth } from "@/lib/cadastro/retorno-auth";
 import {
-  cpfEmUsoPorOutroMedico,
   crmEmUso,
   criarContaMedico,
   desfazerAuth,
@@ -33,7 +34,8 @@ import { auditarAceiteCadastro, type LinhasAceite } from "@/lib/server/aceite-te
  * Aceite obrigatório do Contrato de Intermediação (Termos do Médico) e da
  * Política de Privacidade, nas versões vigentes. Mesmas proteções do
  * cadastro do paciente: rate-limit por IP, senha forte e erro genérico
- * para e-mail/CPF/CRM repetido (B3, sem enumeração).
+ * para e-mail ou CRM repetido (B3, sem enumeração). O documento gravado
+ * é o CPF ou o CNPJ (PerfilMedico.cpf / .cnpj), o que o médico informar.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -61,7 +63,6 @@ export async function POST(req: NextRequest) {
 
     if (
       (await db.user.findUnique({ where: { email }, select: { id: true } })) ||
-      (await cpfEmUsoPorOutroMedico(dados.cpf)) ||
       (await crmEmUso(dados.crm))
     ) {
       return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 409 });
@@ -75,14 +76,45 @@ export async function POST(req: NextRequest) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password: senha,
-        options: { data: { nome }, emailRedirectTo: `${req.nextUrl.origin}/auth/callback` },
+        // Mesma regra do paciente: o celular não abre localhost.
+        options: {
+          data: { nome },
+          emailRedirectTo: urlRetornoAuth(req.nextUrl.origin, process.env.NEXT_PUBLIC_APP_URL),
+        },
       });
       if (error || !data.user) {
-        if (error) console.error("[registro-medico] Supabase Auth recusou o cadastro:", error.message);
-        return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
+        // Incidente (dez/2026): com a fila de e-mail cheia o signUp era
+        // recusado e a pessoa ficava sem conta. Fallback: cria no Auth já
+        // confirmada (service role) e abre sessão com a senha informada.
+        // O médico segue pendente da conferência de CRM; com SMTP normal o
+        // fluxo de confirmação por e-mail continua valendo.
+        if (erroFilaEmail(error)) {
+          console.warn("[registro-medico] fila de e-mail cheia; fallback sem confirmação por e-mail:", error?.message);
+          const semEmail = await createSupabaseAdminClient().auth.admin.createUser({
+            email,
+            password: senha,
+            email_confirm: true,
+            user_metadata: { nome },
+          });
+          if (semEmail.error || !semEmail.data.user) {
+            if (semEmail.error) console.error("[registro-medico] fallback recusou:", semEmail.error.message);
+            return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
+          }
+          supabaseId = semEmail.data.user.id;
+          const login = await supabase.auth.signInWithPassword({ email, password: senha });
+          temSessao = !!login.data.session;
+          if (!temSessao) {
+            return NextResponse.json({ ok: true, role: "MEDICO", mensagem: "Conta criada. Entre com sua senha." }, { status: 201 });
+          }
+        } else {
+          if (error) console.error("[registro-medico] Supabase Auth recusou o cadastro:", error.message);
+          return NextResponse.json({ erro: ERRO_CADASTRO_GENERICO }, { status: 400 });
+        }
       }
-      supabaseId = data.user.id;
-      temSessao = !!data.session;
+      if (data.user) {
+        supabaseId = data.user.id;
+        temSessao = !!data.session;
+      }
     }
 
     let criado: Awaited<ReturnType<typeof criarContaMedico>>;

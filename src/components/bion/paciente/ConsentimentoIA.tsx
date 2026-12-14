@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useFocoDialogo } from "./useFocoDialogo";
+import { useArrastarFechar } from "./useArrastarFechar";
 import { aceitarConsentimentoIa, consultarEstadoIa, recusarIaGuardandoTermos } from "@/lib/bion-ia-cliente";
 import { VERSAO_PRIVACIDADE, VERSAO_TERMOS_PACIENTE } from "@/lib/aceite-termos";
 import { AVISO_TRIAGEM_SEM_IA, TEXTO_CAIXA_CONSENTIMENTO_IA, rotuloVersoes } from "@/lib/consentimento-ia";
 
 /**
- * Consentimento da BION IA (provedor NVIDIA), v3: SEPARADO dos Termos e da
+ * Consentimento da BION IA (DeepSeek, Alibaba Cloud, Singapura): SEPARADO dos Termos e da
  * Política. Caixa própria, desmarcada; a IA é opcional ("Usar o app sem a
  * IA") e revogável em Perfil > Privacidade. Se os Termos/Política vigentes
  * também estiverem pendentes, eles aparecem numa caixa À PARTE (dois aceites,
@@ -94,9 +95,9 @@ function FormConsentimentoIA({
   return (
     <div className="bpp-animar space-y-3">
       <p>
-        A BION IA é <strong>opcional</strong>. Ela usa o modelo Nemotron, da{" "}
-        <strong>NVIDIA Corporation, nos EUA</strong>. Se você ativar, o que escrever no chat, na triagem e nos laudos,{" "}
-        <strong>inclusive dados sobre a sua saúde</strong>, será enviado para lá, e a NVIDIA pode guardar e usar esse
+        A BION IA é <strong>opcional</strong>. Ela usa o modelo DeepSeek, pela{" "}
+        <strong>Alibaba Cloud, em Singapura</strong>. Se você ativar, o que escrever no chat, na triagem e nos laudos,{" "}
+        <strong>inclusive dados sobre a sua saúde</strong>, será enviado para lá, e a Alibaba Cloud pode guardar e usar esse
         conteúdo conforme os termos dela. Antes do envio, a BION tenta remover automaticamente seu nome, e-mail, CPF,
         telefone, CEP e datas, mas essa remoção pode falhar. Laudos de exame vão como estão, inclusive com o seu nome
         impresso, e pedem autorização a cada envio. Evite escrever dados que identifiquem você ou outras pessoas.
@@ -171,6 +172,8 @@ export function ConsentimentoIA({ onAceito, onRecusar }: { onAceito: () => void;
     (descarteRef.current ?? onRecusar)();
   }, [onRecusar]);
   useFocoDialogo(true, descartar, ref);
+  const painelRef = useRef<HTMLDivElement>(null);
+  useArrastarFechar(painelRef, descartar);
   return (
     <div
       ref={ref}
@@ -181,8 +184,8 @@ export function ConsentimentoIA({ onAceito, onRecusar }: { onAceito: () => void;
       aria-describedby="texto-consentimento-ia"
     >
       <button type="button" className="absolute inset-0 bpp-sheet-veu" aria-label="Usar o app sem a IA" onClick={descartar} />
-      <div className="bpp-sheet-painel relative w-full max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl bpp-sheet border-t bpp-sheet-borda px-5 pt-3 pb-8 shadow-[0_-12px_40px_rgba(2,8,26,0.35)]">
-        <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bpp-sheet-alca" aria-hidden />
+      <div ref={painelRef} className="bpp-sheet-painel relative w-full max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl bpp-sheet border-t bpp-sheet-borda px-5 pt-3 pb-8 shadow-[0_-12px_40px_rgba(2,8,26,0.35)]">
+        <div data-arrastar className="-mx-5 -mt-3 mb-1 px-5 pt-3 pb-3 touch-none"><div className="mx-auto h-1.5 w-12 rounded-full bpp-sheet-alca" aria-hidden /></div>
         <h2 id="titulo-consentimento-ia" className="text-lg font-bold inline-flex items-center gap-2">
           <ShieldAlert className="w-5 h-5" aria-hidden /> Quer ativar a BION IA?
         </h2>
@@ -204,7 +207,7 @@ export function ConsentimentoIA({ onAceito, onRecusar }: { onAceito: () => void;
 
 /**
  * Card de consentimento NO TOPO do chat. Enquanto não houver consentimento,
- * a entrada fica bloqueada e o servidor recusa (403) — nada vai à NVIDIA.
+ * a entrada fica bloqueada e o servidor recusa (403) — nada vai à IA.
  */
 export function CardAceiteIA({ onAceito, onRecusar }: { onAceito: () => void; onRecusar: () => void }) {
   return (

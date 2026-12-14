@@ -14,6 +14,7 @@ import {
   expiracaoReservaSeg,
   multaDaSessao,
   referenciaCliente,
+  podeConfirmarPelaSessao,
   referenciaConfere,
   respostaIndisponivel,
   tipoPorGatewayRef,
@@ -217,6 +218,9 @@ igual("taxa nunca sobrescreve", webhook.includes("where: { id: pagamentoId, stri
 igual("confirmar não grava taxa direto", /stripeTaxaCentavos: cobranca/.test(webhook), false);
 igual("charge.updated usa a conta Connect", /lerTaxa\([^)]*conta\)/.test(webhook), true);
 igual("webhook aceita evento Connect", webhook.includes("evento.account"), true);
+igual("webhook acha o pagamento pela sessão gravada", webhook.includes("where: { stripeCheckoutSessionId: s.id }"), true);
+igual("webhook não grava sessão alheia por cima de id vazio", /stripeCheckoutSessionId: null[\s\S]{0,120}stripeCheckoutSessionId: s\.id/.test(webhook), false);
+igual("multa só confirma a sessão gravada ou o mesmo payment intent", webhook.includes("podeConfirmarPelaSessao(s.id, sessaoDaMulta(r?.gatewayRef))") && webhook.includes("r?.gatewayRef === `stripe_pi:${pi}`"), true);
 igual("webhook grava taxa", webhook.includes("stripeTaxaCentavos"), true);
 igual("webhook não grava id do Stripe no gatewayRef", /gatewayRef\s*:\s*(s\.|sessao|paymentIntent|cobranca)/.test(webhook + checkout), false);
 igual("tela de volta não marca pago", /method:\s*"(POST|PATCH)"/.test(sucesso), false);
@@ -291,6 +295,15 @@ igual("ref confere consulta", referenciaConfere("c1", { id: "pg1", consultaId: "
 igual("ref confere renovação", referenciaConfere("pagamento:pg9", { id: "pg9", consultaId: null }), true);
 igual("ref de outro pagamento não confere", referenciaConfere("pagamento:pgX", { id: "pg9", consultaId: null }), false);
 igual("ref de consulta não serve para renovação", referenciaConfere("c1", { id: "pg9", consultaId: null }), false);
+igual("ref vazia não confere", referenciaConfere("", { id: "pg1", consultaId: "c1" }), false);
+igual("ref nula não confere", referenciaConfere(null, { id: "pg1", consultaId: "c1" }), false);
+igual("ref só com espaços não confere", referenciaConfere("   ", { id: "pg1", consultaId: "c1" }), false);
+igual("sessão confirma quando os ids batem", podeConfirmarPelaSessao("cs_1", "cs_1"), true);
+igual("sessão confirma ignorando espaços nas pontas", podeConfirmarPelaSessao(" cs_1 ", "cs_1"), true);
+igual("sessão de outra conta não confirma", podeConfirmarPelaSessao("cs_ataque", "cs_1"), false);
+igual("sessão sem id gravado não confirma", podeConfirmarPelaSessao("cs_1", null), false);
+igual("sessão sem id no aviso não confirma", podeConfirmarPelaSessao("", "cs_1"), false);
+igual("dois ids vazios não confirmam", podeConfirmarPelaSessao("  ", "  "), false);
 igual("expiração da reserva ≥ 30 min (mínimo do Stripe)", expiracaoReservaSeg(T * 1000) - T >= 30 * 60, true);
 
 // guardas estáticas: nenhuma cobrança nova por Pix

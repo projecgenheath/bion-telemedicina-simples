@@ -224,12 +224,6 @@ function Cabecalho({
   );
 }
 
-/* WhatsApp da BION para médicos interessados em atender — o mesmo número
-   citado na política de privacidade (18.5) e nos termos do médico. */
-const WHATSAPP_MEDICOS = `https://wa.me/5562993602088?text=${encodeURIComponent(
-  "Olá! Sou médico e quero atender na BION.",
-)}`;
-
 export function Landing() {
   const router = useRouter();
   const cronometro = useCronometro();
@@ -252,9 +246,10 @@ export function Landing() {
   }, []);
 
   const irParaEntrar = () => router.push("/entrar");
-  // Cadastro que já existe no app: /entrar?cadastro=1 abre o "Criar nova conta"
-  // (conta de paciente). Não há cadastro público de médico no app.
+  // Cadastros que já existem no app: /entrar?cadastro=1 abre o cadastro de
+  // paciente e /entrar?cadastro=medico o de médico (verificação de CRM).
   const irParaCadastroPaciente = () => router.push("/entrar?cadastro=1");
+  const irParaCadastroMedico = () => router.push("/entrar?cadastro=medico");
 
   return (
     // A página segue o tema do aparelho (claro ou escuro), aplicado no <html>
@@ -341,13 +336,17 @@ export function Landing() {
                       Começar agora
                       <Seta />
                     </button>
-                    <a href="#medicos" className="bl-botao bl-botao-borda">
+                    <button
+                      type="button"
+                      onClick={irParaCadastroMedico}
+                      className="bl-botao bl-botao-borda"
+                    >
                       <Stethoscope
                         className="h-[18px] w-[18px] text-[var(--bl-azul-icone)]"
                         aria-hidden
                       />
                       Sou médico
-                    </a>
+                    </button>
                   </div>
 
                   {/* números (mesmo bloco do Início do paciente) */}
@@ -644,15 +643,14 @@ export function Landing() {
                     ))}
                   </ul>
                   <div className="mt-7 flex flex-wrap items-center gap-4">
-                    <a
-                      href={WHATSAPP_MEDICOS}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={irParaCadastroMedico}
                       className="bl-botao bl-botao-azul"
                     >
                       Quero atender na BION
                       <Seta />
-                    </a>
+                    </button>
                     <Link
                       href="/termos-medico"
                       className="bl-texto-2 text-[14px] underline decoration-[var(--bl-sublinhado)] underline-offset-4 hover:text-[var(--bl-azul-icone)]"
@@ -774,15 +772,14 @@ export function Landing() {
                       Sou paciente
                       <Seta />
                     </button>
-                    <a
-                      href={WHATSAPP_MEDICOS}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={irParaCadastroMedico}
                       className="bl-botao bl-botao-contorno"
                     >
                       <Stethoscope className="h-[18px] w-[18px]" aria-hidden />
                       Sou médico
-                    </a>
+                    </button>
                   </div>
                 </div>
               </div>

@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { quandoClinica } from "@/lib/server/fuso";
 import { nomesMedicamentosEmUso } from "@/lib/server/medicamentos-legado";
 import { dataNascimentoParaIso, idadeDeNascimento } from "@/lib/idade";
+import { IDS_DEMO, ehContaDemo } from "@/lib/contas-demo";
 import type { MedicoCodificado } from "@/lib/bion-ia-acao";
 
 export type DadosContextoPaciente = {
@@ -103,7 +104,7 @@ export async function carregarContextoPaciente(userId: string): Promise<DadosCon
       take: 2,
     }),
     db.perfilMedico.findMany({
-      where: { status: "ativo", user: { status: "ativo" } },
+      where: { status: "ativo", user: { status: "ativo" }, ...(ehContaDemo(userId) ? {} : { userId: { notIn: IDS_DEMO } }) },
       select: { especialidade: true, user: { select: { id: true, nome: true } } },
       orderBy: { userId: "asc" },
       take: 8,
