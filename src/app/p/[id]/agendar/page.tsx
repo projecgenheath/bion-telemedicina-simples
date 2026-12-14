@@ -181,7 +181,7 @@ export default function PaginaAgendarMedica() {
       });
       const j = (await r.json().catch(() => ({}))) as {
         erro?: string;
-        consulta?: { id?: string; pago?: boolean };
+        consulta?: { id?: string; pago?: boolean; semCobranca?: boolean };
       };
       if (r.status === 401) {
         irParaCadastro(escolha);
@@ -198,6 +198,16 @@ export default function PaginaAgendarMedica() {
       if (!r.ok || !j.consulta?.id) {
         setErro(j.erro ?? "Não foi possível reservar esse horário. Escolha outro.");
         setEtapa("agenda");
+        return;
+      }
+      // Piloto sem cobrança: a consulta já nasce confirmada e sem Pagamento.
+      // Segue direto para a confirmação (4 de 4), sem abrir checkout.
+      if (j.consulta.semCobranca === true) {
+        limparEscolha();
+        setAvisoPronto(
+          `Consulta confirmada${agenda ? ` com ${agenda.nome}` : ""} — ${escolha.rotulo} às ${escolha.hora}. Nenhum pagamento será cobrado por esta consulta.`,
+        );
+        setEtapa("pronto");
         return;
       }
       if (j.consulta.pago === true) {
