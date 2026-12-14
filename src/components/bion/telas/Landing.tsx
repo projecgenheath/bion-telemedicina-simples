@@ -114,7 +114,7 @@ const BENEFICIOS_PACIENTE = [
     icone: FileText,
     titulo: "Documentos no seu histórico",
     texto:
-      "Receitas, atestados e orientações emitidos pelo médico e guardados no seu histórico.",
+      "Receitas e atestados emitidos pelo médico, com as orientações dele, guardados no histórico da sua conta. Os documentos ainda não têm assinatura digital ICP-Brasil e podem não ser aceitos por farmácias, empresas e outros serviços.",
   },
 ];
 
@@ -131,7 +131,7 @@ const BARRAS_REPASSES = [30, 44, 38, 56, 50, 66, 60, 74, 68, 86, 80, 100];
 const AGENDA_HOJE = [
   {
     hora: "09:00",
-    paciente: "Retorno — pressão arterial",
+    paciente: "Retorno",
     estado: "Confirmada",
   },
   {
@@ -156,7 +156,7 @@ const FAQ = [
   {
     pergunta: "A consulta gera receita e atestado?",
     resposta:
-      "Sim. O médico emite receitas, atestados e orientações, e tudo fica guardado no seu histórico dentro do app.",
+      "Sim. Receitas e atestados são emitidos pelo médico, com as orientações dele, e ficam guardados no histórico da sua conta. Os documentos ainda não têm assinatura digital ICP-Brasil e podem não ser aceitos por farmácias, empresas e outros serviços.",
   },
   {
     pergunta: "Sou médico. Como começo a atender?",
@@ -322,9 +322,8 @@ export function Landing() {
                   </h1>
 
                   <p className="bl-texto-2 bl-entra bl-entra-2 mt-5 max-w-lg text-[15px] leading-relaxed lg:text-[17px]">
-                    Agende pelo navegador, pague com segurança e entre na sala
-                    de vídeo na hora marcada. Sem fila, sem trânsito e sem
-                    instalar nada — a consulta acontece onde você estiver.
+                    Agende pelo navegador e entre na sala de vídeo na hora
+                    marcada. Sem fila e sem trânsito, sem instalar nada.
                   </p>
 
                   <div className="bl-hero-acoes bl-entra bl-entra-2 mt-7 flex flex-wrap items-center gap-3">
@@ -507,6 +506,11 @@ export function Landing() {
                     </section>
                   ))}
                 </div>
+                <p className="bl-texto-2 mt-4 max-w-3xl text-[14px] leading-relaxed">
+                  Os documentos emitidos ainda não têm assinatura digital
+                  ICP-Brasil e podem não ser aceitos por farmácias, empresas e
+                  outros serviços.
+                </p>
               </div>
             </section>
 
@@ -796,18 +800,20 @@ export function Landing() {
                   <div className="bl-texto-2 text-[12px]">
                     © 2026 — Plataforma de tecnologia para telemedicina
                   </div>
-                  <p className="bl-texto-2 mt-1 max-w-xl text-[11px] leading-relaxed">
+                  <p className="bl-texto-2 mt-1 max-w-xl text-[14px] leading-relaxed">
                     A BION é uma plataforma tecnológica de intermediação. As
                     consultas são realizadas por médicos autônomos com CRM
                     ativo. Cada médico responde pelo próprio atendimento; a
                     BION não tem diretor técnico nem responsável técnico
-                    médico. Os documentos emitidos ainda não têm assinatura
-                    digital ICP-Brasil e podem não ser aceitos por farmácias,
-                    empresas e outros serviços. Em caso de urgência ou
-                    emergência, ligue 192 (SAMU) ou procure um
-                    pronto-socorro.
+                    médico. Em caso de urgência ou emergência, ligue 192
+                    (SAMU) ou procure um pronto-socorro.
                   </p>
-                  <p className="bl-texto-2 mt-1 max-w-xl text-[11px] leading-relaxed">
+                  <p className="mt-2 max-w-xl text-[14px] leading-relaxed">
+                    Os documentos emitidos ainda não têm assinatura digital
+                    ICP-Brasil e podem não ser aceitos por farmácias, empresas
+                    e outros serviços.
+                  </p>
+                  <p className="bl-texto-2 mt-1 max-w-xl text-[14px] leading-relaxed">
                     Contato: oxygenbiomedical@gmail.com
                   </p>
                 </div>
