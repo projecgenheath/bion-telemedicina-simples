@@ -10,6 +10,7 @@ import { ConsultaAreaVideo } from "@/components/bion/consulta/AreaVideo";
 import { ConsultaControlesMidia } from "@/components/bion/consulta/ControlesMidia";
 import { ConsultaPainelLateral } from "@/components/bion/consulta/PainelLateral";
 import { ModalBion } from "@/components/bion/ModalBion";
+import { AvisoTelaConsulta, BotaoRodape, type Lado } from "@/components/bion/consulta/agenda-ui";
 import type { PapelSala, SalaConsulta } from "@/components/bion/consulta/useSalaConsulta";
 
 const nada = () => {};
@@ -219,27 +220,14 @@ const TEXTOS_ERRO_SALA: Record<ErroSala, { titulo: string; detalhe: string }> = 
  * (`erroSala`) e a tela mostra a orientação — antes o paciente ficava em
  * "O médico vai entrar em instantes" para sempre, com a presença morta.
  */
-export function ErroSalaFatal({ erro, onVoltar }: { erro: ErroSala; onVoltar: () => void }) {
+export function ErroSalaFatal({ erro, onVoltar, lado = "medico" }: { erro: ErroSala; onVoltar: () => void; lado?: Lado }) {
   const textos = TEXTOS_ERRO_SALA[erro];
   return (
-    <div className="min-h-[100dvh] bg-slate-950 flex items-center justify-center text-white p-6">
-      <div role="alert" className="flex flex-col items-center gap-4 text-center max-w-md">
-        <div className="w-16 h-16 rounded-3xl bg-destructive/20 border-2 border-destructive/40 flex items-center justify-center">
-          <ShieldAlert className="w-7 h-7 text-white" />
-        </div>
-        <div>
-          <h1 className="text-lg font-bold">{textos.titulo}</h1>
-          <p className="text-xs text-slate-300 mt-1 leading-relaxed">{textos.detalhe}</p>
-        </div>
-        <button
-          type="button"
-          onClick={onVoltar}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-bold transition"
-        >
-          <ArrowLeft className="w-4 h-4" /> Voltar ao início
-        </button>
-      </div>
-    </div>
+    <AvisoTelaConsulta lado={lado} id="sala-erro" icone={ShieldAlert} titulo={textos.titulo} detalhe={textos.detalhe}>
+      <BotaoRodape onClick={onVoltar}>
+        <ArrowLeft className="w-4 h-4" aria-hidden /> Voltar ao início
+      </BotaoRodape>
+    </AvisoTelaConsulta>
   );
 }
 
@@ -251,26 +239,16 @@ export function ConsultaNaoEncontrada({ role }: { role: PapelSala }) {
   const router = useRouter();
   const destino = rotaInicioPorPapel(role);
   return (
-    <div className="min-h-[100dvh] bg-slate-950 flex items-center justify-center text-white p-6">
-      <div role="alert" className="flex flex-col items-center gap-4 text-center max-w-md">
-        <div className="w-16 h-16 rounded-3xl bg-primary/20 border-2 border-primary/40 flex items-center justify-center">
-          <SearchX className="w-7 h-7 text-white" />
-        </div>
-        <div>
-          <h1 className="text-lg font-bold">Consulta não encontrada</h1>
-          <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-            O link pode estar errado ou a consulta não existe mais. Confira a sua agenda.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => router.replace(destino)}
-          data-destino={destino}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-bold transition"
-        >
-          <ArrowLeft className="w-4 h-4" /> Voltar ao início
-        </button>
-      </div>
-    </div>
+    <AvisoTelaConsulta
+      lado={role === "paciente" ? "paciente" : "medico"}
+      id="sala-nao-encontrada"
+      icone={SearchX}
+      titulo="Consulta não encontrada"
+      detalhe="O link pode estar errado ou a consulta não existe mais. Confira a sua agenda."
+    >
+      <BotaoRodape onClick={() => router.replace(destino)} data-destino={destino}>
+        <ArrowLeft className="w-4 h-4" aria-hidden /> Voltar ao início
+      </BotaoRodape>
+    </AvisoTelaConsulta>
   );
 }

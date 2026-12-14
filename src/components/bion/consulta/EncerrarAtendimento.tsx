@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Clock, Loader2, LogOut, UserX, WifiOff, X } from "lucide-react";
-import { ModalBion } from "@/components/bion/ModalBion";
+import { CheckCircle2, Clock, Loader2, LogOut, TriangleAlert, UserX, WifiOff } from "lucide-react";
+import { BotaoRodape, CartaoAgenda, FolhaConsulta, LinhaAgenda, RodapeFolha } from "@/components/bion/consulta/agenda-ui";
 import { efeitoFaltaPaciente, type ModeloPagamentoWire } from "@/lib/recebimento-modelo";
 
 /** Estado vindo de GET /api/medico/consultas/[id]/desfecho. */
@@ -131,168 +131,132 @@ export function EncerrarAtendimento({
   const encerrada = estado && !["confirmada", "em_espera", "pendente_anamnese"].includes(estado.status);
   const ocupado = enviando !== null;
 
-  const botaoBase =
-    "w-full text-left rounded-2xl border p-4 flex items-start gap-3 transition disabled:opacity-55 disabled:cursor-not-allowed";
+  const fmtLibera = liberaEm !== null ? fmtHora.format(liberaEm) : null;
 
   return (
-    <ModalBion
+    <FolhaConsulta
       aberto={aberto}
       onFechar={() => (ocupado ? undefined : onFechar())}
       titulo="Encerrar atendimento"
-      largura="max-w-md"
-      overlay="bg-black/70 backdrop-blur-sm"
+      subtitulo={
+        estado && !desfecho && !encerrada
+          ? comPaciente
+            ? "O paciente entrou na sala. Como terminou o atendimento?"
+            : "O paciente não entrou na sala depois do horário. A consulta não pode ser concluída sem ele."
+          : "Escolha como fica esta consulta."
+      }
       foraFecha={false}
-      className="py-4"
     >
-      <div className="bg-card text-foreground border rounded-3xl w-full p-6 space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto" data-bm-encerrar>
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-lg font-bold">Encerrar atendimento</h3>
-          <button type="button" onClick={onFechar} disabled={ocupado} className="text-muted-foreground" aria-label="Voltar à chamada">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+      <div className="space-y-3" data-bm-encerrar>
         {carregando && !estado ? (
-          <p className="text-sm text-muted-foreground inline-flex items-center gap-2" role="status">
+          <p className="bm-cfg-cartao bm-cfg-texto-2 inline-flex w-full items-center gap-2" role="status">
             <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden /> Conferindo a sala…
           </p>
         ) : null}
 
         {estado && (desfecho || encerrada) ? (
           <>
-            <p className="text-sm">
-              {desfecho
-                ? `Esta consulta já tem desfecho registrado: ${ROTULO_DESFECHO[desfecho.tipo] ?? desfecho.tipo}${desfecho.por === "sistema" ? " (pelo sistema)" : ""}.`
-                : estado.status === "concluida"
-                  ? "Esta consulta já foi concluída."
-                  : "Esta consulta não está mais ativa."}
-            </p>
-            <button
-              type="button"
-              disabled={ocupado}
-              onClick={() => void escolher("sair")}
-              className="w-full py-3 rounded-2xl bg-primary text-primary-foreground font-bold text-sm"
-            >
-              Sair da sala
-            </button>
+            <CartaoAgenda
+              id="encerrar-ja"
+              icone={CheckCircle2}
+              titulo="Nada a registrar"
+              subtitulo={
+                desfecho
+                  ? `Esta consulta já tem desfecho registrado: ${ROTULO_DESFECHO[desfecho.tipo] ?? desfecho.tipo}${desfecho.por === "sistema" ? " (pelo sistema)" : ""}.`
+                  : estado.status === "concluida"
+                    ? "Esta consulta já foi concluída."
+                    : "Esta consulta não está mais ativa."
+              }
+            />
+            <RodapeFolha>
+              <BotaoRodape disabled={ocupado} onClick={() => void escolher("sair")}>
+                Sair da sala
+              </BotaoRodape>
+            </RodapeFolha>
           </>
         ) : null}
 
         {estado && !desfecho && !encerrada ? (
           <>
-            <p className="text-sm text-muted-foreground">
-              {comPaciente
-                ? "O paciente entrou na sala. Como terminou o atendimento?"
-                : "O paciente não entrou na sala depois do horário. A consulta não pode ser concluída sem ele."}
-            </p>
-
-            <div className="space-y-2.5">
-              {comPaciente ? (
-                <button
-                  type="button"
-                  disabled={ocupado}
-                  onClick={() => void escolher("concluir")}
-                  className={`${botaoBase} border-emerald-600/40 bg-emerald-600/10 hover:bg-emerald-600/15`}
-                >
-                  <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-700 dark:text-emerald-400 mt-0.5" aria-hidden />
-                  <span>
-                    <span className="block text-sm font-bold">{enviando === "concluir" ? "Concluindo…" : "Concluir consulta"}</span>
-                    <span className="block text-xs text-muted-foreground mt-0.5">
-                      O atendimento aconteceu (mesmo que a conexão tenha caído no fim). Você recebe normalmente.
-                    </span>
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={ocupado || !estado.falta.pode}
-                  onClick={() => void escolher("falta_paciente")}
-                  className={`${botaoBase} border-border hover:bg-muted`}
-                  aria-describedby="bm-falta-ajuda"
-                >
-                  <UserX className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
-                  <span>
-                    <span className="block text-sm font-bold">
-                      {enviando === "falta_paciente" ? "Registrando…" : "Paciente não compareceu"}
-                    </span>
-                    <span id="bm-falta-ajuda" className="block text-xs text-muted-foreground mt-0.5">
-                      {estado.falta.pode
-                        ? efeitoFaltaPaciente(estado.modelo, "Você recebe normalmente. O paciente pode pedir reembolso em até 7 dias.")
-                        : liberaEm !== null && faltaMs > 0
-                          ? `Disponível às ${fmtHora.format(liberaEm)}, 15 min depois do horário.`
-                          : (estado.falta.mensagem ?? "Ainda não disponível.")}
-                    </span>
-                    {!estado.falta.pode && liberaEm !== null && faltaMs > 0 ? (
-                      <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold tabular-nums" role="timer" aria-live="off">
-                        <Clock className="w-3.5 h-3.5" aria-hidden /> Faltam {mmss(faltaMs)}
+            <CartaoAgenda id="encerrar-opcoes" icone={LogOut} titulo="Desfecho" subtitulo="O servidor confere de novo antes de registrar.">
+              <div className="grid gap-1.5">
+                {comPaciente ? (
+                  <LinhaAgenda
+                    icone={CheckCircle2}
+                    tom="ok"
+                    disabled={ocupado}
+                    onClick={() => void escolher("concluir")}
+                    titulo={enviando === "concluir" ? "Concluindo…" : "Concluir consulta"}
+                    sub="O atendimento aconteceu (mesmo que a conexão tenha caído no fim). Você recebe normalmente."
+                  />
+                ) : (
+                  <LinhaAgenda
+                    icone={UserX}
+                    disabled={ocupado || !estado.falta.pode}
+                    onClick={() => void escolher("falta_paciente")}
+                    aria-describedby="bm-falta-ajuda"
+                    titulo={enviando === "falta_paciente" ? "Registrando…" : "Paciente não compareceu"}
+                    sub={
+                      <span id="bm-falta-ajuda">
+                        {estado.falta.pode
+                          ? efeitoFaltaPaciente(estado.modelo, "Você recebe normalmente. O paciente pode pedir reembolso em até 7 dias.")
+                          : liberaEm !== null && faltaMs > 0
+                            ? `Disponível às ${fmtLibera}, 15 min depois do horário.`
+                            : (estado.falta.mensagem ?? "Ainda não disponível.")}
                       </span>
-                    ) : null}
-                  </span>
-                </button>
-              )}
+                    }
+                    selo={
+                      !estado.falta.pode && liberaEm !== null && faltaMs > 0 ? (
+                        <span className="bm-cfg-selo bm-cfg-selo-aviso inline-flex items-center gap-1 tabular-nums" role="timer" aria-live="off">
+                          <Clock className="w-3 h-3" aria-hidden /> {mmss(faltaMs)}
+                        </span>
+                      ) : null
+                    }
+                  />
+                )}
 
-              <button
-                type="button"
-                disabled={ocupado || agora + desvio < Date.parse(estado.dataInicio)}
-                onClick={() => void escolher("falha_tecnica")}
-                className={`${botaoBase} border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/15`}
-              >
-                <WifiOff className="w-5 h-5 shrink-0 text-amber-700 dark:text-amber-400 mt-0.5" aria-hidden />
-                <span>
-                  <span className="block text-sm font-bold">{enviando === "falha_tecnica" ? "Registrando…" : "Falha técnica"}</span>
-                  <span className="block text-xs text-muted-foreground mt-0.5">
-                    A consulta não pôde acontecer. O paciente remarca sem custo ou recebe o valor de volta, e você não recebe por ela.
-                  </span>
-                </span>
+                <LinhaAgenda
+                  icone={WifiOff}
+                  tom="alerta"
+                  disabled={ocupado || agora + desvio < Date.parse(estado.dataInicio)}
+                  onClick={() => void escolher("falha_tecnica")}
+                  titulo={enviando === "falha_tecnica" ? "Registrando…" : "Falha técnica"}
+                  sub="A consulta não pôde acontecer. O paciente remarca sem custo ou recebe o valor de volta, e você não recebe por ela."
+                />
+
+                {!comPaciente ? (
+                  <LinhaAgenda
+                    icone={LogOut}
+                    disabled={ocupado}
+                    onClick={() => void escolher("sair")}
+                    titulo="Sair sem concluir"
+                    sub={`Nada é registrado agora. Dá para marcar pela agenda até ${fmtHora.format(Date.parse(estado.prazo))} de hoje.`}
+                  />
+                ) : null}
+              </div>
+            </CartaoAgenda>
+
+            <RodapeFolha>
+              <button type="button" disabled={ocupado} onClick={onFechar} className="bm-cfg-botao-sec w-full justify-center">
+                Voltar à chamada
               </button>
-
-              {!comPaciente ? (
-                <button
-                  type="button"
-                  disabled={ocupado}
-                  onClick={() => void escolher("sair")}
-                  className={`${botaoBase} border-border hover:bg-muted`}
-                >
-                  <LogOut className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
-                  <span>
-                    <span className="block text-sm font-bold">Sair sem concluir</span>
-                    <span className="block text-xs text-muted-foreground mt-0.5">
-                      Nada é registrado agora. Dá para marcar pela agenda até {fmtHora.format(Date.parse(estado.prazo))} de hoje.
-                    </span>
-                  </span>
-                </button>
-              ) : null}
-            </div>
-
-            <button
-              type="button"
-              disabled={ocupado}
-              onClick={onFechar}
-              className="w-full text-center text-sm font-bold text-primary underline underline-offset-2"
-            >
-              Voltar à chamada
-            </button>
+            </RodapeFolha>
           </>
         ) : null}
 
         {erro ? (
           <>
-            <p className="text-sm font-semibold text-red-700 dark:text-red-400" role="alert">
-              {erro}
+            <p className="bm-cfg-erro" role="alert">
+              <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+              <span>{erro}</span>
             </p>
             {/* Falha no GET de desfecho: tentar de novo aqui, sem fechar e reabrir. */}
             {!carregando && !ocupado ? (
-              <button
-                type="button"
-                onClick={() => void carregar()}
-                className="w-full py-3 rounded-2xl bg-primary text-primary-foreground font-bold text-sm"
-              >
-                Tentar novamente
-              </button>
+              <BotaoRodape onClick={() => void carregar()}>Tentar novamente</BotaoRodape>
             ) : null}
           </>
         ) : null}
       </div>
-    </ModalBion>
+    </FolhaConsulta>
   );
 }

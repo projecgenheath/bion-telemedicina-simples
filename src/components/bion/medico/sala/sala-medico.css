@@ -71,13 +71,8 @@
 .bms-redondo.bms-ativo { background: var(--bms-azul); color: #242424; }
 .bms-redondo.bms-encerrar { background: var(--bms-vermelho); color: #fff; }
 .bms-redondo.bms-encerrar:hover { background: #c81d22; }
-.bms-redondo:focus-visible, .bms-documentos button:focus-visible, .bms-mais-menu button:focus-visible { outline: 3px solid #76a1f3; outline-offset: 2px; }
+.bms-redondo:focus-visible, .bms-documentos button:focus-visible { outline: 3px solid #76a1f3; outline-offset: 2px; }
 .bms-mais { position: relative; }
-.bms-mais-menu { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-30%); min-width: 15rem; padding: 6px; border-radius: 16px; background: #fff; color: #242424; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28); display: flex; flex-direction: column; }
-.bms-mais-menu button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; text-align: left; }
-.bms-mais-menu button:hover:not(:disabled) { background: #f3f5f7; }
-.bms-mais-menu button:disabled { color: #6e6e6e; }
-.bms-mais-menu svg { width: 17px; height: 17px; flex-shrink: 0; }
 .bms-so-largo { display: none !important; }
 
 .bms-documentos { flex-direction: column; gap: 8px; }
@@ -119,7 +114,6 @@
 }
 .bms-fone-desligar { transform: rotate(135deg); }
 /* O painel compartilhado é escuro também no tema claro; o link "Inserir modelo" usava o roxo do tema claro (1,1:1). Só no médico. */
-.bms-painel .text-primary { color: #76a1f3; }
 
 /* ===== Etapa 4, rodada 2: vidro claro da ref. 03, espera na paleta, aba Evolução na paleta ===== */
 .bms {
@@ -176,8 +170,8 @@
 /* Etapa 5: trava da evolução FORA da sala (/consulta com evolução      */
 /* pendente) e modais da sala (receita, atestado, exame, encerrar).     */
 /* e o painel branco da evolução aberto na sala. Tokens só nesses      */
-/* escopos do médico: o painel lateral escuro da sala                   */
-/* (.bms-painel) NÃO muda (aguarda decisão do Alisson).                 */
+/* escopos do médico. O painel da sala (.bms-painel) usa o visual da    */
+/* "Minha agenda" (bm-cfg, consulta/agenda-ui.tsx).                     */
 /* ==================================================================== */
 .bms-trava,
 .bms-modal,
