@@ -813,9 +813,6 @@ export function Landing() {
                     ICP-Brasil e podem não ser aceitos por farmácias, empresas
                     e outros serviços.
                   </p>
-                  <p className="bl-texto-2 mt-1 max-w-xl text-[14px] leading-relaxed">
-                    Contato: oxygenbiomedical@gmail.com
-                  </p>
                 </div>
               </div>
               <nav
