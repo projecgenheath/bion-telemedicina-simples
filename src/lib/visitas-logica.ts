@@ -29,12 +29,46 @@ export function textoCurto(valor: unknown, limite = LIMITE_TEXTO): string | null
 }
 
 /** Caminho da página, sem query nem hash, sempre começando em "/". */
-export function paginaLimpa(valor: unknown): string {
+export const ROTULO_LANDING = "/";
+export const ROTULO_OUTRA_PAGINA = "outra";
+
+/** Id publico de perfil: o formato que o app usa (cuid), sem nada de URL. */
+const ID_PERFIL = /^[A-Za-z0-9_-]{6,40}$/;
+
+export type PaginaDeVisita =
+  | { tipo: "landing" }
+  | { tipo: "perfil"; id: string }
+  | { tipo: "outra" };
+
+/**
+ * Classifica o caminho da visita sem guardar a URL.
+ *
+ * So a home (`/`) e as paginas publicas de perfil (`/p/<id>` e
+ * `/p/<id>/agendar`) sobrevivem. Qualquer outro caminho, URL inteira com
+ * dominio, id fora do formato ou caminho com parametro vira o rotulo fixo
+ * "outra": o banco nunca recebe a URL crua nem a query string.
+ */
+export function classificarPagina(valor: unknown): PaginaDeVisita {
   const t = textoCurto(valor, 300);
-  if (!t) return "/";
-  const semQuery = t.split(/[?#]/)[0];
-  if (!semQuery.startsWith("/")) return "/";
-  return semQuery.slice(0, LIMITE_TEXTO) || "/";
+  if (!t) return { tipo: "outra" };
+  const caminho = t.split(/[?#]/)[0];
+  if (!caminho.startsWith("/")) return { tipo: "outra" };
+  if (caminho === ROTULO_LANDING) return { tipo: "landing" };
+  const achado = /^\/p\/([^/]+)(\/agendar)?$/.exec(caminho);
+  if (!achado) return { tipo: "outra" };
+  return ID_PERFIL.test(achado[1]) ? { tipo: "perfil", id: achado[1] } : { tipo: "outra" };
+}
+
+/**
+ * Rotulo que vai para o banco.
+ *
+ * O id do perfil so e gravado depois de confirmado na tabela de perfis
+ * (`idConfirmado`); sem confirmacao, a linha cai em "outra".
+ */
+export function rotuloDaPagina(pagina: PaginaDeVisita, idConfirmado?: string | null): string {
+  if (pagina.tipo === "landing") return ROTULO_LANDING;
+  if (pagina.tipo === "perfil" && idConfirmado) return `/p/${idConfirmado}`;
+  return ROTULO_OUTRA_PAGINA;
 }
 
 /** 7, 30 ou 90 dias; qualquer outra coisa cai no padrão de 30. */
@@ -75,10 +109,12 @@ export type LinhaVisita = {
   criadoEm: Date;
   origem: string | null;
   campanha: string | null;
+  pagina: string;
 };
 
 export type GrupoCampanha = { campanha: string | null; origem: string | null; visitas: number };
 export type GrupoOrigem = { origem: string | null; visitas: number };
+export type GrupoPagina = { pagina: string; visitas: number };
 
 /**
  * Conta visitas por campanha e por origem dentro da janela.
@@ -89,12 +125,18 @@ export type GrupoOrigem = { origem: string | null; visitas: number };
 export function agruparVisitas(
   linhas: LinhaVisita[],
   desde: Date,
-): { total: number; porCampanha: GrupoCampanha[]; porOrigem: GrupoOrigem[] } {
+): {
+  total: number;
+  porCampanha: GrupoCampanha[];
+  porOrigem: GrupoOrigem[];
+  porPagina: GrupoPagina[];
+} {
   const corte = desde.getTime();
   const dentro = linhas.filter((l) => l.criadoEm.getTime() >= corte);
 
   const campanhas = new Map<string, GrupoCampanha>();
   const origens = new Map<string, GrupoOrigem>();
+  const paginas = new Map<string, GrupoPagina>();
 
   for (const l of dentro) {
     const chaveCampanha = `${l.campanha ?? ""}\u0000${l.origem ?? ""}`;
@@ -106,6 +148,10 @@ export function agruparVisitas(
     const o = origens.get(chaveOrigem);
     if (o) o.visitas += 1;
     else origens.set(chaveOrigem, { origem: l.origem, visitas: 1 });
+
+    const p = paginas.get(l.pagina);
+    if (p) p.visitas += 1;
+    else paginas.set(l.pagina, { pagina: l.pagina, visitas: 1 });
   }
 
   const ordenar = <T extends { visitas: number }>(a: T, b: T) => b.visitas - a.visitas;
@@ -114,7 +160,41 @@ export function agruparVisitas(
     total: dentro.length,
     porCampanha: [...campanhas.values()].sort(ordenar),
     porOrigem: [...origens.values()].sort(ordenar),
+    porPagina: [...paginas.values()].sort(ordenar),
   };
+}
+
+/**
+ * Ids de perfil que apareceram na contagem, para o relatorio trocar o id pelo
+ * nome publico do medico. Nunca devolve mais que o teto pedido.
+ */
+export function perfisDaContagem(porPagina: GrupoPagina[], teto = 50): string[] {
+  return porPagina
+    .filter((p) => p.pagina.startsWith("/p/"))
+    .map((p) => p.pagina.slice(3))
+    .slice(0, teto);
+}
+
+/**
+ * Janela em que a visita aceita receber a atribuicao. Depois disso a linha e
+ * historico: o aceite tardio nao reescreve contagem antiga.
+ */
+export const JANELA_ATRIBUICAO_MS = 60 * 60 * 1000;
+
+/**
+ * A linha pode receber o hash do `fbclid`?
+ *
+ * So quando ainda nao tem hash (quem recusou fica nulo para sempre) e quando
+ * foi criada dentro da janela. Evita que um id antigo seja reaproveitado para
+ * reescrever visita de outro dia.
+ */
+export function podeAtribuir(
+  linha: { criadoEm: Date; fbclidHash: string | null },
+  agora = new Date(),
+): boolean {
+  if (linha.fbclidHash !== null) return false;
+  const idade = agora.getTime() - linha.criadoEm.getTime();
+  return idade >= 0 && idade <= JANELA_ATRIBUICAO_MS;
 }
 
 /** Início da janela do período, contado em dias de 24h. */

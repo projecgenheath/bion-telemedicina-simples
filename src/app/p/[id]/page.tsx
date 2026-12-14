@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { BadgeCheck, CalendarCheck, Star } from "lucide-react";
+import { VisitasLanding } from "@/components/bion/VisitasLanding";
 
 type MedicoPublico = {
   id: string;
@@ -62,6 +63,7 @@ export default function PerfilPublicoPage() {
 
   return (
     <div className="min-h-screen bg-[#f1ecfb] text-[#1a1040] dark:bg-[#0a0618] dark:text-[#f4f1fd]">
+      <VisitasLanding />
       <div className="max-w-md mx-auto p-6">
         <div className="rounded-3xl p-6 bg-white border border-[#24058D]/10 shadow-[0_12px_32px_-12px_rgba(36,5,141,0.25)] dark:bg-white/[0.06] dark:border-white/10 dark:shadow-none">
           <div className="flex items-center gap-4">
