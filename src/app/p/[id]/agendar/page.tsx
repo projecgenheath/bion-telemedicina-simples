@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { agendaLivreDoMedico } from "@/components/bion/paciente/agenda-medico";
+import { VisitasLanding } from "@/components/bion/VisitasLanding";
 import { separarPorTurno } from "@/components/bion/agendamento/horarios";
 import { AvisoCartaoIndisponivel } from "@/components/bion/paciente/BotaoPagarStripe";
 import { OfertaInstalarApp } from "@/components/bion/paciente/OfertaInstalarApp";
@@ -242,6 +243,7 @@ export default function PaginaAgendarMedica() {
 
   return (
     <div className="min-h-screen bg-[#eff3f4] text-[#242424] dark:bg-[#0e1013] dark:text-[#f2f4f7]">
+      <VisitasLanding />
       <div className="mx-auto max-w-md px-5 pb-10 pt-[max(1rem,env(safe-area-inset-top))]">
         <a href={`/p/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#5f5f5f] dark:text-[#b6bcc6]">
           ← {agenda.nome}
