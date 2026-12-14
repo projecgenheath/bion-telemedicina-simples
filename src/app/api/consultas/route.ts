@@ -167,8 +167,13 @@ export async function POST(req: NextRequest) {
     // Só cartão (checkout Stripe), nunca Pix. Flag desligada com gateway
     // real: 503 ANTES de criar qualquer coisa (o retorno grátis não cobra e
     // continua liberado; quem decide se é grátis é a transação abaixo).
+    //
+    // Piloto sem cobrança (`BION_CONSULTA_SEM_COBRANCA=1`, só no servidor):
+    // a consulta nasce confirmada, com valor 0 e sem nenhuma cobrança, em vez
+    // de responder 503. Sem a chave, nada muda.
+    const semCobranca = process.env.BION_CONSULTA_SEM_COBRANCA === "1";
     const decisao = decisaoCobranca(stripeAtivo(), modoGateway());
-    if (decisao === "indisponivel" && !origemRetorno) {
+    if (decisao === "indisponivel" && !origemRetorno && !semCobranca) {
       const r = respostaIndisponivel();
       return Response.json(r.corpo, { status: r.status });
     }
@@ -256,14 +261,16 @@ export async function POST(req: NextRequest) {
             // Retorno grátis (até 30 dias da origem, um por origem): decidido
             // AQUI, dentro da transação e com trava pela consulta de origem,
             // para dois pedidos simultâneos não ganharem dois retornos grátis.
-            let gratis = false;
+            let gratis = semCobranca;
             if (origemRetorno) {
               await t.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"retorno-gratis:" + origemRetorno.id}))`;
               const anteriores = await t.consulta.findMany({
                 where: { consultaOrigemId: origemRetorno.id, tipoAtendimento: "retorno" },
                 select: { status: true, valor: true },
               });
-              gratis = retornoEhGratis(origemRetorno.dataInicio, dataInicio, jaUsouRetornoGratis(anteriores));
+              gratis =
+                semCobranca ||
+                retornoEhGratis(origemRetorno.dataInicio, dataInicio, jaUsouRetornoGratis(anteriores));
             }
             // Retorno pago sem cartão disponível: desfaz a transação (503).
             if (!gratis && decisao === "indisponivel") throw new PagamentoIndisponivel();
@@ -331,10 +338,10 @@ export async function POST(req: NextRequest) {
     // Retorno grátis: não existe cobrança; a consulta já nasceu confirmada e
     // paga com valor 0 (o repasse ignora valor 0, #77). As demais são pagas
     // com cartão (checkout Stripe) — o app não cobra por Pix.
-    const retornoGratis = !!origemRetorno && consulta.valor === 0 && consulta.status === "confirmada";
-    const cobranca = retornoGratis ? null : await criarCobranca(consulta.id, consulta.valor, "cartao");
+    const semCobrancaConsulta = consulta.valor === 0 && consulta.status === "confirmada";
+    const cobranca = semCobrancaConsulta ? null : await criarCobranca(consulta.id, consulta.valor, "cartao");
     let pagamento = cobranca ? paraWire(cobranca) : null;
-    let pagoFinal = retornoGratis;
+    let pagoFinal = semCobrancaConsulta;
     const eventos: NotifPayload[] = [
       {
         tipo: "agenda",
@@ -357,9 +364,19 @@ export async function POST(req: NextRequest) {
       detalhes: `Agendamento com ${medico.nome} — ${consulta.especialidade} em ${body.data} às ${body.hora} (em_espera — aguardando pagamento)`,
     };
 
-    let statusFinal: string = retornoGratis ? "confirmada" : status;
+    let statusFinal: string = semCobrancaConsulta ? "confirmada" : status;
 
-    if (retornoGratis) {
+    if (semCobrancaConsulta && !origemRetorno) {
+      // Piloto sem cobrança: consulta confirmada com valor 0, sem pagamento.
+      eventos[1] = {
+        tipo: "agenda",
+        titulo: "Consulta confirmada",
+        texto: `${consulta.especialidade} com ${medico.nome} — ${body.data} às ${body.hora} está confirmada. A sala abre 30 minutos antes; a triagem com a BION IA fica disponível até 5 minutos antes do horário.`,
+        usuarioId: usuario.id,
+      };
+      audit.acao = "CONSULTA_AGENDADA_SEM_COBRANCA";
+      audit.detalhes = `Agendamento sem cobrança (piloto) com ${medico.nome} — ${consulta.especialidade} em ${body.data} às ${body.hora} (valor 0, confirmada, sem pagamento)`;
+    } else if (semCobrancaConsulta) {
       eventos[1] = {
         tipo: "agenda",
         titulo: "Retorno confirmado",
