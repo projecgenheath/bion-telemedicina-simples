@@ -1236,3 +1236,24 @@ model OrigemAquisicao {
   @@index([origem, criadoEm])
   @@index([criadoEm])
 }
+
+/// Contador de visita da landing, no servidor (sem cookie, sem IP, sem user-agent).
+/// `fbclidHash` so existe quando a visita chegou com consentimento=1 e e o
+/// sha256 do sal do dia + fbclid: nao reidentifica ninguem depois de 24h.
+model VisitaLanding {
+  id       String   @id @default(cuid())
+  criadoEm DateTime @default(now())
+
+  pagina String  // caminho puro, sem query (ex.: "/")
+  origem String? // utm_source
+  midia  String? // utm_medium
+  campanha String? // utm_campaign
+  conteudo String? // utm_content
+  termo    String? // utm_term
+
+  fbclidHash String? // null quando a visita recusou a medicao
+
+  @@index([criadoEm])
+  @@index([campanha, criadoEm])
+  @@index([origem, criadoEm])
+}
