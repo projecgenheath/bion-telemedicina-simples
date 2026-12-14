@@ -41,7 +41,7 @@ import "./landing.css";
 
 const DIFERENCIAIS = [
   "Atendimento médico por vídeo",
-  "Profissionais com CRM verificado",
+  "Profissionais com CRM conferido pela BION",
   "Sem mensalidade ou fidelidade",
   "1 retorno sem custo em até 30 dias",
   "Privacidade e segurança LGPD",
@@ -56,7 +56,7 @@ const PASSOS = [
     cor: "bp2-lavanda",
     titulo: "Agende",
     texto:
-      "Escolha o médico pelo perfil verificado e o horário conveniente. Pagamento com cartão em segundos, sem sair de casa.",
+      "Escolha o médico pelo perfil profissional e o horário conveniente. Pagamento com cartão no próprio app, sem sair de casa.",
   },
   {
     n: "02",
@@ -70,7 +70,7 @@ const PASSOS = [
     cor: "bp2-pessego",
     titulo: "Receba",
     texto:
-      "Receita, atestado e orientações assinados pelo médico, direto no app. Seu histórico fica com você.",
+      "Receita, atestado e orientações emitidos pelo médico, direto no app. Seu histórico fica com você.",
   },
 ];
 
@@ -88,21 +88,21 @@ const PILARES_CONFIANCA = [
   {
     icone: CreditCard,
     titulo: "Pagamento seguro",
-    texto: "Checkout com cartão processado em ambiente certificado.",
+    texto: "Pagamento processado pela Stripe.",
   },
   {
     icone: BadgeCheck,
-    titulo: "Médicos verificados",
-    texto: "Cadastro conferido pela equipe antes de atender pacientes.",
+    titulo: "CRM conferido no cadastro",
+    texto: "A BION confere o CRM de cada médico antes de ele atender.",
   },
 ];
 
 const BENEFICIOS_PACIENTE = [
   {
     icone: CalendarCheck,
-    titulo: "Agende em 1 minuto",
+    titulo: "Agende em poucos toques",
     texto:
-      "Médico com CRM verificado e horário em poucos toques. Pague com cartão e receba a confirmação na hora.",
+      "Médico com CRM ativo e horário em poucos toques. Pague com cartão e acompanhe a confirmação pelo app.",
   },
   {
     icone: Video,
@@ -112,17 +112,17 @@ const BENEFICIOS_PACIENTE = [
   },
   {
     icone: FileText,
-    titulo: "Documentos na hora",
+    titulo: "Documentos no seu histórico",
     texto:
-      "Receitas, atestados e orientações assinados eletronicamente pelo médico e guardados no seu histórico.",
+      "Receitas e atestados emitidos pelo médico, com as orientações dele, guardados no histórico da sua conta. Os documentos ainda não têm assinatura digital ICP-Brasil e podem não ser aceitos por farmácias, empresas e outros serviços.",
   },
 ];
 
 const BENEFICIOS_MEDICO = [
   "Agenda, preços e duração definidos por você",
   "Repasses transparentes com acompanhamento diário",
-  "Copiloto de IA para prescrição e evolução",
-  "Perfil público com avaliações de pacientes",
+  "Copiloto de IA para consultas rápidas (CID-10 e modelos de texto)",
+  "Perfil profissional com CRM e UF à vista",
   "Receitas e atestados emitidos em poucos toques",
 ];
 
@@ -131,12 +131,12 @@ const BARRAS_REPASSES = [30, 44, 38, 56, 50, 66, 60, 74, 68, 86, 80, 100];
 const AGENDA_HOJE = [
   {
     hora: "09:00",
-    paciente: "Retorno — pressão arterial",
+    paciente: "Retorno",
     estado: "Confirmada",
   },
   {
     hora: "10:30",
-    paciente: "Primeira consulta — dermatologia",
+    paciente: "Primeira consulta",
     estado: "Paga",
   },
   { hora: "14:00", paciente: "Renovação de receita", estado: "Confirmada" },
@@ -146,17 +146,17 @@ const FAQ = [
   {
     pergunta: "Preciso baixar algum aplicativo?",
     resposta:
-      "Não. Agendamento, pagamento e a própria videoconsulta acontecem no navegador do celular ou do computador. Também existe o app nativo para quem preferir.",
+      "Não. Funciona no navegador do celular ou do computador, sem instalar nada: agendamento, pagamento e a própria videoconsulta acontecem ali.",
   },
   {
     pergunta: "Como funciona o pagamento?",
     resposta:
-      "Você paga a consulta com cartão no checkout seguro, direto no fluxo de agendamento. A confirmação chega na hora.",
+      "Você paga a consulta com cartão, direto no fluxo de agendamento. A confirmação aparece no app.",
   },
   {
     pergunta: "A consulta gera receita e atestado?",
     resposta:
-      "Sim. O médico emite receitas, atestados e orientações assinados eletronicamente, e tudo fica guardado no seu histórico dentro do app.",
+      "Sim. Receitas e atestados são emitidos pelo médico, com as orientações dele, e ficam guardados no histórico da sua conta. Os documentos ainda não têm assinatura digital ICP-Brasil e podem não ser aceitos por farmácias, empresas e outros serviços.",
   },
   {
     pergunta: "Sou médico. Como começo a atender?",
@@ -314,17 +314,16 @@ export function Landing() {
 
                   <h1 className="bl-hero-titulo bl-entra bl-entra-1 mt-5">
                     <span className="block text-[var(--bp2-saudacao)] sm:whitespace-nowrap">
-                      Consulte um médico
+                      Consulta médica por vídeo,
                     </span>
                     <span className="block font-normal">
-                      em minutos, não em semanas.
+                      sem sair de casa.
                     </span>
                   </h1>
 
                   <p className="bl-texto-2 bl-entra bl-entra-2 mt-5 max-w-lg text-[15px] leading-relaxed lg:text-[17px]">
-                    Agende pelo navegador, pague com segurança e entre na sala
-                    de vídeo na hora marcada. Sem fila, sem trânsito e sem
-                    instalar nada — a consulta acontece onde você estiver.
+                    Agende pelo navegador e entre na sala de vídeo na hora
+                    marcada. Sem fila e sem trânsito, sem instalar nada.
                   </p>
 
                   <div className="bl-hero-acoes bl-entra bl-entra-2 mt-7 flex flex-wrap items-center gap-3">
@@ -440,7 +439,7 @@ export function Landing() {
                     <div>
                       <div className="text-[13px]">Receita enviada</div>
                       <div className="bl-texto-2 text-[11px]">
-                        assina em segundos
+                        emitida pelo médico
                       </div>
                     </div>
                   </div>
@@ -507,6 +506,11 @@ export function Landing() {
                     </section>
                   ))}
                 </div>
+                <p className="bl-texto-2 mt-4 max-w-3xl text-[14px] leading-relaxed">
+                  Os documentos emitidos ainda não têm assinatura digital
+                  ICP-Brasil e podem não ser aceitos por farmácias, empresas e
+                  outros serviços.
+                </p>
               </div>
             </section>
 
@@ -534,7 +538,7 @@ export function Landing() {
                   etiqueta="Para você, paciente"
                   claro="Toda a consulta,"
                   forte="na palma da mão."
-                  texto="Da escolha do horário à receita assinada, tudo acontece em um lugar só — sem ligar para clínicas e sem esperar semanas por um retorno."
+                  texto="Da escolha do horário ao documento emitido pelo médico, tudo acontece em um lugar só — sem fila e sem trânsito."
                 />
                 <div className="grid items-start gap-4 lg:grid-cols-[1fr_380px] lg:gap-6">
                   <div className="space-y-3">
@@ -560,7 +564,7 @@ export function Landing() {
                         onClick={irParaCadastroPaciente}
                         className="bl-botao bl-botao-azul"
                       >
-                        Criar conta grátis
+                        Criar conta
                         <Seta />
                       </button>
                     </div>
@@ -581,7 +585,7 @@ export function Landing() {
                           </span>
                         </div>
                         <div className="bl-texto-2 text-[11px]">
-                          Médica com CRM verificado • Ilustrativo
+                          CRM conferido pela BION • Ilustrativo
                         </div>
                       </div>
                       <span className="bp2-mais ml-auto grid h-9 w-9 place-items-center rounded-full">
@@ -608,7 +612,7 @@ export function Landing() {
                       <div className="min-w-0 flex-1">
                         <div className="text-[13px]">Receita renovada</div>
                         <div className="bl-texto-2 text-[11px]">
-                          assinada eletronicamente
+                          emitida pelo médico
                         </div>
                       </div>
                       <span className="text-[11px] text-[var(--bl-verde)]">Pronta</span>
@@ -626,7 +630,7 @@ export function Landing() {
                     etiqueta="Para médicos"
                     claro="Seu consultório,"
                     forte="sem limite de endereço."
-                    texto="Atenda de onde estiver com agenda própria, repasse transparente e um copiloto de IA ao seu lado na prescrição."
+                    texto="Atenda de onde estiver com agenda própria, repasse transparente e um copiloto de IA ao seu lado em consultas rápidas."
                   />
                   <ul className="space-y-2.5">
                     {BENEFICIOS_MEDICO.map((item) => (
@@ -756,12 +760,12 @@ export function Landing() {
                   <h2 className="mt-5 text-[2rem] font-light leading-[1.1] tracking-[-0.02em] lg:text-[3rem]">
                     Comece agora.{" "}
                     <span className="font-normal">
-                      Leva menos que uma consulta.
+                      Sua saúde, no seu tempo.
                     </span>
                   </h2>
                   <p className="bl-final-2 mx-auto mt-4 max-w-xl text-[15px] leading-relaxed lg:text-[17px]">
-                    Crie sua conta grátis — como paciente para consultar em
-                    minutos, ou como médico para atender de qualquer lugar.
+                    Crie sua conta — como paciente, você paga só a consulta que
+                    marcar; como médico, atende de qualquer lugar.
                   </p>
                   <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                     <button
@@ -796,12 +800,18 @@ export function Landing() {
                   <div className="bl-texto-2 text-[12px]">
                     © 2026 — Plataforma de tecnologia para telemedicina
                   </div>
-                  <p className="bl-texto-2 mt-1 max-w-xl text-[11px] leading-relaxed">
+                  <p className="bl-texto-2 mt-1 max-w-xl text-[14px] leading-relaxed">
                     A BION é uma plataforma tecnológica de intermediação. As
                     consultas são realizadas por médicos autônomos com CRM
-                    ativo, responsáveis técnicos pelo atendimento. Em caso de
-                    urgência ou emergência, ligue 192 (SAMU) ou procure um
-                    pronto-socorro.
+                    ativo. Cada médico responde pelo próprio atendimento; a
+                    BION não tem diretor técnico nem responsável técnico
+                    médico. Em caso de urgência ou emergência, ligue 192
+                    (SAMU) ou procure um pronto-socorro.
+                  </p>
+                  <p className="mt-2 max-w-xl text-[14px] leading-relaxed">
+                    Os documentos emitidos ainda não têm assinatura digital
+                    ICP-Brasil e podem não ser aceitos por farmácias, empresas
+                    e outros serviços.
                   </p>
                 </div>
               </div>
