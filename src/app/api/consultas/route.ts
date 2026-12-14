@@ -172,6 +172,7 @@ export async function POST(req: NextRequest) {
     // a consulta nasce confirmada, com valor 0 e sem nenhuma cobrança, em vez
     // de responder 503. Sem a chave, nada muda.
     const semCobranca = process.env.BION_CONSULTA_SEM_COBRANCA === "1";
+    const pilotoSemCobranca = semCobranca && !origemRetorno;
     const decisao = decisaoCobranca(stripeAtivo(), modoGateway());
     if (decisao === "indisponivel" && !origemRetorno && !semCobranca) {
       const r = respostaIndisponivel();
@@ -261,19 +262,18 @@ export async function POST(req: NextRequest) {
             // Retorno grátis (até 30 dias da origem, um por origem): decidido
             // AQUI, dentro da transação e com trava pela consulta de origem,
             // para dois pedidos simultâneos não ganharem dois retornos grátis.
-            let gratis = semCobranca;
+            let gratis = false;
             if (origemRetorno) {
               await t.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"retorno-gratis:" + origemRetorno.id}))`;
               const anteriores = await t.consulta.findMany({
                 where: { consultaOrigemId: origemRetorno.id, tipoAtendimento: "retorno" },
                 select: { status: true, valor: true },
               });
-              gratis =
-                semCobranca ||
-                retornoEhGratis(origemRetorno.dataInicio, dataInicio, jaUsouRetornoGratis(anteriores));
+              gratis = retornoEhGratis(origemRetorno.dataInicio, dataInicio, jaUsouRetornoGratis(anteriores));
             }
             // Retorno pago sem cartão disponível: desfaz a transação (503).
-            if (!gratis && decisao === "indisponivel") throw new PagamentoIndisponivel();
+            // O piloto sem cobrança não passa por aqui: não há cobrança alguma.
+            if (!gratis && !pilotoSemCobranca && decisao === "indisponivel") throw new PagamentoIndisponivel();
             return t.consulta.create({
             data: {
               pacienteId: usuario.id,
@@ -281,9 +281,12 @@ export async function POST(req: NextRequest) {
               especialidade: medico.perfilMedico?.especialidade ?? "Clínica Geral",
               dataInicio,
               // Grátis: confirmada já na criação, como uma paga após o pagamento.
-              status: gratis ? "confirmada" : status,
-              valor: gratis ? 0 : valorMedico,
+              // Piloto sem cobrança: confirmada, valor 0, pago=false, marcada
+              // com semCobranca para nunca contar como venda nem gerar repasse.
+              status: gratis || pilotoSemCobranca ? "confirmada" : status,
+              valor: gratis || pilotoSemCobranca ? 0 : valorMedico,
               pago: gratis, // paga: só o gateway/servidor confirma
+              semCobranca: pilotoSemCobranca,
               motivoConsulta: body.motivoConsulta?.trim().slice(0, 300) || "Consulta de rotina",
               ...(origemRetorno ? { tipoAtendimento: "retorno", consultaOrigemId: origemRetorno.id } : {}),
             },
@@ -338,10 +341,12 @@ export async function POST(req: NextRequest) {
     // Retorno grátis: não existe cobrança; a consulta já nasceu confirmada e
     // paga com valor 0 (o repasse ignora valor 0, #77). As demais são pagas
     // com cartão (checkout Stripe) — o app não cobra por Pix.
-    const semCobrancaConsulta = consulta.valor === 0 && consulta.status === "confirmada";
+    const semCobrancaConsulta =
+      consulta.semCobranca === true ||
+      (consulta.valor === 0 && consulta.status === "confirmada" && consulta.pago);
     const cobranca = semCobrancaConsulta ? null : await criarCobranca(consulta.id, consulta.valor, "cartao");
     let pagamento = cobranca ? paraWire(cobranca) : null;
-    let pagoFinal = semCobrancaConsulta;
+    let pagoFinal = consulta.pago;
     const eventos: NotifPayload[] = [
       {
         tipo: "agenda",

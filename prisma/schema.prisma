@@ -247,6 +247,9 @@ model Consulta {
   resumoMedico       String?
   valor              Float    @default(0) // reais
   pago               Boolean  @default(false)
+  // Piloto sem cobrança: consulta confirmada, sem linha de Pagamento e fora do
+  // repasse (financeiro e repasses filtram pago=true). Nunca vira venda.
+  semCobranca        Boolean  @default(false)
   remarcada          Boolean  @default(false)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
