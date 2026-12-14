@@ -12,6 +12,8 @@
 import crypto from "node:crypto";
 
 export const DIAS_RETENCAO_VISITA = 90;
+/** Teto por IP no minuto: a rota é pública e grava linha, então não pode virar porta de spam. */
+export const LIMITE_VISITAS_POR_MIN = 60;
 export const PERIODOS_VISITA = [7, 30, 90] as const;
 export type PeriodoVisita = (typeof PERIODOS_VISITA)[number];
 

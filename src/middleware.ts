@@ -24,6 +24,7 @@ const PUBLICOS: readonly string[] = [
   "/api/cron/reembolsos-stripe", // idem (cron da Vercel, diário 05:00 em SP; protegido pelo Bearer CRON_SECRET)
   "/api/cron/emails", // lembrete 24 h do médico e aviso 30 min da consulta; Bearer CRON_SECRET
   "/api/publico", // perfil público compartilhável /p/[id] — dados já públicos de médicos ativos
+  "/api/visitas", // contador de visita da landing: público de propósito, porque quem chega do anúncio ainda não tem sessão
 ];
 
 function ehPublico(pathname: string): boolean {

@@ -1,7 +1,8 @@
-import type { NextRequest } from "next/server";
+import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { falha, lerCorpoJson, ok } from "@/lib/server/http";
-import { hashFbclid, paginaLimpa, salDoDia, textoCurto } from "@/lib/visitas-logica";
+import { limitarAsync, obterIp, resposta429 } from "@/lib/server/rate-limit";
+import { LIMITE_VISITAS_POR_MIN, hashFbclid, paginaLimpa, salDoDia, textoCurto } from "@/lib/visitas-logica";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,12 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   try {
+    // Rota pública, então o teto por IP evita que ela vire porta de spam no
+    // banco. O IP só existe na chave do limitador (TTL curto, como no /api/cep)
+    // e nunca é gravado junto da visita.
+    const teto = await limitarAsync(`visitas:ip:${obterIp(req)}`, LIMITE_VISITAS_POR_MIN, 60_000);
+    if (!teto.permitido) return resposta429(teto.restanteSeg);
+
     const corpo = (await lerCorpoJson(req)) as Record<string, unknown> | null;
     if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) {
       return Response.json({ erro: "Corpo invalido." }, { status: 400 });
