@@ -33,6 +33,7 @@ function igual(nome: string, obtido: unknown, esperado: unknown) {
 
 // ID do Ads
 igual("AW valido", idAds("AW-123456789"), "AW-123456789");
+igual("AW real recebido em 14/12", idAds("AW-18635191316"), "AW-18635191316");
 igual("AW com espaco", idAds("  AW-987654321  "), "AW-987654321");
 igual("AW sem prefixo nao passa", idAds("123456789"), null);
 igual("AW curto demais nao passa", idAds("AW-12"), null);
@@ -48,6 +49,7 @@ igual("G com hifen extra nao passa", idGa4("G-ABCD-E123"), null);
 
 // Rótulo e destino da conversão
 igual("rotulo valido", rotuloConversao("AbC_d-123"), "AbC_d-123");
+igual("rotulo real recebido em 14/12", rotuloConversao("cV1HCoMMuBwdE-Jto-bVF"), "cV1HCoMMuBwdE-Jto-bVF");
 igual("rotulo com barra nao passa", rotuloConversao("AW-1/AbC"), null);
 igual("rotulo curto demais nao passa", rotuloConversao("ab"), null);
 igual("destino montado", linkConversao("AW-123456789", "AbC_d-123"), "AW-123456789/AbC_d-123");
