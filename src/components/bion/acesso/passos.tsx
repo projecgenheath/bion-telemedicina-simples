@@ -147,7 +147,7 @@ export function PassoPessoal({
           />
         </Campo>
       ) : (
-        <Campo id="cad-cpf" rotulo="CPF" erro={erros.cpf} dica="Usado nas receitas, nos atestados e no seu prontuário.">
+        <Campo id="cad-cpf" rotulo="CPF" erro={erros.cpf} dica="Usado nos documentos da consulta e no seu prontuário.">
           <input
             {...propsCampo("cad-cpf", erros.cpf, true)}
             inputMode="numeric"

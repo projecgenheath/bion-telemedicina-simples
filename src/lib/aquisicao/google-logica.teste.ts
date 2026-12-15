@@ -8,14 +8,12 @@
  */
 import {
   corpoCompraGoogle,
-  emailNormalizado,
   estadosConsentimento,
   eventoComConversao,
   idAds,
   idGa4,
   linkConversao,
   rotuloConversao,
-  telefoneNormalizado,
 } from "./google-logica";
 import { ROTAS_SEM_MEDICAO, rotaDeCaptacao } from "./rotas-medidas";
 
@@ -63,22 +61,12 @@ igual("sem aceite tudo negado", estadosConsentimento(false), {
   ad_personalization: "denied",
   analytics_storage: "denied",
 });
-igual("com aceite tudo liberado", estadosConsentimento(true), {
+igual("com aceite mede, mas personalizacao e dados do usuario continuam negados", estadosConsentimento(true), {
   ad_storage: "granted",
-  ad_user_data: "granted",
-  ad_personalization: "granted",
+  ad_user_data: "denied",
+  ad_personalization: "denied",
   analytics_storage: "granted",
 });
-
-// Enhanced Conversions: só o normalizado vira hash
-igual("email normalizado", emailNormalizado("  Alisson@Exemplo.COM "), "alisson@exemplo.com");
-igual("email sem arroba nao passa", emailNormalizado("alisson.exemplo.com"), null);
-igual("email vazio nao passa", emailNormalizado(""), null);
-igual("telefone com mascara vira digitos com 55", telefoneNormalizado("(11) 98888-7777"), "5511988887777");
-igual("telefone que ja tem 55 nao duplica", telefoneNormalizado("5511988887777"), "5511988887777");
-igual("telefone fixo de 10 digitos passa", telefoneNormalizado("1133334444"), "551133334444");
-igual("telefone curto demais nao passa", telefoneNormalizado("98888"), null);
-igual("telefone vazio nao passa", telefoneNormalizado("   "), null);
 
 // Quais eventos têm conversão no Ads
 igual("generate_lead tem conversao", eventoComConversao("generate_lead"), true);
@@ -87,39 +75,65 @@ igual("purchase tem conversao", eventoComConversao("purchase"), true);
 igual("page_view nao tem conversao", eventoComConversao("page_view"), false);
 igual("evento inventado nao tem conversao", eventoComConversao("add_to_cart"), false);
 
-// Corpo da compra enviado ao GA4 (Measurement Protocol)
+// Corpo da compra enviado ao GA4 (Measurement Protocol): só o gclid
 type CorpoCompra = {
   client_id: string;
   user_data?: Record<string, string>;
   events: Array<{ name: string; params: Record<string, unknown> }>;
 };
 const compra = corpoCompraGoogle({
-  pagamentoId: "pag_123",
-  valor: 150,
-  clienteId: "cliente_hash",
-  emailHash: "hash_email",
-  telefoneHash: "hash_tel",
+  clienteId: "aleatorio.1",
   gclid: "gclid_do_anuncio",
 }) as CorpoCompra;
 const paramsCompra = compra.events[0].params;
-igual("transaction_id unico pela compra", paramsCompra.transaction_id, "compra_pag_123");
-igual("valor em reais", paramsCompra.value, 150);
-igual("moeda BRL", paramsCompra.currency, "BRL");
+igual("evento e purchase", compra.events[0].name, "purchase");
 igual("gclid vai junto", paramsCompra.gclid, "gclid_do_anuncio");
-igual("email so como hash", compra.user_data?.sha256_email_address, "hash_email");
-igual("telefone so como hash", compra.user_data?.sha256_phone_number, "hash_tel");
-igual("nenhum e-mail em claro no corpo", JSON.stringify(compra).includes("@"), false);
+igual("parametros da compra: so gclid", Object.keys(paramsCompra).sort(), ["gclid"]);
+igual("corpo: so client_id e events", Object.keys(compra).sort(), ["client_id", "events"]);
+igual("sem user_data", "user_data" in compra, false);
+for (const proibido of ["value", "currency", "transaction_id", "email", "phone", "sha256", "user_data", "items"]) {
+  igual(`compra sem ${proibido}`, JSON.stringify(compra).includes(proibido), false);
+}
 igual("debug fica fora por padrao", "debug_mode" in paramsCompra, false);
 
-const semExtras = corpoCompraGoogle({ pagamentoId: "p", valor: NaN, clienteId: "c" }) as CorpoCompra;
-igual("valor invalido nao vira NaN", semExtras.events[0].params.value, 0);
-igual("compra sem gclid nao inventa campo", "gclid" in semExtras.events[0].params, false);
+const semGclid = corpoCompraGoogle({ clienteId: "aleatorio.2" }) as CorpoCompra;
+igual("compra sem gclid nao inventa campo", Object.keys(semGclid.events[0].params), []);
+
+// Pedido do Alisson (15/12): nenhum valor, e-mail, telefone ou hash sai para o Google.
+{
+  const { readFileSync } = await import("node:fs");
+  const semComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const arquivos = [
+    "src/lib/server/google-conversoes.ts",
+    "src/components/bion/rastreamento/GoogleTag.tsx",
+    "src/lib/aquisicao/google-cliente.ts",
+    "src/lib/aquisicao/google-logica.ts",
+  ];
+  for (const arq of arquivos) {
+    // Ignora comentários: só o código conta.
+    const fonte = readFileSync(arq, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    for (const proibido of ["user_data", "sha256", "emailHash", "telefoneHash", "hashSha256", "usuario?."]) {
+      igual(`${arq} sem ${proibido}`, new RegExp(`(?<!ad_)${proibido.replace("?", "\\?")}`).test(fonte), false);
+    }
+  }
+  const servidor = semComentarios(readFileSync("src/lib/server/google-conversoes.ts", "utf8"));
+  igual("servidor nao le o valor do pagamento", /valor/.test(servidor), false);
+  igual("servidor nao le telefone", /telefone/.test(servidor), false);
+  const tag = semComentarios(readFileSync("src/components/bion/rastreamento/GoogleTag.tsx", "utf8"));
+  igual("tag desliga personalizacao de anuncios", tag.includes("allow_ad_personalization_signals: false"), true);
+  igual("tag desliga sinais do Google (remarketing)", tag.includes("allow_google_signals: false"), true);
+  const cadastro = semComentarios(readFileSync("src/components/bion/acesso/FormularioCadastro.tsx", "utf8"));
+  igual("cadastro nao passa usuario ao Google", /dispararGoogle\([^)]*usuario/.test(cadastro), false);
+}
 
 // Onde a medição pode existir: captação sim, tela de saúde nunca
 igual("home mede", rotaDeCaptacao("/"), true);
 igual("entrar mede", rotaDeCaptacao("/entrar"), true);
 igual("perfil publico mede", rotaDeCaptacao("/p/medico-1"), true);
 igual("perfil com agendar mede", rotaDeCaptacao("/p/medico-1/agendar"), true);
+igual("consulta por video (anuncio) mede", rotaDeCaptacao("/consulta-video"), true);
+igual("consulta por video com gclid mede", rotaDeCaptacao("/consulta-video?gclid=abc"), true);
+igual("subrota de consulta-video nao mede", rotaDeCaptacao("/consulta-video/outra"), false);
 igual("home com UTM medida", rotaDeCaptacao("/?gclid=abc"), true);
 for (const rota of ROTAS_SEM_MEDICAO) {
   igual(`${rota} nao mede`, rotaDeCaptacao(rota), false);

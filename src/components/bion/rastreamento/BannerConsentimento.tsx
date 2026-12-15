@@ -53,8 +53,9 @@ export function BannerConsentimento() {
               Podemos medir nossos anúncios?
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Usamos a medição da Meta para saber o que traz pacientes para a BION. Nenhum dado de
-              saúde, exame ou consulta é compartilhado.{" "}
+              Usamos a medição da Meta e do Google para saber o que traz pacientes para a BION. Nenhum
+              dado de saúde, exame ou consulta é compartilhado, e não usamos isso para mostrar
+              anúncios personalizados.{" "}
               <Link href="/politica-de-privacidade" className="font-semibold text-primary underline underline-offset-2">
                 Saiba mais
               </Link>

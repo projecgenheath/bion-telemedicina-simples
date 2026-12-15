@@ -1,0 +1,263 @@
+/* ==================================================================== */
+/* /consulta-video — página separada para os anúncios do Google.         */
+/* Mesmo visual da página inicial (tokens .bp2-* do paciente-v2.css).   */
+/* Só vale dentro de .cv-raiz.                                          */
+/* ==================================================================== */
+.cv-raiz {
+  min-height: 100dvh;
+  background: var(--bp2-fundo);
+  color: var(--bp2-texto);
+  -webkit-font-smoothing: antialiased;
+  --cv-borda-botao: rgba(36, 36, 36, 0.18);
+  --cv-azul-texto: #2f62c4;
+  --cv-icone-fundo: #dee8f4;
+  --cv-icone-cor: #1f4ea8;
+}
+.dark .cv-raiz {
+  --cv-borda-botao: rgba(255, 255, 255, 0.16);
+  --cv-azul-texto: #9dbcf7;
+  --cv-icone-fundo: #23324a;
+  --cv-icone-cor: #c9dafb;
+}
+.cv-raiz a:focus-visible,
+.cv-raiz button:focus-visible {
+  outline: 2px solid var(--cv-azul-texto);
+  outline-offset: 3px;
+}
+.cv-largura {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+.cv-topo {
+  border-bottom: 1px solid var(--bp2-divisor);
+}
+.cv-botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0 0.5rem 0 1.35rem;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 500;
+  transition: background-color 0.18s, border-color 0.18s, transform 0.1s;
+}
+.cv-botao:active { transform: scale(0.97); }
+.cv-botao-azul { background: #76a1f3; color: #242424; }
+.cv-botao-azul:hover { background: #8fb3f6; }
+.cv-botao-borda {
+  border: 1px solid var(--cv-borda-botao);
+  color: var(--bp2-texto);
+  padding: 0 1.35rem;
+}
+.cv-botao-borda:hover { background: var(--bp2-cartao); }
+.cv-botao-pequeno { min-height: 2.5rem; font-size: 14px; }
+.cv-seta {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  background: #242424;
+  color: #ffffff;
+}
+.cv-link-secundario {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--cv-azul-texto);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 0.5rem;
+}
+.cv-hero {
+  padding-block: 2.5rem 2rem;
+  max-width: 52rem;
+}
+.cv-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--cv-icone-fundo);
+  color: var(--cv-icone-cor);
+  font-size: 13px;
+}
+.cv-h1 {
+  margin-top: 1rem;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.cv-h1 span { color: var(--bp2-texto-2); }
+.cv-lead {
+  margin-top: 1rem;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--bp2-texto-2);
+  max-width: 40rem;
+}
+.cv-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 1.5rem;
+}
+.cv-apoio {
+  margin-top: 1.25rem;
+  font-size: 14px;
+  color: var(--bp2-texto-2);
+}
+.cv-aviso {
+  margin-top: 1.25rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  background: var(--bp2-cartao);
+  border: 1px solid var(--bp2-borda);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--bp2-texto-2);
+}
+.cv-secao { padding-block: 2rem; }
+.cv-h2 {
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.cv-texto {
+  margin-top: 0.75rem;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--bp2-texto-2);
+}
+.cv-passos {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.cv-passo {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1rem 1.1rem;
+  border-radius: 1.25rem;
+  background: var(--bp2-cartao);
+  border: 1px solid var(--bp2-borda);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.cv-numero {
+  flex-shrink: 0;
+  font-size: 1.5rem;
+  font-weight: 300;
+  color: var(--cv-azul-texto);
+  line-height: 1.2;
+}
+.cv-grade {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 640px) {
+  .cv-grade { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1024px) {
+  .cv-grade { grid-template-columns: repeat(3, 1fr); }
+}
+.cv-cartao {
+  padding: 1.1rem;
+  border-radius: 1.25rem;
+  background: var(--bp2-cartao);
+  border: 1px solid var(--bp2-borda);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.cv-icone {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.75rem;
+  border-radius: 0.9rem;
+  background: var(--cv-icone-fundo);
+  color: var(--cv-icone-cor);
+}
+.cv-pagamento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  border-radius: 1.5rem;
+  background: var(--bp2-cartao);
+  border: 1px solid var(--bp2-borda);
+}
+.cv-selo-stripe { display: inline-block; }
+.cv-lista {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.cv-lista li {
+  padding-left: 1.1rem;
+  position: relative;
+}
+.cv-lista li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.65rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--cv-azul-texto);
+}
+.cv-final {
+  padding: 2rem 1.25rem;
+  border-radius: 1.5rem;
+  background: var(--bp2-lavanda);
+  color: #242424;
+}
+.cv-final .cv-texto { color: #3d3d3d; }
+.cv-rodape {
+  margin-top: 2rem;
+  border-top: 1px solid var(--bp2-divisor);
+  /* espaço para o banner de consentimento não cobrir o fim do rodapé */
+  padding-bottom: 11rem;
+}
+.cv-rodape-grade {
+  display: grid;
+  gap: 1.5rem;
+  padding-block: 2.5rem;
+}
+@media (min-width: 1024px) {
+  .cv-rodape-grade { grid-template-columns: auto 1fr auto; align-items: start; }
+}
+.cv-rodape-marca { display: flex; align-items: flex-start; gap: 1rem; }
+.cv-rodape-textos {
+  display: grid;
+  gap: 0.6rem;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--bp2-texto-2);
+  max-width: 42rem;
+}
+.cv-rodape-textos a { color: var(--cv-azul-texto); text-decoration: underline; text-underline-offset: 3px; }
+.cv-texto-2 { color: var(--bp2-texto-2); }
+.cv-rodape-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  font-size: 14px;
+}
+.cv-rodape-links a { color: var(--cv-azul-texto); text-decoration: underline; text-underline-offset: 3px; }

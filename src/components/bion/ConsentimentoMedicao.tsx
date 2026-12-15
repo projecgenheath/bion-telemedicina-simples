@@ -65,8 +65,8 @@ export function ConsentimentoMedicao() {
       </h2>
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
-          Medir nossos anúncios (Meta) para saber o que traz pacientes. Nunca inclui dado de saúde,
-          exame, receita ou consulta.
+          Medir nossos anúncios (Meta e Google) para saber o que traz pacientes. Nunca inclui dado de
+          saúde, exame ou consulta.
         </p>
         <button
           type="button"
@@ -85,7 +85,7 @@ export function ConsentimentoMedicao() {
           ? "Carregando…"
           : aceito
             ? "Ativada neste aparelho. Você pode desligar quando quiser."
-            : "Desativada. Nenhum pixel de anúncio carrega nas páginas públicas deste aparelho."}
+            : "Desativada. Nenhum pixel ou tag de anúncio carrega nas páginas públicas deste aparelho."}
       </p>
       <p className="text-xs text-muted-foreground">
         A medição nunca roda nas telas de saúde (consulta, triagem, prontuário, exames, receitas,

@@ -35,9 +35,10 @@ export function linkConversao(ads: string | null, rotulo: string | null): string
 /**
  * Estados do Consent Mode v2.
  *
- * Antes do aceite tudo fica negado; depois do aceite, liberado. O banner tem
- * uma escolha só (aceitar ou recusar a medição), então os quatro estados
- * andam juntos, como já acontece com o pixel da Meta.
+ * Antes do aceite tudo fica negado. Depois do aceite, só `ad_storage` e
+ * `analytics_storage` são liberados, para medir. `ad_personalization` e
+ * `ad_user_data` ficam SEMPRE negados: nada de anúncio personalizado,
+ * remarketing ou dados do usuário para anúncios (pedido do Alisson, 15/12).
  */
 export function estadosConsentimento(aceito: boolean): {
   ad_storage: "granted" | "denied";
@@ -48,31 +49,14 @@ export function estadosConsentimento(aceito: boolean): {
   const v = aceito ? "granted" : "denied";
   return {
     ad_storage: v,
-    ad_user_data: v,
-    ad_personalization: v,
+    // Sempre negado: nenhum dado do usuário vai para anúncios.
+    ad_user_data: "denied",
+    // A personalização de anúncios fica sempre desligada: o consentimento é
+    // só para medir (Política de Cookies v2), e o Google não permite
+    // remarketing por saúde.
+    ad_personalization: "denied",
     analytics_storage: v,
   };
-}
-
-/** E-mail normalizado (minúsculo, sem espaço) ou null se não parecer e-mail. */
-export function emailNormalizado(valor: unknown): string | null {
-  if (typeof valor !== "string") return null;
-  const t = valor.trim().toLowerCase();
-  if (t.length < 6 || t.length > 254) return null;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t) ? t : null;
-}
-
-/**
- * Telefone no formato que o Google espera no Enhanced Conversions: só dígitos,
- * com o código do país (55). Devolve null quando não dá para confiar.
- */
-export function telefoneNormalizado(valor: unknown): string | null {
-  if (typeof valor !== "string") return null;
-  const digitos = valor.replace(/\D/g, "");
-  if (!digitos) return null;
-  const comPais = digitos.startsWith("55") && digitos.length >= 12 ? digitos : `55${digitos}`;
-  // 55 + DDD (2) + assinante (8 ou 9) = 12 ou 13 dígitos.
-  return /^55\d{10,11}$/.test(comPais) ? comPais : null;
 }
 
 /** Nome do parâmetro de ambiente de cada rótulo de conversão. */
@@ -89,43 +73,32 @@ export function eventoComConversao(nome: string): nome is EventoComConversao {
   return Object.prototype.hasOwnProperty.call(VARIAVEL_ROTULO, nome);
 }
 
+
 export type EntradaCompraGoogle = {
-  pagamentoId: string;
-  valor: number;
-  /** Hash do id interno do paciente (o GA4 exige um `client_id`). */
-  clienteId: string;
-  emailHash?: string | null;
-  telefoneHash?: string | null;
+  /** `gclid` do clique no anúncio do Google. */
   gclid?: string | null;
+  /**
+   * Identificador exigido pelo Measurement Protocol. É aleatório e novo a
+   * cada envio: não vem do paciente e não liga duas compras.
+   */
+  clienteId: string;
   debug?: boolean;
 };
 
 /**
  * Corpo da compra enviada ao Measurement Protocol do GA4.
  *
- * Separado do `fetch` para poder ser testado: o `transaction_id` tem que ser
- * único e estável (`compra_<pagamentoId>`), o valor em BRL e nenhum dado
- * pessoal em claro. O e-mail e o telefone só entram já em hash.
+ * Pedido do Alisson (15/12/2026): a conversão de compra leva SOMENTE o
+ * `gclid`. Não vai valor, moeda, `transaction_id`, e-mail, telefone (nem em
+ * hash) nem qualquer outro dado do usuário. Não há Enhanced Conversions.
  */
 export function corpoCompraGoogle(entrada: EntradaCompraGoogle): Record<string, unknown> {
-  const valor = Number.isFinite(entrada.valor) && entrada.valor > 0 ? entrada.valor : 0;
-  const parametros: Record<string, unknown> = {
-    transaction_id: `compra_${entrada.pagamentoId}`,
-    value: Math.round(valor * 100) / 100,
-    currency: "BRL",
-    // O GA4 exige tempo de engajamento; aqui não existe sessão de navegador.
-    engagement_time_msec: 1,
-  };
+  const parametros: Record<string, unknown> = {};
   if (entrada.gclid) parametros.gclid = entrada.gclid;
   if (entrada.debug) parametros.debug_mode = true;
 
-  const dadosUsuario: Record<string, string> = {};
-  if (entrada.emailHash) dadosUsuario.sha256_email_address = entrada.emailHash;
-  if (entrada.telefoneHash) dadosUsuario.sha256_phone_number = entrada.telefoneHash;
-
   return {
     client_id: entrada.clienteId,
-    ...(Object.keys(dadosUsuario).length ? { user_data: dadosUsuario } : {}),
     events: [{ name: "purchase", params: parametros }],
   };
 }

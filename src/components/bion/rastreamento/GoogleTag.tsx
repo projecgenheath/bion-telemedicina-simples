@@ -12,23 +12,21 @@
  * - `page_view` a cada página pública; `generate_lead`, `sign_up` e `purchase`
  *   chegam por `dispararGoogle` e seguem para o GA4 e para a conversão do Ads
  *   (quando o rótulo existe).
- * - Enhanced Conversions: e-mail e telefone saem daqui já em SHA-256, nunca em
- *   claro, e só com consentimento.
+ * - Sem Enhanced Conversions: e-mail, telefone e outros dados do usuário
+ *   nunca vão para o Google, nem em hash (pedido do Alisson, 15/12/2026).
  * - Nunca é montado em tela de saúde: quem decide é o `Rastreamento`.
  */
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { EVENTO_GOOGLE } from "@/lib/aquisicao/consentimento";
-import { hashSha256, type DetalheEventoGoogle } from "@/lib/aquisicao/google-cliente";
+import type { DetalheEventoGoogle } from "@/lib/aquisicao/google-cliente";
 import {
-  emailNormalizado,
   estadosConsentimento,
   idAds,
   idGa4,
   linkConversao,
   rotuloConversao,
-  telefoneNormalizado,
   type EventoComConversao,
 } from "@/lib/aquisicao/google-logica";
 
@@ -92,7 +90,14 @@ function carregarTag(config: Config): void {
 
   window.gtag("js", new Date());
   for (const destino of config.destinos) {
-    window.gtag("config", destino, { send_page_view: false, ...(config.debug ? { debug_mode: true } : {}) });
+    window.gtag("config", destino, {
+      send_page_view: false,
+      // Sem anúncio personalizado, sem remarketing e sem dados do usuário
+      // para anúncios (pedido do Alisson, 15/12/2026).
+      allow_ad_personalization_signals: false,
+      allow_google_signals: false,
+      ...(config.debug ? { debug_mode: true } : {}),
+    });
   }
 }
 
@@ -134,22 +139,9 @@ export function GoogleTag({ ativo }: { ativo: boolean }) {
         ...(para.length ? { send_to: para.length === 1 ? para[0] : para } : {}),
       };
 
-      void (async () => {
-        // Enhanced Conversions: hash no navegador, só com consentimento.
-        const email = emailNormalizado(d.usuario?.email);
-        const telefone = telefoneNormalizado(d.usuario?.telefone);
-        const dados: Record<string, string> = {};
-        if (email) {
-          const h = await hashSha256(email);
-          if (h) dados.sha256_email_address = h;
-        }
-        if (telefone) {
-          const h = await hashSha256(telefone);
-          if (h) dados.sha256_phone_number = h;
-        }
-        if (Object.keys(dados).length) window.gtag?.("set", "user_data", dados);
-        window.gtag?.("event", d.nome, params);
-      })();
+      // Sem Enhanced Conversions: nenhum e-mail, telefone ou outro dado do
+      // usuário vai para o Google, nem em hash.
+      window.gtag?.("event", d.nome, params);
     };
 
     window.addEventListener(EVENTO_GOOGLE, ouvir);

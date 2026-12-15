@@ -7,7 +7,7 @@
  */
 export function rotaDeCaptacao(pathname: string): boolean {
   const p = pathname.split("?")[0].replace(/\/+$/, "") || "/";
-  return p === "/" || p === "/entrar" || p.startsWith("/entrar/") || p.startsWith("/p/");
+  return p === "/" || p === "/consulta-video" || p === "/entrar" || p.startsWith("/entrar/") || p.startsWith("/p/");
 }
 
 /** Lista curta só para documentar o que está fora (usada nos testes). */
