@@ -44,7 +44,7 @@ checa("rota exporta GET e POST", /export const \{ GET, POST \}/.test(rotaPacient
 
 // (1) Uma tela: Termos v1 + Privacidade v1 juntos, com links
 checa("versão dos termos do paciente é v4", /^termos-paciente-v4-/.test(VERSAO_TERMOS_POR_PERFIL.PACIENTE ?? ""));
-checa("versão da privacidade é v4", /^privacidade-v4-/.test(VERSAO_PRIVACIDADE));
+checa("versão da privacidade é v5", VERSAO_PRIVACIDADE === "privacidade-v5-2026-12-15");
 const p = aceiteTermosPayload("PACIENTE");
 checa("payload leva as duas versões juntas", p.versaoTermos === VERSAO_TERMOS_POR_PERFIL.PACIENTE && p.versaoPrivacidade === VERSAO_PRIVACIDADE && p.aceito === true);
 checa("payload sem marketing no re-aceite", !("marketing" in p) || !p.marketing);

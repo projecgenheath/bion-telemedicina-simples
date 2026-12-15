@@ -94,8 +94,8 @@ const TITULOS: Record<PerfilCadastro, ReactNode[]> = {
 const SUBTITULOS: Record<PerfilCadastro, string[]> = {
   paciente: [
     "Cadastro gratuito. Consultas por vídeo com médicos de verdade, 24 horas.",
-    "Necessários para a receita, o atestado e o seu prontuário.",
-    "O endereço entra nas suas receitas e no seu cadastro médico.",
+    "Necessários para os documentos da consulta e o seu prontuário.",
+    "O endereço entra nos documentos da consulta e no seu cadastro médico.",
     "Conte o que o médico precisa saber e aceite os termos.",
   ],
   medico: [
@@ -283,12 +283,9 @@ export function FormularioCadastro({
         limpar();
         if (medir && metaEventId) {
           dispararMeta("CompleteRegistration", { content_name: "Cadastro de paciente" }, metaEventId);
-          // Mesmo momento, mesmo id: o Google recebe `sign_up` e, no Enhanced
-          // Conversions, e-mail e telefone já em SHA-256 (nunca em claro).
-          dispararGoogle("sign_up", { content_name: "cadastro" }, {
-            eventId: metaEventId,
-            usuario: { email: form.email, telefone: form.telefone },
-          });
+          // Mesmo momento, mesmo id: o Google recebe `sign_up`, sem e-mail,
+          // telefone ou outro dado do usuário.
+          dispararGoogle("sign_up", { content_name: "cadastro" }, { eventId: metaEventId });
         }
         toast.success(
           perfil === "medico"

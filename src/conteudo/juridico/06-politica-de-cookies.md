@@ -1,14 +1,14 @@
 ---
 title: "Política de Cookies e Armazenamento Local — BION"
-subtitle: "Versão v1 — 11/12/2026"
+subtitle: "Versão v2 — 15/12/2026"
 lang: pt-BR
 ---
 
 # Resumo
 
 - A BION usa **cookies essenciais de login** e **armazenamento local de preferências**. Isso não depende de consentimento.
-- **Medição de anúncios (Meta)** é opcional: só liga se você tocar em **Aceitar** no aviso de cookies. Recusar é tão fácil quanto aceitar e nada é carregado antes do "sim".
-- A medição roda **só nas páginas públicas** (início, perfil do médico e entrar). **Nunca** em telas de saúde (consulta, triagem, prontuário, exames, receitas, BION IA, lembretes e mensagens), e **nunca** enviamos dados de saúde à Meta.
+- **Medição de anúncios (Meta e Google)** é opcional: só liga se você tocar em **Aceitar** no aviso de cookies. Recusar é tão fácil quanto aceitar e nada é carregado antes do "sim".
+- A medição roda **só nas páginas públicas** (início, consulta por vídeo e entrar). **Nunca** em telas de saúde (consulta, triagem, prontuário, exames, receitas, BION IA, lembretes e mensagens), e **nunca** enviamos dados de saúde à Meta ou ao Google. Esses dados **não são usados para anúncios personalizados**.
 - Você pode mudar a escolha quando quiser em **Privacidade → Medição de anúncios**.
 
 # Sumário
@@ -18,7 +18,7 @@ lang: pt-BR
 3. O que não usamos  
 4. Base legal  
 5. Como gerenciar  
-6. Uso futuro de cookies não essenciais  
+6. Medição de anúncios (só com o seu consentimento)  
 7. Contato
 
 # 1. O que são
@@ -40,14 +40,16 @@ lang: pt-BR
 | `bion-consentimento-marketing` | Armazenamento local | Sua escolha sobre medição de anúncios (versão e data) | Até você mudar | Consentimento |
 | `bion-origem` | Armazenamento local | Parâmetros de campanha (UTM, `fbclid`, `gclid`) do primeiro e do último toque | 180 dias (primeiro) e 90 dias (último) | Medição (só com consentimento) |
 | `_fbp` e `_fbc` | Cookies de terceiros, definidos pela Meta | Identificar o navegador e o clique no anúncio para medir a campanha | Até 90 dias | Medição (só com consentimento) |
+| `_gcl_au`, `_gcl_aw` e similares | Cookies definidos pela tag do Google no domínio da BION | Identificar o navegador e o clique no anúncio do Google para medir a campanha | Até 90 dias | Medição (só com consentimento) |
+| `_ga` e `_ga_<ID>` | Cookies do Google Analytics 4, definidos pela tag do Google no domínio da BION | Diferenciar visitas para medir a campanha | Até 2 anos | Medição (só com consentimento) |
 
-Na medição, o navegador baixa o script `connect.facebook.net` e envia eventos para `facebook.com`; esses pedidos também levam IP e navegador, como qualquer requisição da web.
+Na medição, o navegador baixa o script de `connect.facebook.net` (Meta) e o de `googletagmanager.com` (Google) e envia eventos para domínios da Meta e do Google (como `facebook.com`, `google.com`, `googleadservices.com`, `google-analytics.com` e `doubleclick.net`); esses pedidos também levam IP e navegador, como qualquer requisição da web. A tag do Google usa o **Modo de Consentimento**: começa com tudo negado e só libera a medição depois do seu "sim"; a personalização de anúncios fica sempre desligada.
 
 Além disso, o **Service Worker** do app (`sw.js`) recebe as notificações push quando você permite.
 
 # 3. O que não usamos
 
-A BION **não usa** Google Analytics, Vercel Analytics, Google Ads, Hotjar, Sentry, PostHog ou qualquer outro rastreador de navegação. Também **não há pixel nem medição nas telas de saúde** e **nenhum dado de saúde, exame, receita, especialidade ou conteúdo de consulta é enviado à Meta**. As fontes do site são servidas pelo próprio domínio.
+A BION **não usa** Vercel Analytics, Hotjar, Sentry, PostHog ou qualquer outro rastreador de navegação. O **Google Analytics 4** e o **Google Ads** são usados **só** para a medição de anúncios da seção 6, com o seu consentimento. Também **não há pixel, tag nem medição nas telas de saúde**, e **nenhum dado de saúde, exame, receita, especialidade ou conteúdo de consulta é enviado à Meta ou ao Google**. Não usamos esses dados para anúncios personalizados nem para remarketing. As fontes do site são servidas pelo próprio domínio.
 
 # 4. Base legal
 
@@ -59,17 +61,17 @@ Você pode apagar cookies e dados do site nas configurações do navegador. Se a
 
 # 6. Medição de anúncios (só com o seu consentimento)
 
-Quando a BION anuncia para trazer pacientes, usamos a medição da Meta:
+Quando a BION anuncia para trazer pacientes, usamos a medição da Meta e do Google:
 
 a) o **aviso de cookies** aparece nas páginas públicas com **Aceitar** e **Recusar**; nada é carregado antes da sua escolha;  
-b) aceitando, carregamos o **Pixel da Meta** no navegador e guardamos os parâmetros da campanha (UTM/`fbclid`) por até 180 dias no primeiro toque e 90 dias no último;  
-c) o servidor envia à Meta, pela **API de Conversões**, os eventos **cadastro** e **compra confirmada**, com e-mail e telefone em **hash SHA-256** e identificadores técnicos (IP, navegador, página). **Nunca** vão dados de saúde, exames, receitas, especialidade ou conteúdo de consulta;  
-d) **não há pixel nem envio de evento nas telas de saúde** (consulta, triagem, prontuário, exames, receitas, BION IA, lembretes e mensagens);  
-e) a escolha pode ser mudada a qualquer momento em **Privacidade → Medição de anúncios**, e o pixel para de carregar na hora;  
-f) a Meta pode tratar os dados fora do Brasil; a base legal é o seu **consentimento** (LGPD, art. 7º, I), e a finalidade é medir e melhorar nossos anúncios.
+b) aceitando, carregamos o **Pixel da Meta** e a **tag do Google** (Google Ads e Google Analytics 4) no navegador e guardamos os parâmetros da campanha (UTM, `fbclid` e `gclid`) por até 180 dias no primeiro toque e 90 dias no último;  
+c) o servidor envia à Meta, pela **API de Conversões**, os eventos **cadastro** e **compra confirmada**, com e-mail e telefone em **hash SHA-256**, um código interno da conta também em hash, o identificador do clique no anúncio da Meta (`fbc`), quando houver, e o endereço da página do evento, sem parâmetros (`/entrar`, no cadastro; `/pagamento/sucesso`, na compra); no cadastro vão também o IP e o navegador; na compra vão ainda o valor pago e a descrição genérica "Consulta BION". Ao Google, pelo **Measurement Protocol**, vai a **compra confirmada** **só com o identificador do clique no anúncio (`gclid`)** e um código aleatório, sem valor, sem e-mail e sem telefone. **Nunca** vão dados de saúde, exames, receitas, tipo de atendimento, especialidade, médico procurado ou conteúdo de consulta;
+d) **não há pixel, tag nem envio de evento nas telas de saúde** (consulta, triagem, prontuário, exames, receitas, BION IA, lembretes e mensagens). Os perfis e as agendas dos médicos não carregam pixel nem tag de anúncios, e nada dessas páginas é enviado à Meta ou ao Google.;  
+e) a escolha pode ser mudada a qualquer momento em **Privacidade → Medição de anúncios**, e o pixel e a tag param de carregar na hora;  
+f) a Meta e o Google podem tratar os dados fora do Brasil; a base legal é o seu **consentimento** (LGPD, art. 7º, I), e a finalidade é **só medir** nossos anúncios. Não autorizamos o uso desses dados para personalizar anúncios nem para remarketing.
 
 # 7. Contato
 
 **Encarregado de dados:** **[NOME DO MANTENEDOR]**, pelo e-mail **oxygenbiomedical@gmail.com**. Ver também a Política de Privacidade.
 
-*Versão v1 — Vigente a partir de 11/12/2026.*
+*Versão v2 — Vigente a partir de 15/12/2026.*

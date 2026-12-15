@@ -33,7 +33,6 @@ export type EntradaCadastroMeta = {
   userAgent: string | null;
   fbclid: string | null;
   fbclidEm: number | null;
-  origemUrl?: string | null;
 };
 
 /** CompleteRegistration do cadastro de paciente. Nunca lança. */
@@ -48,7 +47,8 @@ export async function enviarCadastroMeta(entrada: EntradaCadastroMeta): Promise<
       nome: "CompleteRegistration",
       eventId,
       conteudo: "Cadastro de paciente",
-      urlOrigem: entrada.origemUrl ? `${urlDoApp()}${entrada.origemUrl}` : `${urlDoApp()}/entrar`,
+      // Só a origem + /entrar, sem parâmetros (que podem revelar o médico procurado).
+      urlOrigem: `${urlDoApp()}/entrar`,
       usuario: dadosDoUsuarioMeta({
         email: entrada.email,
         telefone: entrada.telefone,
@@ -99,16 +99,15 @@ export async function enviarCompraMeta(pagamentoId: string): Promise<void> {
     if (!paciente || !origem?.consentimentoMarketing) return;
     if (ehContaDemo(paciente.id) || ehContaDemo(paciente.email)) return;
 
-    const caminho = pagamento.consultaId
-      ? `/pagamento/sucesso?consulta=${encodeURIComponent(pagamento.consultaId)}`
-      : `/pagamento/sucesso?tipo=renovacao`;
     await enviarEventoMeta({
       nome: "Purchase",
       eventId: `compra_${pagamento.id}`,
       valor: pagamento.valor,
       moeda: "BRL",
-      conteudo: pagamento.consultaId ? "Consulta BION" : "Renovação de receita",
-      urlOrigem: `${urlDoApp()}${caminho}`,
+      // Sempre o mesmo rótulo genérico: não revela o tipo de atendimento.
+      conteudo: "Consulta BION",
+      // Só a origem + /pagamento/sucesso, sem parâmetros da URL.
+      urlOrigem: `${urlDoApp()}/pagamento/sucesso`,
       usuario: dadosDoUsuarioMeta({
         email: paciente.email,
         telefone: paciente.perfilPaciente?.telefone ?? null,

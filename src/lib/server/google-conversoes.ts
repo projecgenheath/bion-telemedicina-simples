@@ -4,20 +4,19 @@
  * É o equivalente Google do que a API de Conversões faz para a Meta: cobre
  * quem paga e fecha a aba antes de a tela de sucesso carregar. Só envia quando
  * o paciente aceitou a medição (o registro de consentimento está na
- * `OrigemAquisicao`) e quando `NEXT_PUBLIC_GA4_ID` + `GA4_API_SECRET` existem.
+ * `OrigemAquisicao`), quando `NEXT_PUBLIC_GA4_ID` + `GA4_API_SECRET` existem e
+ * quando há um `gclid` guardado.
  *
- * O que vai para o Google: valor, moeda, `transaction_id` (deduplicação),
- * `gclid` do último clique e e-mail/telefone em SHA-256. Nunca nome, CPF,
- * dado de saúde, médico, especialidade ou conteúdo de consulta.
- *
- * O `client_id` é um hash do id interno do paciente: o GA4 exige um
- * identificador, e o id cru do banco não precisa sair de casa.
+ * Pedido do Alisson (15/12/2026): o que vai para o Google é SOMENTE o `gclid`.
+ * Não vai valor, moeda, e-mail, telefone (nem em hash) nem outro dado do
+ * usuário. O `client_id` exigido pelo Measurement Protocol é aleatório e novo
+ * a cada envio, sem ligação com o paciente.
  */
 
-import { createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { ehContaDemo } from "@/lib/contas-demo";
-import { emailNormalizado, idGa4, telefoneNormalizado, corpoCompraGoogle } from "@/lib/aquisicao/google-logica";
+import { idGa4, corpoCompraGoogle } from "@/lib/aquisicao/google-logica";
 
 const URL_COLETA = "https://www.google-analytics.com/mp/collect";
 
@@ -30,26 +29,22 @@ export function googleServidorConfigurado(): boolean {
   return Boolean(idGa4(process.env.NEXT_PUBLIC_GA4_ID) && segredo());
 }
 
-function hash(texto: string): string {
-  return createHash("sha256").update(texto).digest("hex");
-}
-
-/** Id anônimo e estável do paciente para o GA4. */
-function clienteDe(usuarioId: string): string {
-  return hash(`bion:${usuarioId}`).slice(0, 32);
+/** Id aleatório, sem relação com o paciente, só porque o GA4 exige um `client_id`. */
+function clienteAleatorio(): string {
+  return randomUUID().replace(/-/g, "").slice(0, 20) + "." + Math.floor(Date.now() / 1000);
 }
 
 type PagamentoParaGoogle = {
   id: string;
-  valor: number;
   consultaId: string | null;
   consulta: { pacienteId: string } | null;
   pedidoRenovacao: { pacienteId: string } | null;
 };
 
 /**
- * Purchase confirmado (webhook do Stripe). Idempotente: o `transaction_id` é
- * `compra_<pagamentoId>`, então reentrega não conta duas vezes. Nunca lança.
+ * Purchase confirmado (webhook do Stripe). O webhook só chama esta função
+ * quando o pagamento muda para confirmado, então não há envio repetido.
+ * Sem `gclid` não há o que enviar. Nunca lança.
  */
 export async function enviarCompraGoogle(pagamentoId: string): Promise<void> {
   try {
@@ -62,7 +57,6 @@ export async function enviarCompraGoogle(pagamentoId: string): Promise<void> {
       where: { id: pagamentoId },
       select: {
         id: true,
-        valor: true,
         consultaId: true,
         consulta: { select: { pacienteId: true } },
         pedidoRenovacao: { select: { pacienteId: true } },
@@ -76,24 +70,17 @@ export async function enviarCompraGoogle(pagamentoId: string): Promise<void> {
     const [paciente, origem] = await Promise.all([
       db.user.findUnique({
         where: { id: pacienteId },
-        select: { id: true, email: true, perfilPaciente: { select: { telefone: true } } },
+        select: { id: true, email: true },
       }),
       db.origemAquisicao.findUnique({ where: { usuarioId: pacienteId } }),
     ]);
     if (!paciente || !origem?.consentimentoMarketing) return;
     if (ehContaDemo(paciente.id) || ehContaDemo(paciente.email)) return;
-
-    const email = emailNormalizado(paciente.email);
-    const telefone = telefoneNormalizado(paciente.perfilPaciente?.telefone);
+    // Só o gclid. Sem ele, nada é enviado.
+    if (!origem.gclid) return;
 
     const corpo = corpoCompraGoogle({
-      pagamentoId: pagamento.id,
-      valor: pagamento.valor,
-      clienteId: clienteDe(paciente.id),
-      emailHash: email ? hash(email) : null,
-      telefoneHash: telefone ? hash(telefone) : null,
-      // gclid do último clique: é o que liga a compra à campanha do Google Ads,
-      // desde que a conta do Ads esteja vinculada à propriedade GA4.
+      clienteId: clienteAleatorio(),
       gclid: origem.gclid,
       debug: process.env.GOOGLE_DEBUG === "1",
     });

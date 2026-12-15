@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { Rastreamento } from "@/components/bion/rastreamento/Rastreamento";
+import { SCRIPT_PARAMETROS_ENTRADA } from "@/lib/aquisicao/parametros-entrada";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -71,6 +72,8 @@ export default function RootLayout({
     <html lang="pt-BR" className={inter.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+        {/* /entrar: tira `voltar`/`perfil` da URL antes de qualquer pixel ou tag. */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_PARAMETROS_ENTRADA }} />
       </head>
       <body className={`${inter.className} antialiased bg-background text-foreground`}>
         {/* FASE 2 (auditoria): BionProvider saiu daqui e agora envolve apenas

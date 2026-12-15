@@ -216,7 +216,7 @@ export function TelaLogin({
           <h1 className="bac-titulo">
             Entre na sua <b>conta</b>
           </h1>
-          <p className="bac-sub">Consultas, receitas e prontuário em um só lugar.</p>
+          <p className="bac-sub">Consultas, documentos e prontuário em um só lugar.</p>
         </div>
 
         <form onSubmit={submeter} noValidate className="bac-cartao space-y-4">

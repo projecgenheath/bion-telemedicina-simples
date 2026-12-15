@@ -25,7 +25,7 @@ function igual(nome: string, obtido: unknown, esperado: unknown) {
   }
 }
 
-igual("versões v4", [VERSAO_PRIVACIDADE, VERSAO_TERMOS_PACIENTE], ["privacidade-v4-2026-12-09", "termos-paciente-v4-2026-12-09"]);
+igual("versões v4", [VERSAO_PRIVACIDADE, VERSAO_TERMOS_PACIENTE], ["privacidade-v5-2026-12-15", "termos-paciente-v4-2026-12-09"]);
 igual("finalidade com prefixo e DeepSeek, SEM amarrar Termos/Política", [
   FINALIDADE_CONSENTIMENTO_IA.startsWith(PREFIXO_FINALIDADE_IA),
   FINALIDADE_CONSENTIMENTO_IA.includes("DeepSeek"),

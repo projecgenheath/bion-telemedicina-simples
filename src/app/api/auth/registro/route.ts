@@ -58,7 +58,6 @@ async function registrarRastreamentoDoCadastro(
     userAgent: req.headers.get("user-agent"),
     fbclid: origem.primeiro.fbclid,
     fbclidEm: origem.primeiro.em,
-    origemUrl: origem.primeiro.landing,
   });
 }
 

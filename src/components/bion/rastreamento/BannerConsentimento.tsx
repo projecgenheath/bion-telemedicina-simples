@@ -39,13 +39,13 @@ export function BannerConsentimento() {
 
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-[60] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+      className="fixed inset-x-0 bottom-0 z-[60] p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:p-3 sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
       role="region"
       aria-label="Consentimento de medição de anúncios"
     >
-      <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-4 shadow-2xl">
+      <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-3 shadow-2xl sm:p-4">
         <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <span className="mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
             <BarChart3 className="h-4 w-4" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
@@ -53,13 +53,14 @@ export function BannerConsentimento() {
               Podemos medir nossos anúncios?
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Usamos a medição da Meta para saber o que traz pacientes para a BION. Nenhum dado de
-              saúde, exame ou consulta é compartilhado.{" "}
+              Usamos a medição da Meta e do Google para saber o que traz pacientes para a BION. Nenhum
+              dado de saúde, exame ou consulta é compartilhado, e não usamos isso para mostrar
+              anúncios personalizados.{" "}
               <Link href="/politica-de-privacidade" className="font-semibold text-primary underline underline-offset-2">
                 Saiba mais
               </Link>
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-2 sm:mt-3">
               <button
                 type="button"
                 onClick={aceitar}

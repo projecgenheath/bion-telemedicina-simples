@@ -1,0 +1,82 @@
+/**
+ * Testes de 15/12/2026 (Jurídico): nada de pixel/tag em /p/*;
+ * page_location/page_referrer do Google sem parâmetros; `voltar`/`perfil`
+ * fora da URL de /entrar antes do pixel.
+ * Rodar: bun test ./src/lib/aquisicao/medicao-enderecos.teste.ts
+ */
+import { readFileSync } from "node:fs";
+import { ROTAS_SEM_MEDICAO, rotaDeCaptacao } from "./rotas-medidas";
+import { urlSemParametros } from "./google-logica";
+import { CHAVE_PERFIL, CHAVE_VOLTAR, SCRIPT_PARAMETROS_ENTRADA } from "./parametros-entrada";
+
+let ok = 0;
+let falhas = 0;
+function igual(nome: string, obtido: unknown, esperado: unknown) {
+  if (JSON.stringify(obtido) === JSON.stringify(esperado)) ok++;
+  else {
+    falhas++;
+    console.error(`FALHA ${nome}: obtido ${JSON.stringify(obtido)} - esperado ${JSON.stringify(esperado)}`);
+  }
+}
+const semComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const ler = (p: string) => semComentarios(readFileSync(p, "utf8"));
+
+// 1. /p/* sem medição
+for (const r of ["/p/demomedico000000000000001", "/p/demomedico000000000000001/agendar", "/p/x", "/p/x/agendar?fbclid=abc", "/p"]) {
+  igual(`${r} nao mede`, rotaDeCaptacao(r), false);
+}
+igual("/p esta na lista sem medicao", (ROTAS_SEM_MEDICAO as readonly string[]).includes("/p"), true);
+for (const r of ["/", "/consulta-video", "/entrar", "/entrar/completar"]) igual(`${r} mede`, rotaDeCaptacao(r), true);
+igual("rota parecida /paciente nao mede", rotaDeCaptacao("/paciente"), false);
+
+// 2. Google sem parâmetros
+igual("url sem query", urlSemParametros("https://bion.app/entrar?cadastro=1&voltar=%2Fp%2Fabc%2Fagendar"), "https://bion.app/entrar");
+igual("url sem hash", urlSemParametros("https://bion.app/consulta-video#precos"), "https://bion.app/consulta-video");
+igual("referrer externo sem query", urlSemParametros("https://www.google.com/search?q=medico"), "https://www.google.com/search");
+igual("referrer vazio", urlSemParametros(""), "");
+igual("referrer invalido", urlSemParametros("nao-e-url"), "");
+const tag = ler("src/components/bion/rastreamento/GoogleTag.tsx");
+igual("gtag set com paginas sem parametros", /gtag\("set", paginasSemParametros\(\)\)/.test(tag), true);
+igual("page_view leva paginas sem parametros", /"page_view", \{\s*\.\.\.paginasSemParametros\(\)/.test(tag), true);
+igual("demais eventos levam paginas sem parametros", /\.\.\.\(d\.dados \?\? \{\}\),\s*\.\.\.paginasSemParametros\(\)/.test(tag), true);
+
+// 3. voltar/perfil fora da URL antes do pixel
+const layout = readFileSync("src/app/layout.tsx", "utf8");
+igual("script no head do layout", /<head>[\s\S]*SCRIPT_PARAMETROS_ENTRADA[\s\S]*<\/head>/.test(layout), true);
+
+function rodar(url: string, tipoNav: string, guardado: Record<string, string> = {}) {
+  const u = new URL(url);
+  const store = new Map(Object.entries(guardado));
+  let atual = u.pathname + u.search + u.hash;
+  const location = { get pathname() { return new URL(atual, u.origin).pathname; }, get search() { return new URL(atual, u.origin).search; }, get hash() { return new URL(atual, u.origin).hash; } };
+  const history = { state: null, replaceState: (_s: unknown, _t: string, novo: string) => { atual = novo; } };
+  const sessionStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+  const performance = { getEntriesByType: () => [{ type: tipoNav }] };
+  new Function("location", "history", "sessionStorage", "performance", SCRIPT_PARAMETROS_ENTRADA)(location, history, sessionStorage, performance);
+  return { url: atual, voltar: store.get(CHAVE_VOLTAR) ?? null, perfil: store.get(CHAVE_PERFIL) ?? null };
+}
+const ID = "demomedico000000000000001";
+let r = rodar(`https://bion.app/entrar?cadastro=1&voltar=%2Fp%2F${ID}%2Fagendar&utm_source=google&gclid=G1&fbclid=F1`, "navigate");
+igual("entrar: voltar sai da URL", r.url.includes("voltar"), false);
+igual("entrar: voltar guardado", r.voltar, `/p/${ID}/agendar`);
+igual("entrar: cadastro, utm, gclid e fbclid ficam", r.url, "/entrar?cadastro=1&utm_source=google&gclid=G1&fbclid=F1");
+igual("entrar: sem /p/ na URL", r.url.includes("/p/"), false);
+r = rodar(`https://bion.app/entrar/completar?perfil=paciente&voltar=%2Fp%2F${ID}%2Fagendar`, "navigate");
+igual("completar: sem parametros", r.url, "/entrar/completar");
+igual("completar: perfil guardado", r.perfil, "paciente");
+igual("completar: voltar guardado", r.voltar, `/p/${ID}/agendar`);
+r = rodar("https://bion.app/entrar?cadastro=1", "reload", { [CHAVE_VOLTAR]: `/p/${ID}/agendar` });
+igual("recarga mantem voltar guardado", r.voltar, `/p/${ID}/agendar`);
+r = rodar("https://bion.app/entrar", "navigate", { [CHAVE_VOLTAR]: `/p/${ID}/agendar` });
+igual("nova visita a /entrar sem voltar apaga o guardado", r.voltar, null);
+r = rodar(`https://bion.app/consulta-video?voltar=%2Fp%2F${ID}%2Fagendar`, "navigate");
+igual("outras paginas nao mudam", r.url, `/consulta-video?voltar=%2Fp%2F${ID}%2Fagendar`);
+
+const entrar = ler("src/app/(bion)/entrar/page.tsx");
+igual("entrar le voltar guardado", /q\.get\("voltar"\) \?\? voltarGuardado\(\)/.test(entrar), true);
+const completar = ler("src/app/(bion)/entrar/completar/page.tsx");
+igual("completar le perfil guardado", /q\.get\("perfil"\) \?\? perfilGuardado\(\)/.test(completar), true);
+igual("completar le voltar guardado", /q\.get\("voltar"\) \?\? voltarGuardado\(\)/.test(completar), true);
+
+console.log(`medicao-enderecos: ${ok} ok, ${falhas} falha(s)`);
+if (falhas > 0) process.exit(1);

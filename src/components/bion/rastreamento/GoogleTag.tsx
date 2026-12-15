@@ -12,23 +12,22 @@
  * - `page_view` a cada página pública; `generate_lead`, `sign_up` e `purchase`
  *   chegam por `dispararGoogle` e seguem para o GA4 e para a conversão do Ads
  *   (quando o rótulo existe).
- * - Enhanced Conversions: e-mail e telefone saem daqui já em SHA-256, nunca em
- *   claro, e só com consentimento.
+ * - Sem Enhanced Conversions: e-mail, telefone e outros dados do usuário
+ *   nunca vão para o Google, nem em hash (pedido do Alisson, 15/12/2026).
  * - Nunca é montado em tela de saúde: quem decide é o `Rastreamento`.
  */
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { EVENTO_GOOGLE } from "@/lib/aquisicao/consentimento";
-import { hashSha256, type DetalheEventoGoogle } from "@/lib/aquisicao/google-cliente";
+import type { DetalheEventoGoogle } from "@/lib/aquisicao/google-cliente";
 import {
-  emailNormalizado,
   estadosConsentimento,
   idAds,
   idGa4,
   linkConversao,
   rotuloConversao,
-  telefoneNormalizado,
+  urlSemParametros,
   type EventoComConversao,
 } from "@/lib/aquisicao/google-logica";
 
@@ -91,9 +90,26 @@ function carregarTag(config: Config): void {
   }
 
   window.gtag("js", new Date());
+  // page_location/page_referrer sempre sem parâmetros nem âncora (15/12/2026).
+  window.gtag("set", paginasSemParametros());
   for (const destino of config.destinos) {
-    window.gtag("config", destino, { send_page_view: false, ...(config.debug ? { debug_mode: true } : {}) });
+    window.gtag("config", destino, {
+      send_page_view: false,
+      // Sem anúncio personalizado, sem remarketing e sem dados do usuário
+      // para anúncios (pedido do Alisson, 15/12/2026).
+      allow_ad_personalization_signals: false,
+      allow_google_signals: false,
+      ...(config.debug ? { debug_mode: true } : {}),
+    });
   }
+}
+
+/** page_location e page_referrer sem query nem hash. */
+function paginasSemParametros(): { page_location: string; page_referrer: string } {
+  return {
+    page_location: urlSemParametros(window.location.href),
+    page_referrer: urlSemParametros(document.referrer),
+  };
 }
 
 export function GoogleTag({ ativo }: { ativo: boolean }) {
@@ -110,6 +126,7 @@ export function GoogleTag({ ativo }: { ativo: boolean }) {
 
     const enviarPagina = (caminho: string) => {
       window.gtag?.("event", "page_view", {
+        ...paginasSemParametros(),
         page_path: caminho,
         ...(config.destinos.length ? { send_to: config.destinos } : {}),
       });
@@ -130,26 +147,14 @@ export function GoogleTag({ ativo }: { ativo: boolean }) {
       const para = [config.ga4, destino].filter((v): v is string => Boolean(v));
       const params: Record<string, unknown> = {
         ...(d.dados ?? {}),
+        ...paginasSemParametros(),
         ...(d.eventId ? { event_id: d.eventId } : {}),
         ...(para.length ? { send_to: para.length === 1 ? para[0] : para } : {}),
       };
 
-      void (async () => {
-        // Enhanced Conversions: hash no navegador, só com consentimento.
-        const email = emailNormalizado(d.usuario?.email);
-        const telefone = telefoneNormalizado(d.usuario?.telefone);
-        const dados: Record<string, string> = {};
-        if (email) {
-          const h = await hashSha256(email);
-          if (h) dados.sha256_email_address = h;
-        }
-        if (telefone) {
-          const h = await hashSha256(telefone);
-          if (h) dados.sha256_phone_number = h;
-        }
-        if (Object.keys(dados).length) window.gtag?.("set", "user_data", dados);
-        window.gtag?.("event", d.nome, params);
-      })();
+      // Sem Enhanced Conversions: nenhum e-mail, telefone ou outro dado do
+      // usuário vai para o Google, nem em hash.
+      window.gtag?.("event", d.nome, params);
     };
 
     window.addEventListener(EVENTO_GOOGLE, ouvir);
