@@ -74,4 +74,4 @@ f) a Meta e o Google podem tratar os dados fora do Brasil; a base legal é o seu
 
 **Encarregado de dados:** **[NOME DO MANTENEDOR]**, pelo e-mail **oxygenbiomedical@gmail.com**. Ver também a Política de Privacidade.
 
-*Versão v2 — Vigente a partir de [DATA DA PUBLICAÇÃO].*
+*Versão v2 — Vigente a partir de 15/12/2026.*
