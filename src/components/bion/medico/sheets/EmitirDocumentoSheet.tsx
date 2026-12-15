@@ -163,11 +163,17 @@ export function EmitirDocumentoSheet({
   // folha não deixa emitir de novo (era assim que saíam duas receitas iguais).
   const [aguardando, setAguardando] = useState(false);
   const [erroEmitir, setErroEmitir] = useState<string | null>(null);
-  const pendenteRef = useRef<
+  type Pendente =
     | { tipo: "documento"; titulo: string; antes: Set<string> }
-    | { tipo: "arquivo"; nome: string; antes: Set<string> }
-    | null
-  >(null);
+    | { tipo: "arquivo"; nome: string; antes: Set<string> };
+  const [pendente, setPendente] = useState<Pendente | null>(null);
+  // Contador de confirmações: o efeito avisa e fecha a folha uma vez por confirmação.
+  const [confirmacoes, setConfirmacoes] = useState(0);
+  const avisadasRef = useRef(0);
+  const [tipoConfirmado, setTipoConfirmado] = useState<Pendente["tipo"] | null>(null);
+  // Espelho do pendente para os temporizadores (eles não enxergam o estado
+  // atualizado). Escrito só em manipuladores de evento.
+  const pendenteRef = useRef<Pendente | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Item 25 — receita agrupada (vários medicamentos, um Documento por
@@ -205,23 +211,32 @@ export function EmitirDocumentoSheet({
     }, 12_000);
   };
 
+  // Confirmação: o item novo apareceu na lista (delta do servidor).
+  // Ajuste durante a renderização, sem efeito em cascata. Fechar a folha e o
+  // aviso ficam para depois do commit (não se atualiza o pai durante o render).
+  const chegouPendente =
+    !!pendente &&
+    (pendente.tipo === "documento"
+      ? documentos.some((d) => !pendente.antes.has(d.id) && d.titulo.trim() === pendente.titulo.trim())
+      : arquivos.some((a) => !pendente.antes.has(a.id) && a.nome.trim() === pendente.nome.trim()));
+  if (chegouPendente && pendente) {
+    setTipoConfirmado(pendente.tipo);
+    setPendente(null);
+    setEmitindo(false);
+    setAguardando(false);
+    setErroEmitir(null);
+    setConfirmacoes((n) => n + 1);
+  }
+
+  // Depois do commit da confirmação: cancela os prazos, avisa e fecha.
   useEffect(() => {
-    const p = pendenteRef.current;
-    if (!p) return;
-    const chegou =
-      p.tipo === "documento"
-        ? documentos.some((d) => !p.antes.has(d.id) && d.titulo.trim() === p.titulo.trim())
-        : arquivos.some((a) => !p.antes.has(a.id) && a.nome.trim() === p.nome.trim());
-    if (chegou) {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      pendenteRef.current = null;
-      setEmitindo(false);
-      setAguardando(false);
-      setErroEmitir(null);
-      toast.success(p.tipo === "documento" ? "Documento emitido" : "Arquivo enviado");
-      onFechar();
-    }
-  }, [documentos, arquivos, onFechar]);
+    if (confirmacoes === avisadasRef.current) return;
+    avisadasRef.current = confirmacoes;
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    pendenteRef.current = null;
+    toast.success(tipoConfirmado === "documento" ? "Documento emitido" : "Arquivo enviado");
+    onFechar();
+  }, [confirmacoes, tipoConfirmado, onFechar]);
 
   // ── Item 25: emissão agrupada ──────────────────────────────────────
   const atualizarLinha = (chave: number, patch: Partial<LinhaReceita>) =>
@@ -338,8 +353,12 @@ export function EmitirDocumentoSheet({
   // Confirmação da emissão agrupada: casa cada documento novo (mesmo
   // paciente e título) com a linha de mesmo medicamento, na ordem — duas
   // linhas com o mesmo medicamento casam com dois documentos distintos.
-  useEffect(() => {
-    if (!grupo || grupo.fase !== "emitindo") return;
+  // Ajuste durante a renderização, sem efeito em cascata: se nada novo casou,
+  // o estado não muda e o React segue normalmente.
+  const [gruposCompletos, setGruposCompletos] = useState(0);
+  const gruposAvisadosRef = useRef(0);
+  const [totalGrupoCompleto, setTotalGrupoCompleto] = useState(0);
+  if (grupo && grupo.fase === "emitindo") {
     const novas = documentos.filter(
       (d) =>
         !grupo.antes.has(d.id) &&
@@ -347,31 +366,41 @@ export function EmitirDocumentoSheet({
         d.tipo === "receita" &&
         d.titulo === grupo.tituloCompleto,
     );
-    if (!novas.length) return;
-    const usadas = new Set([...grupo.confirmadas.values()].map((d) => d.id));
-    const livres = novas.filter((d) => !usadas.has(d.id));
-    const confirmadas = new Map(grupo.confirmadas);
-    let mudou = false;
-    for (const linha of grupo.linhas) {
-      if (confirmadas.has(linha.chave)) continue;
-      const idx = livres.findIndex(
-        (d) => (d.medicamento ?? "").trim().toLowerCase() === linha.medicamento.trim().toLowerCase(),
-      );
-      if (idx >= 0) {
-        confirmadas.set(linha.chave, livres[idx]);
-        livres.splice(idx, 1);
-        mudou = true;
+    if (novas.length) {
+      const usadas = new Set([...grupo.confirmadas.values()].map((d) => d.id));
+      const livres = novas.filter((d) => !usadas.has(d.id));
+      const confirmadas = new Map(grupo.confirmadas);
+      let mudou = false;
+      for (const linha of grupo.linhas) {
+        if (confirmadas.has(linha.chave)) continue;
+        const idx = livres.findIndex(
+          (d) => (d.medicamento ?? "").trim().toLowerCase() === linha.medicamento.trim().toLowerCase(),
+        );
+        if (idx >= 0) {
+          confirmadas.set(linha.chave, livres[idx]);
+          livres.splice(idx, 1);
+          mudou = true;
+        }
+      }
+      if (mudou) {
+        const completa = confirmadas.size >= grupo.linhas.length;
+        setGrupo({ ...grupo, confirmadas, fase: completa ? "completa" : "emitindo" });
+        if (completa) {
+          setEmitindo(false);
+          setTotalGrupoCompleto(grupo.linhas.length);
+          setGruposCompletos((n) => n + 1);
+        }
       }
     }
-    if (!mudou) return;
-    const completa = confirmadas.size >= grupo.linhas.length;
-    if (completa && grupoTimeoutRef.current) clearTimeout(grupoTimeoutRef.current);
-    setGrupo({ ...grupo, confirmadas, fase: completa ? "completa" : "emitindo" });
-    if (completa) {
-      setEmitindo(false);
-      toast.success(`Receita emitida com ${grupo.linhas.length} medicamentos`);
-    }
-  }, [documentos, grupo, pacienteId]);
+  }
+
+  // Depois do commit: grupo completo cancela o prazo e avisa.
+  useEffect(() => {
+    if (gruposCompletos === gruposAvisadosRef.current) return;
+    gruposAvisadosRef.current = gruposCompletos;
+    if (grupoTimeoutRef.current) clearTimeout(grupoTimeoutRef.current);
+    toast.success("Receita emitida com " + totalGrupoCompleto + " medicamentos");
+  }, [gruposCompletos, totalGrupoCompleto]);
 
   const salvarGrupo = () => {
     const e: Record<string, string> = {};
@@ -422,6 +451,7 @@ export function EmitirDocumentoSheet({
       setErroEmitir(null);
       setEmitindo(true);
       pendenteRef.current = { tipo: "arquivo", nome: nomeArquivo.trim(), antes: new Set(arquivos.map((a) => a.id)) };
+      setPendente(pendenteRef.current);
       adicionarArquivo({
         nome: nomeArquivo.trim(),
         tipo: tipoArquivo,
@@ -456,6 +486,7 @@ export function EmitirDocumentoSheet({
       titulo: `${PREFIXO[tipo]} — ${titulo.trim()}`,
       antes: new Set(documentos.map((d) => d.id)),
     };
+    setPendente(pendenteRef.current);
     emitirDocumento(
       {
         tipo,

@@ -48,34 +48,70 @@ export function MedicoPerfilView({ medicoId }: { medicoId?: string }) {
   // sucesso (o bug antigo: setEditando(false) imediato).
   const [salvando, setSalvando] = useState(false);
   const [erroSalvar, setErroSalvar] = useState<string | null>(null);
-  const pendenteRef = useRef<{ valor: number; bio: string; formacao: string; foto: string } | null>(null);
+  const [pendente, setPendente] = useState<{ valor: number; bio: string; formacao: string; foto: string } | null>(null);
+  // Contador de confirmações: cada salvamento confirmado soma 1 e o efeito
+  // abaixo mostra o aviso uma vez por confirmação.
+  const [confirmacoes, setConfirmacoes] = useState(0);
+  const avisadasRef = useRef(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // M-5: os estados de edição sincronizam quando o objeto do médico muda
   // (ex.: salva pela outra página, delta do store chega depois da montagem).
-  useEffect(() => {
+  // Ajuste durante a renderização (padrão do React para "estado que acompanha
+  // props"), sem efeito em cascata. Enquanto edita, nada é sobrescrito.
+  const fonte = {
+    id: medico?.id ?? null,
+    valor: medico?.valor ?? 0,
+    bio: medico?.bio ?? "",
+    formacao: medico?.formacao ?? "",
+    foto: medico?.foto ?? "",
+  };
+  const [fonteVista, setFonteVista] = useState({ ...fonte, editando });
+  if (
+    fonteVista.id !== fonte.id ||
+    fonteVista.valor !== fonte.valor ||
+    fonteVista.bio !== fonte.bio ||
+    fonteVista.formacao !== fonte.formacao ||
+    fonteVista.foto !== fonte.foto ||
+    fonteVista.editando !== editando
+  ) {
+    setFonteVista({ ...fonte, editando });
     if (!editando) {
-      setValor(medico?.valor ?? 0);
-      setBio(medico?.bio ?? "");
-      setFormacao(medico?.formacao ?? "");
-      setFoto(medico?.foto ?? "");
+      setValor(fonte.valor);
+      setBio(fonte.bio);
+      setFormacao(fonte.formacao);
+      setFoto(fonte.foto);
     }
-  }, [medico?.valor, medico?.bio, medico?.formacao, medico?.foto, editando]);
+  }
 
   // Confirmação do salvamento: o médico do store com os valores enviados.
+  // Comparação com trim: o servidor pode normalizar espaços nas pontas e o
+  // salvamento, mesmo bem-sucedido, pareceria não confirmado.
+  const confirmado =
+    salvando &&
+    !!pendente &&
+    !!medico &&
+    medico.valor === pendente.valor &&
+    (medico.bio ?? "").trim() === pendente.bio.trim() &&
+    (medico.formacao ?? "").trim() === pendente.formacao.trim() &&
+    medico.foto === pendente.foto;
+  if (confirmado) {
+    // Ajuste durante a renderização: fecha a edição no mesmo render em que o
+    // delta do servidor chega. O aviso de sucesso fica para depois do commit.
+    setPendente(null);
+    setSalvando(false);
+    setEditando(false);
+    setConfirmacoes((n) => n + 1);
+  }
+
+  // Depois do commit da confirmação: cancela o prazo de 12 s e avisa (uma
+  // vez por confirmação).
   useEffect(() => {
-    const p = pendenteRef.current;
-    if (!salvando || !p || !medico) return;
-    // Comparação com trim: o servidor pode normalizar espaços nas pontas e o
-    // salvamento, mesmo bem-sucedido, pareceria não confirmado.
-    if (medico.valor === p.valor && (medico.bio ?? "").trim() === p.bio.trim() && (medico.formacao ?? "").trim() === p.formacao.trim() && medico.foto === p.foto) {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      pendenteRef.current = null;
-      setSalvando(false);
-      setEditando(false);
-      toast.success("Perfil atualizado");
-    }
-  }, [medico, salvando]);
+    if (confirmacoes === avisadasRef.current) return;
+    avisadasRef.current = confirmacoes;
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    toast.success("Perfil atualizado");
+  }, [confirmacoes]);
 
   if (!medico) {
     return (
@@ -116,7 +152,7 @@ export function MedicoPerfilView({ medicoId }: { medicoId?: string }) {
     if (salvando) return;
     setErroSalvar(null);
     setSalvando(true);
-    pendenteRef.current = { valor, bio, formacao, foto: foto && foto !== medico.foto ? foto : (medico.foto ?? "") };
+    setPendente({ valor, bio, formacao, foto: foto && foto !== medico.foto ? foto : (medico.foto ?? "") });
     atualizarMedico(medico.id, {
       valor,
       bio,
@@ -125,10 +161,13 @@ export function MedicoPerfilView({ medicoId }: { medicoId?: string }) {
     });
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => {
-      if (!pendenteRef.current) return;
-      pendenteRef.current = null;
-      setSalvando(false);
-      setErroSalvar("Não foi possível confirmar o salvamento. Verifique sua conexão e toque em Salvar novamente.");
+      // Já confirmado (pendente limpo no render da confirmação): nada a fazer.
+      setPendente((p) => {
+        if (!p) return p;
+        setSalvando(false);
+        setErroSalvar("Não foi possível confirmar o salvamento. Verifique sua conexão e toque em Salvar novamente.");
+        return null;
+      });
     }, 12_000);
   };
 

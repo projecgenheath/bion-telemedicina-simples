@@ -1,6 +1,6 @@
 import { test, expect, beforeEach } from "bun:test";
 import { NextRequest } from "next/server";
-import { middleware } from "./middleware";
+import { proxy as middleware } from "./proxy";
 
 beforeEach(() => {
   // Sem Supabase configurado: só o cookie legado conta como sessão.

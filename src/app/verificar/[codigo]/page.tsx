@@ -33,24 +33,45 @@ export default function VerificarDocumentoPage() {
   // "trate como não verificado" por causa da própria conexão.
   const [falhaConexao, setFalhaConexao] = useState(false);
 
+  // Consulta o código. Só atualiza estado DEPOIS da resposta (assíncrono);
+  // o estado inicial já é "carregando", então a montagem não precisa
+  // redefinir nada de forma síncrona.
+  const consultar = useCallback(
+    (vivo: () => boolean) => {
+      if (!codigo) return;
+      fetch(`/api/publico/verificar/${encodeURIComponent(codigo)}`)
+        .then(async (r) => {
+          // 429 (muitas tentativas) e 503 (sem segredo) não são "código inválido".
+          if (r.status === 429 || r.status === 503) return { valido: false, indisponivel: true };
+          return (await r.json()) as ResultadoVerificacao;
+        })
+        .then((j: ResultadoVerificacao) => {
+          if (vivo()) setResultado(j);
+        })
+        .catch(() => {
+          if (vivo()) setFalhaConexao(true);
+        })
+        .finally(() => {
+          if (vivo()) setCarregando(false);
+        });
+    },
+    [codigo],
+  );
+
+  // "Tentar de novo": volta ao estado de carregamento no próprio evento.
   const verificar = useCallback(() => {
-    if (!codigo) return;
     setCarregando(true);
     setFalhaConexao(false);
-    fetch(`/api/publico/verificar/${encodeURIComponent(codigo)}`)
-      .then(async (r) => {
-        // 429 (muitas tentativas) e 503 (sem segredo) não são "código inválido".
-        if (r.status === 429 || r.status === 503) return { valido: false, indisponivel: true };
-        return (await r.json()) as ResultadoVerificacao;
-      })
-      .then((j: ResultadoVerificacao) => setResultado(j))
-      .catch(() => setFalhaConexao(true))
-      .finally(() => setCarregando(false));
-  }, [codigo]);
+    consultar(() => true);
+  }, [consultar]);
 
   useEffect(() => {
-    verificar();
-  }, [verificar]);
+    let ativo = true;
+    consultar(() => ativo);
+    return () => {
+      ativo = false;
+    };
+  }, [consultar]);
 
   return (
     <div className="min-h-screen bg-[#0a1f44] text-white flex items-center justify-center p-6">

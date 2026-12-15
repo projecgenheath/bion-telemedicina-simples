@@ -77,7 +77,10 @@ export function MedicoApp() {
   });
   const painelInicialRef = useRef(painel);
   const painelRef = useRef(painel);
-  painelRef.current = painel;
+  // Mantém o painel atual para callbacks/assinaturas sem ler a ref no render.
+  useEffect(() => {
+    painelRef.current = painel;
+  }, [painel]);
   // ?consulta= abre a sala quando ela já está na janela (30 min antes até
   // 2 h depois). Fora disso o link só explica, sem entrar na chamada.
   const consultaLink = parametros.get("consulta");
@@ -307,7 +310,7 @@ export function MedicoApp() {
         irPara(1);
       }
     },
-    [irPara],
+    [irPara, setSobreposicao],
   );
 
   const abrirSheet = (s: Exclude<Sheet, null>) => {
@@ -315,7 +318,7 @@ export function MedicoApp() {
     setSheet(s);
   };
   const fecharSheet = () => setSheet(null);
-  const fecharSobreposicao = useCallback(() => setSobreposicao(null), []);
+  const fecharSobreposicao = useCallback(() => setSobreposicao(null), [setSobreposicao]);
 
   const painelCls = "flex-[0_0_100%] w-full min-w-full h-full";
 
