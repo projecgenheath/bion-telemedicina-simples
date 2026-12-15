@@ -27,6 +27,7 @@ import {
   idGa4,
   linkConversao,
   rotuloConversao,
+  urlSemParametros,
   type EventoComConversao,
 } from "@/lib/aquisicao/google-logica";
 
@@ -89,6 +90,8 @@ function carregarTag(config: Config): void {
   }
 
   window.gtag("js", new Date());
+  // page_location/page_referrer sempre sem parâmetros nem âncora (15/12/2026).
+  window.gtag("set", paginasSemParametros());
   for (const destino of config.destinos) {
     window.gtag("config", destino, {
       send_page_view: false,
@@ -99,6 +102,14 @@ function carregarTag(config: Config): void {
       ...(config.debug ? { debug_mode: true } : {}),
     });
   }
+}
+
+/** page_location e page_referrer sem query nem hash. */
+function paginasSemParametros(): { page_location: string; page_referrer: string } {
+  return {
+    page_location: urlSemParametros(window.location.href),
+    page_referrer: urlSemParametros(document.referrer),
+  };
 }
 
 export function GoogleTag({ ativo }: { ativo: boolean }) {
@@ -115,6 +126,7 @@ export function GoogleTag({ ativo }: { ativo: boolean }) {
 
     const enviarPagina = (caminho: string) => {
       window.gtag?.("event", "page_view", {
+        ...paginasSemParametros(),
         page_path: caminho,
         ...(config.destinos.length ? { send_to: config.destinos } : {}),
       });
@@ -135,6 +147,7 @@ export function GoogleTag({ ativo }: { ativo: boolean }) {
       const para = [config.ga4, destino].filter((v): v is string => Boolean(v));
       const params: Record<string, unknown> = {
         ...(d.dados ?? {}),
+        ...paginasSemParametros(),
         ...(d.eventId ? { event_id: d.eventId } : {}),
         ...(para.length ? { send_to: para.length === 1 ? para[0] : para } : {}),
       };

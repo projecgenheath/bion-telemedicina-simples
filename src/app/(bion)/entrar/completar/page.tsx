@@ -8,6 +8,7 @@ import { FormularioCadastro } from "@/components/bion/acesso/FormularioCadastro"
 import { BotaoPrincipal, Etiqueta, MolduraAcesso } from "@/components/bion/acesso/ui";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { PerfilCadastro } from "@/lib/cadastro/google";
+import { perfilGuardado, voltarGuardado } from "@/lib/aquisicao/parametros-entrada";
 
 type Estado =
   | { tipo: "carregando" }
@@ -27,11 +28,12 @@ export default function PaginaCompletarCadastro() {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const p = q.get("perfil");
+    // `perfil` e `voltar` saem da URL antes do pixel (script no <head>).
+    const p = q.get("perfil") ?? perfilGuardado();
     fetch("/api/auth/completar-cadastro")
       .then(async (r) => {
         if (p === "paciente" || p === "medico") setPerfil(p);
-        setVoltar(q.get("voltar"));
+        setVoltar(q.get("voltar") ?? voltarGuardado());
         const j = (await r.json().catch(() => null)) as { jaCadastrado?: boolean; nome?: string; email?: string } | null;
         if (!r.ok || !j?.email) return setEstado({ tipo: "sem-login" });
         // Conta já existe (ex.: voltou nesta tela depois de concluir): segue para o app.

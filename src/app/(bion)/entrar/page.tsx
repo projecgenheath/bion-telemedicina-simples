@@ -6,6 +6,7 @@ import { useBion } from "@/lib/bion-store";
 import { Login } from "@/components/bion/telas/Login";
 import { TelaCarregando } from "@/components/bion/brand";
 import { destinoDepoisDeEntrar } from "@/lib/agendar-publico";
+import { voltarGuardado } from "@/lib/aquisicao/parametros-entrada";
 
 function ConteudoEntrar() {
   const { autenticado, carregando, sessao } = useBion();
@@ -14,7 +15,8 @@ function ConteudoEntrar() {
   // dentro de efeito): voltar/cadastro já estão certos no primeiro render em
   // que a tela aparece, então o redirecionamento usa o destino correto.
   const q = useSearchParams();
-  const voltar = q.get("voltar");
+  // `voltar` sai da URL antes do pixel (script no <head>) e fica no sessionStorage.
+  const voltar = q.get("voltar") ?? voltarGuardado();
   const c = q.get("cadastro");
   const cadastro = c === "medico" ? "medico" : c === "1" || c === "paciente" ? "paciente" : null;
 

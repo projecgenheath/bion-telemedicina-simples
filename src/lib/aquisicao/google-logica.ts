@@ -102,3 +102,18 @@ export function corpoCompraGoogle(entrada: EntradaCompraGoogle): Record<string, 
     events: [{ name: "purchase", params: parametros }],
   };
 }
+
+/**
+ * Endereço sem parâmetros nem âncora, para `page_location`/`page_referrer`.
+ * Assim o Google nunca recebe `voltar`, ids ou parâmetros de campanha na URL.
+ */
+export function urlSemParametros(endereco: string | null | undefined): string {
+  if (!endereco) return "";
+  try {
+    const u = new URL(endereco);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return "";
+  }
+}
