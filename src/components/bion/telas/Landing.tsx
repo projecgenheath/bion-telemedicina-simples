@@ -44,7 +44,7 @@ const DIFERENCIAIS = [
   "Sem mensalidade ou fidelidade",
   "1 retorno sem custo em até 30 dias",
   "Privacidade e segurança LGPD",
-  "Receitas e pedidos digitais",
+  "Histórico da consulta no app",
   "Direto pelo navegador",
   "Pagamento com cartão via Stripe",
 ];
@@ -69,7 +69,7 @@ const PASSOS = [
     cor: "bp2-pessego",
     titulo: "Receba",
     texto:
-      "Receita, atestado e orientações emitidos pelo médico, direto no app. Seu histórico fica com você.",
+      "Orientações e documentos emitidos pelo médico ficam no app. Seu histórico fica com você.",
   },
 ];
 
@@ -113,7 +113,7 @@ const BENEFICIOS_PACIENTE = [
     icone: FileText,
     titulo: "Documentos no seu histórico",
     texto:
-      "Receitas e atestados emitidos pelo médico, com as orientações dele, guardados no histórico da sua conta. Os documentos ainda não têm assinatura digital ICP-Brasil e podem não ser aceitos por farmácias, empresas e outros serviços.",
+      "Os documentos e as orientações do médico ficam guardados no histórico da sua conta. Os documentos ainda não têm assinatura digital ICP-Brasil e podem não ser aceitos por todas as instituições.",
   },
 ];
 
@@ -122,7 +122,7 @@ const BENEFICIOS_MEDICO = [
   "Repasses transparentes com acompanhamento diário",
   "Copiloto de IA para consultas rápidas (CID-10 e modelos de texto)",
   "Perfil profissional com CRM e UF à vista",
-  "Receitas e atestados emitidos em poucos toques",
+  "Documentos da consulta emitidos por você no app",
 ];
 
 const BARRAS_REPASSES = [30, 44, 38, 56, 50, 66, 60, 74, 68, 86, 80, 100];
@@ -138,7 +138,7 @@ const AGENDA_HOJE = [
     paciente: "Primeira consulta",
     estado: "Paga",
   },
-  { hora: "14:00", paciente: "Renovação de receita", estado: "Confirmada" },
+  { hora: "14:00", paciente: "Consulta", estado: "Confirmada" },
 ];
 
 const FAQ = [
@@ -153,9 +153,9 @@ const FAQ = [
       "Você paga a consulta com cartão, direto no fluxo de agendamento. A confirmação aparece no app.",
   },
   {
-    pergunta: "A consulta gera receita e atestado?",
+    pergunta: "Onde ficam os documentos da consulta?",
     resposta:
-      "Sim. Receitas e atestados são emitidos pelo médico, com as orientações dele, e ficam guardados no histórico da sua conta. Os documentos ainda não têm assinatura digital ICP-Brasil e podem não ser aceitos por farmácias, empresas e outros serviços.",
+      "Os documentos e as orientações emitidos pelo médico ficam guardados no histórico da sua conta. Os documentos ainda não têm assinatura digital ICP-Brasil e podem não ser aceitos por todas as instituições.",
   },
   {
     pergunta: "Sou médico. Como começo a atender?",
@@ -435,9 +435,9 @@ export function Landing() {
                       <FileText className="h-4 w-4" />
                     </span>
                     <div>
-                      <div className="text-[13px]">Receita enviada</div>
+                      <div className="text-[13px]">Documento disponível</div>
                       <div className="bl-texto-2 text-[11px]">
-                        emitida pelo médico
+                        emitido pelo médico
                       </div>
                     </div>
                   </div>
@@ -505,8 +505,7 @@ export function Landing() {
                 </div>
                 <p className="bl-texto-2 mt-4 max-w-3xl text-[14px] leading-relaxed">
                   Os documentos emitidos ainda não têm assinatura digital
-                  ICP-Brasil e podem não ser aceitos por farmácias, empresas e
-                  outros serviços.
+                  ICP-Brasil e podem não ser aceitos por todas as instituições.
                 </p>
               </div>
             </section>
@@ -590,8 +589,7 @@ export function Landing() {
                     </div>
                     <div className="space-y-2.5 px-4 py-5">
                       <p className="bl-balao bl-balao-pac">
-                        Doutora, boa noite! Minha receita acabou — dá pra
-                        renovar por vídeo?
+                        Doutora, boa noite! Queria marcar uma consulta por vídeo.
                       </p>
                       <p className="bl-balao bl-balao-med">
                         Boa noite! Sim, dá sim. Tenho horário amanhã às 10h — já
@@ -606,9 +604,9 @@ export function Landing() {
                         <FileText className="h-4 w-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[13px]">Receita renovada</div>
+                        <div className="text-[13px]">Consulta confirmada</div>
                         <div className="bl-texto-2 text-[11px]">
-                          emitida pelo médico
+                          pelo médico
                         </div>
                       </div>
                       <span className="text-[11px] text-[var(--bl-verde)]">Pronta</span>
@@ -803,8 +801,7 @@ export function Landing() {
                   </p>
                   <p className="mt-2 max-w-xl text-[14px] leading-relaxed">
                     Os documentos emitidos ainda não têm assinatura digital
-                    ICP-Brasil e podem não ser aceitos por farmácias, empresas
-                    e outros serviços.
+                    ICP-Brasil e podem não ser aceitos por todas as instituições.
                   </p>
                 </div>
               </div>
