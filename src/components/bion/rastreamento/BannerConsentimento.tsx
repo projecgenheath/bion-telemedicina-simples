@@ -39,13 +39,13 @@ export function BannerConsentimento() {
 
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-[60] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+      className="fixed inset-x-0 bottom-0 z-[60] p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:p-3 sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
       role="region"
       aria-label="Consentimento de medição de anúncios"
     >
-      <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-4 shadow-2xl">
+      <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-3 shadow-2xl sm:p-4">
         <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <span className="mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
             <BarChart3 className="h-4 w-4" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
@@ -60,7 +60,7 @@ export function BannerConsentimento() {
                 Saiba mais
               </Link>
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-2 sm:mt-3">
               <button
                 type="button"
                 onClick={aceitar}

@@ -65,7 +65,7 @@ Quando a BION anuncia para trazer pacientes, usamos a medição da Meta e do Goo
 
 a) o **aviso de cookies** aparece nas páginas públicas com **Aceitar** e **Recusar**; nada é carregado antes da sua escolha;  
 b) aceitando, carregamos o **Pixel da Meta** e a **tag do Google** (Google Ads e Google Analytics 4) no navegador e guardamos os parâmetros da campanha (UTM, `fbclid` e `gclid`) por até 180 dias no primeiro toque e 90 dias no último;  
-c) o servidor envia à Meta, pela **API de Conversões**, os eventos **cadastro** e **compra confirmada**, e ao Google, pelo **Measurement Protocol**, a **compra confirmada**, com o valor pago, um código interno pseudonimizado, e-mail e telefone em **hash SHA-256** e identificadores técnicos (IP, navegador, página, `gclid`). **Nunca** vão dados de saúde, exames, receitas, especialidade ou conteúdo de consulta;  
+c) o servidor envia à Meta, pela **API de Conversões**, os eventos **cadastro** e **compra confirmada**, com o valor pago, e-mail e telefone em **hash SHA-256** e identificadores técnicos (IP, navegador, página); e envia ao Google, pelo **Measurement Protocol**, a **compra confirmada** **só com o identificador do clique no anúncio (`gclid`)** e um código aleatório, sem valor, sem e-mail e sem telefone. **Nunca** vão dados de saúde, exames, receitas, especialidade ou conteúdo de consulta;
 d) **não há pixel, tag nem envio de evento nas telas de saúde** (consulta, triagem, prontuário, exames, receitas, BION IA, lembretes e mensagens);  
 e) a escolha pode ser mudada a qualquer momento em **Privacidade → Medição de anúncios**, e o pixel e a tag param de carregar na hora;  
 f) a Meta e o Google podem tratar os dados fora do Brasil; a base legal é o seu **consentimento** (LGPD, art. 7º, I), e a finalidade é **só medir** nossos anúncios. Não autorizamos o uso desses dados para personalizar anúncios nem para remarketing.
@@ -74,4 +74,4 @@ f) a Meta e o Google podem tratar os dados fora do Brasil; a base legal é o seu
 
 **Encarregado de dados:** **[NOME DO MANTENEDOR]**, pelo e-mail **oxygenbiomedical@gmail.com**. Ver também a Política de Privacidade.
 
-*Versão v1 — Vigente a partir de 11/12/2026.*
+*Versão v2 — Vigente a partir de [DATA DA PUBLICAÇÃO].*

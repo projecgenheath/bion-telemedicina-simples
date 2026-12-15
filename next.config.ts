@@ -33,11 +33,22 @@ const cabecalhosSeguranca = [
       // js.stripe.com e o quadro do checkout: o cartão do paciente abre na
       // própria página. Sem isso o navegador bloqueia o formulário.
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://connect.facebook.net",
+      // Google tag (gtag.js), só depois do aceite no banner. Domínios do guia
+      // oficial de CSP do Google (tag-platform/security/guides/csp).
+      "https://www.googletagmanager.com",
+      // Scripts de conversão do Google Ads carregados pela Google tag.
+      "https://www.googleadservices.com https://www.google.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://*.stripe.com https://www.facebook.com https://*.facebook.com",
+      // Pixels de coleta do GA4 e de conversão do Google Ads (guia de CSP do Google).
+      "https://www.googletagmanager.com https://*.google-analytics.com",
+      "https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com",
       "media-src 'self' blob:",
       "font-src 'self' data:",
       "connect-src 'self' ws: wss: https://api.stripe.com https://checkout.stripe.com https://www.facebook.com https://graph.facebook.com",
+      // Coleta do GA4 e conversão do Google Ads com gclid (guia de CSP do Google).
+      "https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
+      "https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com",
       "frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://checkout.stripe.com",
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",
