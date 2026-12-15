@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Pill,
@@ -38,6 +38,13 @@ export function docTexto(d: Documento) {
     "BION — Telemedicina",
   ];
   return linhas.filter((l) => l !== "").join("\n");
+}
+
+/** Ícone do documento, escolhido pelo tipo. Componente de módulo (estável). */
+function IconeDoc({ tipo, className }: { tipo: Documento["tipo"]; className?: string }) {
+  if (tipo === "receita") return <Pill className={className} />;
+  if (tipo === "exame" || tipo === "exame_solicitado") return <ClipboardList className={className} />;
+  return <Award className={className} />;
 }
 
 /** Ícone pela natureza REAL do documento (A11): pedido de exame não é atestado. */
@@ -80,7 +87,6 @@ export function VisualizadorDoc({
 }) {
   const d = docs[index];
   if (!d) return null;
-  const Icon = iconeDocumento(d.tipo);
   return (
     <ModalBion
       aberto
@@ -93,7 +99,7 @@ export function VisualizadorDoc({
       <div className="bg-card w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col sm:my-6">
         <div className="flex items-center gap-3 p-4 border-b">
           <div className="w-10 h-10 rounded-xl bg-primary-soft flex items-center justify-center shrink-0">
-            <Icon className="w-5 h-5 text-primary" />
+            <IconeDoc tipo={d.tipo} className="w-5 h-5 text-primary" />
           </div>
           <div className="flex-1 min-w-0">
             <div className="font-semibold truncate">{d.titulo}</div>
@@ -219,24 +225,33 @@ export function Receitas({ perfil }: { perfil: "paciente" | "medico" }) {
   const [pendente, setPendente] = useState<{ titulo: string; idsAntes: string[] } | null>(null);
   const [emitindo, setEmitindo] = useState(false);
 
+  // Contador de confirmações: o efeito mostra o aviso uma vez por confirmação.
+  const [confirmacoes, setConfirmacoes] = useState(0);
+  const avisadasRef = useRef(0);
+  const [tituloConfirmado, setTituloConfirmado] = useState("");
+  // Confirmação: o documento emitido apareceu na lista (delta do servidor).
+  // Ajuste durante a renderização, sem efeito em cascata.
+  if (pendente && documentos.some((d) => d.titulo === pendente.titulo && !pendente.idsAntes.includes(d.id))) {
+    setTituloConfirmado(pendente.titulo);
+    setPendente(null);
+    setEmitindo(false);
+    setPacienteDoc("");
+    setTitulo("");
+    setConteudo("");
+    setMedicamento("");
+    setControlado(false);
+    setPosologia("");
+    setDuracao("");
+    setObservacoes("");
+    setErros({});
+    setAberto(false);
+    setConfirmacoes((n) => n + 1);
+  }
   useEffect(() => {
-    if (!pendente) return;
-    if (documentos.some((d) => d.titulo === pendente.titulo && !pendente.idsAntes.includes(d.id))) {
-      setPendente(null);
-      setEmitindo(false);
-      setPacienteDoc("");
-      setTitulo("");
-      setConteudo("");
-      setMedicamento("");
-      setControlado(false);
-      setPosologia("");
-      setDuracao("");
-      setObservacoes("");
-      setErros({});
-      setAberto(false);
-      toast.success("Documento emitido", { description: pendente.titulo });
-    }
-  }, [documentos, pendente]);
+    if (confirmacoes === avisadasRef.current) return;
+    avisadasRef.current = confirmacoes;
+    toast.success("Documento emitido", { description: tituloConfirmado });
+  }, [confirmacoes, tituloConfirmado]);
 
   // Se a confirmação demorar, libera o botão para tentar de novo (o
   // formulário continua intacto). A pendência segue valendo: se o documento

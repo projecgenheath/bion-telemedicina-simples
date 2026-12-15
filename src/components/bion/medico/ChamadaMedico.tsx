@@ -197,59 +197,75 @@ export function ChamadaMedico({ onEnd, consultaId }: { onEnd: () => void; consul
   type EmissaoSala = { tipo: "receita" | "atestado" | "exame"; titulo: string; antes: Set<string> };
   const [emissao, setEmissao] = useState<EmissaoSala | null>(null);
   const [erroEmissao, setErroEmissao] = useState<{ tipo: EmissaoSala["tipo"]; texto: string } | null>(null);
-  const emissaoRef = useRef<EmissaoSala | null>(null);
+  // Contador de confirmações: o efeito mostra o aviso uma vez por confirmação.
+  const [confirmacoes, setConfirmacoes] = useState(0);
+  const avisadasRef = useRef(0);
+  const [tipoConfirmado, setTipoConfirmado] = useState<EmissaoSala["tipo"] | null>(null);
   const emissaoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dispararEmissao = (tipo: EmissaoSala["tipo"], titulo: string) => {
     const nova: EmissaoSala = { tipo, titulo, antes: new Set(documentos.map((d) => d.id)) };
-    emissaoRef.current = nova;
     setEmissao(nova);
     setErroEmissao(null);
     if (emissaoTimeoutRef.current) clearTimeout(emissaoTimeoutRef.current);
     emissaoTimeoutRef.current = setTimeout(() => {
-      if (!emissaoRef.current) return;
-      emissaoRef.current = null;
-      setEmissao(null);
-      setErroEmissao({
-        tipo,
-        texto: "Não foi possível confirmar a emissão. Verifique sua conexão e toque em emitir novamente — o formulário foi mantido.",
+      // Já confirmada (emissao limpa no render da confirmação): nada a fazer.
+      setEmissao((atual) => {
+        if (!atual) return atual;
+        setErroEmissao({
+          tipo,
+          texto: "Não foi possível confirmar a emissão. Verifique sua conexão e toque em emitir novamente — o formulário foi mantido.",
+        });
+        return null;
       });
     }, 12_000);
   };
 
-  useEffect(() => {
-    const atual = emissao;
-    if (!atual) return;
-    const chegou = documentos.some(
+  // Confirmação: o documento novo apareceu no store (delta do servidor).
+  // Ajuste durante a renderização, sem efeito em cascata.
+  const emissaoChegou =
+    !!emissao &&
+    documentos.some(
       (d) =>
-        !atual.antes.has(d.id) &&
-        d.titulo.trim() === atual.titulo.trim() &&
+        !emissao.antes.has(d.id) &&
+        d.titulo.trim() === emissao.titulo.trim() &&
         (!pacienteIdAtual || d.pacienteId === pacienteIdAtual),
     );
-    if (!chegou) return;
-    if (emissaoTimeoutRef.current) clearTimeout(emissaoTimeoutRef.current);
-    emissaoRef.current = null;
+  if (emissaoChegou && emissao) {
     setEmissao(null);
-    if (atual.tipo === "receita") {
+    setTipoConfirmado(emissao.tipo);
+    if (emissao.tipo === "receita") {
+      limparReceita();
+      setModalReceita(false);
+    } else if (emissao.tipo === "atestado") {
+      limparAtestado();
+      setModalAtestado(false);
+    } else {
+      limparExame();
+      setModalExame(false);
+    }
+    setConfirmacoes((n) => n + 1);
+  }
+
+  // Depois do commit da confirmação: cancela o prazo de 12 s e avisa.
+  useEffect(() => {
+    if (confirmacoes === avisadasRef.current) return;
+    avisadasRef.current = confirmacoes;
+    if (emissaoTimeoutRef.current) clearTimeout(emissaoTimeoutRef.current);
+    if (tipoConfirmado === "receita") {
       toast.success("Receita emitida", {
         description: "Disponível no painel do paciente. Documento sem assinatura digital ICP-Brasil.",
       });
-      limparReceita();
-      setModalReceita(false);
-    } else if (atual.tipo === "atestado") {
+    } else if (tipoConfirmado === "atestado") {
       toast.success("Atestado emitido", {
         description: "Disponível no painel do paciente. Documento sem assinatura digital ICP-Brasil.",
       });
-      limparAtestado();
-      setModalAtestado(false);
     } else {
       toast.success("Exame solicitado", {
         description: "O pedido foi enviado ao painel do paciente.",
       });
-      limparExame();
-      setModalExame(false);
     }
-  }, [documentos, emissao, pacienteIdAtual]);
+  }, [confirmacoes, tipoConfirmado]);
 
   const salvarReceita = (e: React.FormEvent) => {
     e.preventDefault();

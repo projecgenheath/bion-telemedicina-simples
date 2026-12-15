@@ -46,11 +46,12 @@ export type DadosSegurancaPaciente = {
  */
 export function useDadosSegurancaPaciente(consultaId?: string | null): DadosSegurancaPaciente | null {
   const [dados, setDados] = useState<DadosSegurancaPaciente | null>(null);
+  // Sem consulta identificada não há dados de segurança: limpa durante a
+  // renderização (sem efeito em cascata). Enquanto houver consulta, vale o
+  // último resultado carregado, como antes.
+  if (!consultaId && dados !== null) setDados(null);
   useEffect(() => {
-    if (!consultaId) {
-      setDados(null);
-      return;
-    }
+    if (!consultaId) return;
     let vivo = true;
     fetch(`/api/medico/consultas/${encodeURIComponent(consultaId)}/evolucao`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   bancoTemConteudo,
   mesclarCampoConta,
@@ -104,17 +104,28 @@ async function gravarConta(corpo: {
 /** Modelos de mensagem: conta primeiro; aparelho sobe só se a conta está vazia. */
 export function useModelosMensagemConta(medicoId: string | undefined) {
   const chave = medicoId ? `bion:modelos-medico:${medicoId}` : "";
-  const [lista, setLista] = useState<string[]>([]);
+  // lista: null = ainda vale o que está guardado no aparelho; depois da
+  // primeira sincronização (ou de uma edição) guarda a lista decidida.
+  const [lista, setLista] = useState<string[] | null>(null);
   const [naConta, setNaConta] = useState(false);
+  // Modelos locais do aparelho lidos como fonte externa: [] no servidor e na
+  // hidratação, o valor real no cliente logo depois (como o efeito fazia).
+  const lerLocal = useCallback(() => (chave ? JSON.stringify(lerModelosLocal(chave)) : "[]"), [chave]);
+  const localJson = useSyncExternalStore(assinarNada, lerLocal, () => "[]");
+  // Troca (ou falta) de médico/chave: volta a valer o aparelho da nova chave
+  // durante a renderização, sem manter atalhos do médico anterior.
+  const [chaveVista, setChaveVista] = useState(chave);
+  if (chaveVista !== chave) {
+    setChaveVista(chave);
+    setLista(null);
+    setNaConta(false);
+  }
 
   useEffect(() => {
     if (!medicoId || !chave) {
-      setLista([]);
-      setNaConta(false);
       return;
     }
     let vivo = true;
-    setLista(lerModelosLocal(chave));
     const visto = geracaoModelos;
     (async () => {
       const conta = await lerConta();
@@ -164,8 +175,11 @@ export function useModelosMensagemConta(medicoId: string | undefined) {
     [chave, medicoId],
   );
 
-  return { lista, naConta, substituir };
+  const listaVisivel = !chave ? [] : (lista ?? (JSON.parse(localJson) as string[]));
+  return { lista: listaVisivel, naConta, substituir };
 }
+
+const assinarNada = () => () => {};
 
 /**
  * Kits e pacotes. Cada gravação lê o aparelho de novo, para uma seção não

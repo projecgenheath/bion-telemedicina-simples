@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 
@@ -42,6 +42,10 @@ function construtorReconhecimento(): ConstrutorReconhecimento | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+// O suporte à Web Speech API não muda durante a vida da página: nada a assinar.
+const assinarSuporte = () => () => {};
+const suporteNoCliente = () => construtorReconhecimento() !== null;
+
 export function BotaoDitado({
   onTexto,
   disabled = false,
@@ -54,18 +58,20 @@ export function BotaoDitado({
   className?: string;
   rotuloParado?: string;
 }) {
-  // Suporte só é conhecido no cliente, depois da montagem — no servidor e
-  // onde a API não existe, o botão não renderiza (degradação graciosa).
-  const [suportado, setSuportado] = useState(false);
+  // Suporte lido do navegador como fonte externa: no servidor (e na
+  // hidratação) é "não suportado"; no cliente, o valor real.
+  const suportado = useSyncExternalStore(assinarSuporte, suporteNoCliente, () => false);
   const [ouvindo, setOuvindo] = useState(false);
   const recRef = useRef<ReconhecimentoVoz | null>(null);
   // Sempre o callback mais recente: o reconhecimento continua chamando
   // durante a digitação/edição e não pode anexar sobre um texto velho.
   const onTextoRef = useRef(onTexto);
-  onTextoRef.current = onTexto;
+  // Atualiza a referência depois de cada render (não durante a renderização).
+  useEffect(() => {
+    onTextoRef.current = onTexto;
+  });
 
   useEffect(() => {
-    setSuportado(construtorReconhecimento() !== null);
     return () => {
       const rec = recRef.current;
       if (rec) {

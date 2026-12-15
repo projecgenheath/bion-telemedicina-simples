@@ -34,6 +34,8 @@ const registrar = (modelo: string) => async (q: { data: unknown }) => {
     findUnique: async () => ({ userId: medico.id, user: { id: medico.id, nome: medico.nome } }),
   },
   sessao: { deleteMany: registrar("sessao") },
+  // A aprovação/suspensão dá baixa no alerta "Novo médico aguardando aprovação".
+  notificacao: { deleteMany: registrar("notificacao") },
   $transaction: async (ops: unknown[]) => Promise.all(ops),
 };
 

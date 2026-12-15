@@ -14,7 +14,7 @@ import { limitarAsync, obterIp, resposta429 } from "@/lib/server/rate-limit";
  *  - lê pelo Prisma (PerfilMedico + User), só campos públicos;
  *  - só status "ativo" (o legado filtrava por status no banco);
  *  - try/catch com 404 apropriado (nunca 500 não tratado);
- *  - liberada no middleware (ver PUBLICOS em src/middleware.ts).
+ *  - liberada no middleware (ver PUBLICOS em src/proxy.ts).
  * Rate limit / abuso: a rota só devolve dados já públicos de médicos ativos.
  */
 export async function GET(

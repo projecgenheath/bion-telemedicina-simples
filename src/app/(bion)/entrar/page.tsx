@@ -1,33 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useBion } from "@/lib/bion-store";
 import { Login } from "@/components/bion/telas/Login";
 import { TelaCarregando } from "@/components/bion/brand";
 import { destinoDepoisDeEntrar } from "@/lib/agendar-publico";
 
-export default function PaginaEntrar() {
+function ConteudoEntrar() {
   const { autenticado, carregando, sessao } = useBion();
   const router = useRouter();
-  const [consulta, setConsulta] = useState(false);
-  const [voltar, setVoltar] = useState<string | null>(null);
-  const [cadastro, setCadastro] = useState<"paciente" | "medico" | null>(null);
+  // Parâmetros da URL lidos direto de useSearchParams (sem copiar para estado
+  // dentro de efeito): voltar/cadastro já estão certos no primeiro render em
+  // que a tela aparece, então o redirecionamento usa o destino correto.
+  const q = useSearchParams();
+  const voltar = q.get("voltar");
+  const c = q.get("cadastro");
+  const cadastro = c === "medico" ? "medico" : c === "1" || c === "paciente" ? "paciente" : null;
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    setVoltar(q.get("voltar"));
-    const c = q.get("cadastro");
-    setCadastro(c === "medico" ? "medico" : c === "1" || c === "paciente" ? "paciente" : null);
-    setConsulta(true);
-  }, []);
-
-  useEffect(() => {
-    if (!consulta || carregando || !autenticado) return;
+    if (carregando || !autenticado) return;
     router.replace(destinoDepoisDeEntrar(sessao.role, voltar));
-  }, [consulta, carregando, autenticado, sessao.role, router, voltar]);
+  }, [carregando, autenticado, sessao.role, router, voltar]);
 
-  if (!consulta || carregando) return <TelaCarregando />;
+  if (carregando) return <TelaCarregando />;
   if (autenticado) return <TelaCarregando texto="Redirecionando..." />;
   return <Login cadastro={cadastro} voltar={voltar} />;
+}
+
+export default function PaginaEntrar() {
+  // useSearchParams exige limite de Suspense; o fallback é a mesma tela de
+  // carregamento que aparecia antes de ler a URL.
+  return (
+    <Suspense fallback={<TelaCarregando />}>
+      <ConteudoEntrar />
+    </Suspense>
+  );
 }

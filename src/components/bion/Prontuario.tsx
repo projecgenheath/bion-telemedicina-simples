@@ -74,6 +74,24 @@ function tsDataLonga(data: string | undefined): number {
   return new Date(Number(m[3]), mes, Number(m[1])).getTime();
 }
 
+type SessaoProntuario = { id?: string | null; nome: string };
+
+// Funções de módulo (identidade estável): a memoização manual de eventos
+// depende só de sessao, e o compilador consegue preservá-la.
+/** Registro do paciente da sessão: pelo ID; nome só para registros antigos sem ID. */
+function mesmoPacienteDaSessao(sessao: SessaoProntuario, pacienteId?: string | null, nome?: string) {
+  return sessao.id
+    ? pacienteId
+      ? pacienteId === sessao.id
+      : nome === sessao.nome
+    : nome === sessao.nome;
+}
+
+/** Registro do médico da sessão: pelo ID; nome só para registros antigos sem ID. */
+function mesmoMedicoDaSessao(sessao: SessaoProntuario, medicoId?: string, nome?: string) {
+  return sessao.id ? (medicoId ? medicoId === sessao.id : nome === sessao.nome) : nome === sessao.nome;
+}
+
 export function Prontuario() {
   const {
     documentosVisiveis: documentos,
@@ -182,14 +200,6 @@ export function Prontuario() {
   // (pacienteId presente nos seus documentos/consultas). O bootstrap já
   // escopa as coleções por papel no servidor; isto é a segunda camada, no
   // componente, para nada de outro paciente/médico misturar na linha do tempo.
-  const mesmoPaciente = (pacienteId?: string | null, nome?: string) =>
-    sessao.id
-      ? pacienteId
-        ? pacienteId === sessao.id
-        : nome === sessao.nome
-      : nome === sessao.nome;
-  const mesmoMedico = (medicoId?: string, nome?: string) =>
-    sessao.id ? (medicoId ? medicoId === sessao.id : nome === sessao.nome) : nome === sessao.nome;
   const pacientesVinculados = useMemo(() => {
     const ids = new Set<string>();
     consultas.forEach((c) => {
@@ -219,8 +229,8 @@ export function Prontuario() {
     consultas
       .filter((c) => {
         if (c.status !== "concluida") return false;
-        if (sessao.role === "paciente") return mesmoPaciente(c.pacienteId, c.paciente);
-        if (sessao.role === "medico") return mesmoMedico(c.medicoId, c.medico);
+        if (sessao.role === "paciente") return mesmoPacienteDaSessao(sessao, c.pacienteId, c.paciente);
+        if (sessao.role === "medico") return mesmoMedicoDaSessao(sessao, c.medicoId, c.medico);
         return true;
       })
       .forEach((c) =>

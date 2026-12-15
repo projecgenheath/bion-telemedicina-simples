@@ -45,7 +45,10 @@ export function PosConsultaModal({
   // em tempo, o formulário fica aberto com erro + retry.
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
-  const pendenteRef = useRef<{ nota: number; comentario: string; medico: string; antes: Set<string> } | null>(null);
+  const [pendente, setPendente] = useState<{ nota: number; comentario: string; medico: string; antes: Set<string> } | null>(null);
+  // Contador de confirmações: o efeito mostra o aviso uma vez por confirmação.
+  const [confirmacoes, setConfirmacoes] = useState(0);
+  const avisadasRef = useRef(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Documentos gerados recentemente para este atendimento
@@ -56,12 +59,12 @@ export function PosConsultaModal({
     const comentarioLimpo = comentario.trim();
     setEnviando(true);
     setErroEnvio(null);
-    pendenteRef.current = {
+    setPendente({
       nota,
       comentario: comentarioLimpo,
       medico,
       antes: new Set(avaliacoes.map((a) => a.id)),
-    };
+    });
     avaliarConsulta({
       paciente: sessao.nome,
       medico,
@@ -74,30 +77,40 @@ export function PosConsultaModal({
     });
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => {
-      if (!pendenteRef.current) return;
-      pendenteRef.current = null;
-      setEnviando(false);
-      setErroEnvio("Não foi possível confirmar o envio da avaliação. Verifique sua conexão e toque em Enviar novamente.");
+      // Já confirmada (pendente limpo no render da confirmação): nada a fazer.
+      setPendente((p) => {
+        if (!p) return p;
+        setEnviando(false);
+        setErroEnvio("Não foi possível confirmar o envio da avaliação. Verifique sua conexão e toque em Enviar novamente.");
+        return null;
+      });
     }, 12_000);
   };
 
+  // Confirmação: a avaliação nova aparece na lista (delta do servidor).
+  // Ajuste durante a renderização, sem efeito em cascata.
+  const confirmada =
+    enviando &&
+    !!pendente &&
+    avaliacoes.some(
+      (a) => !pendente.antes.has(a.id) && a.nota === pendente.nota && (a.comentario ?? "").trim() === pendente.comentario && a.medico === pendente.medico,
+    );
+  if (confirmada) {
+    setPendente(null);
+    setEnviando(false);
+    setAvaliado(true);
+    setConfirmacoes((n) => n + 1);
+  }
+
+  // Depois do commit da confirmação: cancela o prazo de 12 s e agradece.
   useEffect(() => {
-    const p = pendenteRef.current;
-    if (!enviando || !p) return;
-    if (
-      avaliacoes.some(
-        (a) => !p.antes.has(a.id) && a.nota === p.nota && (a.comentario ?? "").trim() === p.comentario && a.medico === p.medico,
-      )
-    ) {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      pendenteRef.current = null;
-      setEnviando(false);
-      setAvaliado(true);
-      toast.success("Avaliação enviada!", {
-        description: "Obrigado pelo feedback. Ela ajuda outros pacientes a escolherem bem.",
-      });
-    }
-  }, [avaliacoes, enviando]);
+    if (confirmacoes === avisadasRef.current) return;
+    avisadasRef.current = confirmacoes;
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    toast.success("Avaliação enviada!", {
+      description: "Obrigado pelo feedback. Ela ajuda outros pacientes a escolherem bem.",
+    });
+  }, [confirmacoes]);
 
   return (
     <ModalBion
