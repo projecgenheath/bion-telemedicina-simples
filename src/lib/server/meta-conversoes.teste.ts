@@ -36,5 +36,13 @@ const google = semComentarios(readFileSync("src/lib/aquisicao/google-logica.ts",
 igual("Google sem content_name", /content_name/.test(google), false);
 igual("Google sem 'receita'", /receita/i.test(google), false);
 
+// Cadastro (CompleteRegistration) pelo servidor: só origem + /entrar, sem parâmetros.
+const cadastro = fonte.slice(fonte.indexOf("export async function enviarCadastroMeta"), fonte.indexOf("export async function enviarCompraMeta"));
+igual("cadastro manda event_source_url origem + /entrar", cadastro.includes("urlOrigem: " + String.fromCharCode(96) + "${urlDoApp()}/entrar" + String.fromCharCode(96)), true);
+igual("cadastro não usa a página de entrada guardada (landing)", /landing|origemUrl/.test(cadastro), false);
+igual("cadastro sem '?' no event_source_url", /urlOrigem:[^\n]*\?/.test(cadastro), false);
+const registro = semComentarios(readFileSync("src/app/api/auth/registro/route.ts", "utf8"));
+igual("rota de cadastro não passa a página de entrada para a Meta", /origemUrl|landing/.test(registro), false);
+
 console.log(`meta-conversoes: ${ok} ok, ${falhas} falha(s)`);
 if (falhas > 0) process.exit(1);

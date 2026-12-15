@@ -33,7 +33,6 @@ export type EntradaCadastroMeta = {
   userAgent: string | null;
   fbclid: string | null;
   fbclidEm: number | null;
-  origemUrl?: string | null;
 };
 
 /** CompleteRegistration do cadastro de paciente. Nunca lança. */
@@ -48,7 +47,8 @@ export async function enviarCadastroMeta(entrada: EntradaCadastroMeta): Promise<
       nome: "CompleteRegistration",
       eventId,
       conteudo: "Cadastro de paciente",
-      urlOrigem: entrada.origemUrl ? `${urlDoApp()}${entrada.origemUrl}` : `${urlDoApp()}/entrar`,
+      // Só a origem + /entrar, sem parâmetros (que podem revelar o médico procurado).
+      urlOrigem: `${urlDoApp()}/entrar`,
       usuario: dadosDoUsuarioMeta({
         email: entrada.email,
         telefone: entrada.telefone,
