@@ -437,7 +437,7 @@ export function Landing() {
                     <div>
                       <div className="text-[13px]">Documento disponível</div>
                       <div className="bl-texto-2 text-[11px]">
-                        emitida pelo médico
+                        emitido pelo médico
                       </div>
                     </div>
                   </div>
@@ -606,7 +606,7 @@ export function Landing() {
                       <div className="min-w-0 flex-1">
                         <div className="text-[13px]">Consulta confirmada</div>
                         <div className="bl-texto-2 text-[11px]">
-                          emitida pelo médico
+                          pelo médico
                         </div>
                       </div>
                       <span className="text-[11px] text-[var(--bl-verde)]">Pronta</span>
