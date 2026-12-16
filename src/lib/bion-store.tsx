@@ -58,6 +58,7 @@ import {
   fmtTicketData,
   fmtValorBRL,
 } from "./bion-tipos";
+import { abaVisivel, deveConsultar } from "@/lib/polling-visivel";
 
 export type {
   ApptStatus,
@@ -435,6 +436,7 @@ const mapAnamnese = (a: NonNullable<EstadoFresco["anamneses"]>[number]): Anamnes
 async function assinarCanalPrivadoUsuario(
   tipo: "mensagens" | "notificacoes",
   montar: (ch: import("@supabase/supabase-js").RealtimeChannel) => import("@supabase/supabase-js").RealtimeChannel,
+  aoStatus?: (status: string) => void,
 ): Promise<(() => void) | undefined> {
   const res = await fetch("/api/realtime/canais", { cache: "no-store", credentials: "same-origin" });
   if (!res.ok) return undefined;
@@ -450,7 +452,7 @@ async function assinarCanalPrivadoUsuario(
     return undefined;
   }
   await sb.realtime.setAuth(token);
-  const canal = montar(sb.channel(topico, { config: { private: true } })).subscribe();
+  const canal = montar(sb.channel(topico, { config: { private: true } })).subscribe((status) => aoStatus?.(status));
   const timer = setInterval(async () => {
     try {
       const { data: d } = await sb.auth.getSession();
@@ -814,46 +816,37 @@ export function BionProvider({ children }: { children: ReactNode }) {
     }
   }, [mesclarMensagens]);
 
-  /** FASE 3 (auditoria front) — tempo real via SSE. Enquanto o stream está
-   *  aberto, o polling de segurança abaixo NÃO dispara (tráfego ocioso cai de
-   *  ~15 req/min p/ ~1 reconexão/min). EventSource same-origin envia o cookie
-   *  de sessão; 401/queda → readyState sai de OPEN e o polling assume sozinho.
-   *  `open`/reconexão dispara uma varredura incremental imediata para fechar a
-   *  janela perdida durante a desconexão. */
-  const streamRef = useRef<EventSource | null>(null);
+  /** Mensagens em tempo real: Realtime do Supabase (broadcast no canal
+   *  privado do usuário, ver efeito "Realtime Supabase: mensagens" abaixo).
+   *  O antigo SSE (/api/mensagens/stream) varria o banco a cada 1,5 s por aba
+   *  aberta — foi o maior consumo de Active CPU da Vercel (dez/2026) e saiu
+   *  do cliente. O polling abaixo é só rede de segurança:
+   *   - aba oculta: não consulta (ao voltar, consulta na hora);
+   *   - Realtime conectado: 1 consulta a cada 60 s (pega recibo de leitura
+   *     e qualquer broadcast perdido);
+   *   - Realtime fora (sem Supabase, RLS/token falhou, rede): a cada 15 s. */
+  const realtimeMensagensOkRef = useRef(false);
 
-  useEffect(() => {
-    // Com troca de senha pendente o servidor responde 403 (auditoria C2).
-    if (!autenticado || precisaTrocarSenha || typeof EventSource === "undefined") return;
-    const es = new EventSource("/api/mensagens/stream");
-    streamRef.current = es;
-    const aoMensagens = (ev: MessageEvent<string>) => {
-      try {
-        const dados = JSON.parse(ev.data) as {
-          mensagens?: Parameters<typeof mesclarMensagens>[0];
-        } | null;
-        if (dados?.mensagens?.length) mesclarMensagens(dados.mensagens);
-      } catch {
-        // payload inválido: ignora — polling de segurança cobre
-      }
-    };
-    es.addEventListener("mensagens", aoMensagens as EventListener);
-    const aoAbrir = () => void buscarMensagens();
-    es.addEventListener("open", aoAbrir);
-    return () => {
-      es.close();
-      streamRef.current = null;
-    };
-  }, [autenticado, precisaTrocarSenha, mesclarMensagens, buscarMensagens]);
-
-  /** Rede de segurança do stream: só consulta quando o SSE NÃO está aberto
-   *  (navegador sem EventSource, 401 pós-revogação, rede instável). */
   useEffect(() => {
     if (!autenticado || precisaTrocarSenha) return;
-    const id = setInterval(() => {
-      if (streamRef.current?.readyState !== 1) void buscarMensagens();
-    }, 4000);
-    return () => clearInterval(id);
+    let ultima = 0;
+    const rodada = (forcar: boolean) => {
+      if (!abaVisivel()) return;
+      const intervalo = realtimeMensagensOkRef.current ? 60_000 : 15_000;
+      if (!forcar && !deveConsultar(true, ultima, Date.now(), intervalo)) return;
+      ultima = Date.now();
+      void buscarMensagens();
+    };
+    rodada(true);
+    const id = setInterval(() => rodada(false), 15_000);
+    const aoMudar = () => {
+      if (abaVisivel()) rodada(true);
+    };
+    document.addEventListener("visibilitychange", aoMudar);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", aoMudar);
+    };
   }, [autenticado, precisaTrocarSenha, buscarMensagens]);
 
   const entrar = useCallback(
@@ -1807,6 +1800,9 @@ export function BionProvider({ children }: { children: ReactNode }) {
             if (!row?.id) return;
             mesclarMensagens([row]);
           }),
+          (status) => {
+            realtimeMensagensOkRef.current = status === "SUBSCRIBED";
+          },
         );
         if (cancelado) parar?.();
         else limpar = parar;
@@ -1816,6 +1812,7 @@ export function BionProvider({ children }: { children: ReactNode }) {
     })();
     return () => {
       cancelado = true;
+      realtimeMensagensOkRef.current = false;
       limpar?.();
     };
   }, [autenticado, sessao.id, mesclarMensagens]);

@@ -18,6 +18,7 @@ import {
 import type { DadosPessoaisMedico } from "./dados-pessoais";
 import type { RetidoWire, ReembolsoWire, TransferenciaWire, TotaisWire, ModeloPagamentoWire } from "@/lib/recebimento-modelo";
 import type { ResumoAvaliacoesExato } from "@/lib/avaliacoes-resumo";
+import { intervaloVisivel } from "@/lib/polling-visivel";
 
 /** Evento de janela: algo mudou na agenda do médico (ex.: "Cancelar agenda do dia"). */
 export const EVENTO_DADOS_MEDICO = "bion-medico:dados-alterados";
@@ -120,12 +121,12 @@ export function usePacienteNaSala(consultaId: string | null): boolean {
           /* rede falhou: mantém o último valor */
         });
     };
-    vigiar();
-    const id = setInterval(vigiar, 20_000);
+    // Aba oculta não consulta; ao voltar, consulta na hora (economia de CPU).
+    const parar = intervaloVisivel(vigiar, 20_000);
     return () => {
       vivo = false;
       ctrl.abort();
-      clearInterval(id);
+      parar();
     };
   }, [consultaId]);
   return naSala;

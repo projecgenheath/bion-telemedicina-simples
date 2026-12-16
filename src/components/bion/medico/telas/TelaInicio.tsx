@@ -36,6 +36,7 @@ import {
   type TomSituacao,
 } from "../inicio/inicio-dados";
 import type { DadosMedico } from "../useDadosMedico";
+import { intervaloVisivel } from "@/lib/polling-visivel";
 
 const primeiroNome = (nome: string) => nome.split(" ").filter(Boolean)[0] ?? "";
 const LIMITE_TABELA = 7; // a ref. 12 mostra 7 linhas
@@ -145,11 +146,11 @@ export function TelaInicio({
       const p = json?.pendente;
       setEvolucaoPendente(p?.consultaId && p.paciente ? { consultaId: p.consultaId, paciente: p.paciente } : null);
     };
-    void buscar();
-    const id = window.setInterval(() => void buscar(), 30_000);
+    // Aba oculta não consulta; ao voltar, consulta na hora (economia de CPU).
+    const parar = intervaloVisivel(() => void buscar(), 60_000);
     return () => {
       vivo = false;
-      window.clearInterval(id);
+      parar();
     };
   }, []);
 
