@@ -262,6 +262,35 @@ export async function PATCH(req: NextRequest) {
       orderBy: { updatedAt: "asc" },
       take: 100,
     });
+    // Recibo de leitura em tempo real: quem ENVIOU recebe as mensagens agora
+    // lidas pelo mesmo broadcast "nova_mensagem" (o cliente mescla por id).
+    // Substitui a varredura de 1,5 s do antigo SSE /api/mensagens/stream.
+    if (atualizadas.length && (body.comUsuarioId || body.todas)) {
+      const porRemetente = new Map<string, Record<string, unknown>[]>();
+      for (const m of atualizadas) {
+        const lista = porRemetente.get(m.deId) ?? [];
+        lista.push({
+          id: m.id,
+          deId: m.deId,
+          de: m.de.nome,
+          paraId: m.paraId,
+          para: m.para.nome,
+          texto: m.texto,
+          lida: m.lida,
+          createdAt: m.createdAt.toISOString(),
+        });
+        porRemetente.set(m.deId, lista);
+      }
+      after(() =>
+        Promise.all(
+          [...porRemetente].flatMap(([remetente, linhas]) =>
+            linhas.slice(-20).map((linha) =>
+              broadcastCanal(topicoMensagensUsuario(remetente), "nova_mensagem", linha, { privado: true }),
+            ),
+          ),
+        ),
+      );
+    }
     return ok({
       mensagens: atualizadas.map((m) => ({
         id: m.id,

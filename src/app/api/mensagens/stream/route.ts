@@ -32,7 +32,12 @@ import { exigirSessao } from "@/lib/server/auth";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-const INTERVALO_VARREDURA_MS = 1500;
+// Dez/2026: o cliente atual NÃO abre mais este stream (usa o Realtime do
+// Supabase + polling de segurança). A rota fica só para abas/APKs com o
+// bundle antigo até recarregarem: varre a cada 10 s (era 1,5 s, ~33
+// consultas por fluxo e ~0,56 s de Active CPU; agora ~5 consultas). Fechar
+// a rota faria o bundle antigo cair no polling de 4 s, que custa mais.
+const INTERVALO_VARREDURA_MS = 10_000;
 const INTERVALO_PING_MS = 15_000;
 const VIDA_DO_FLUXO_MS = 50_000;
 const TAKE = 200;

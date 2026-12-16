@@ -22,6 +22,7 @@ import {
   type AgendaPublica,
   type EscolhaAgenda,
 } from "@/lib/agendar-publico";
+import { intervaloVisivel } from "@/lib/polling-visivel";
 
 type Etapa = "agenda" | "pagar" | "pronto";
 type Papel = "paciente" | "outro" | "nenhum";
@@ -94,11 +95,11 @@ export default function PaginaAgendarMedica() {
         if (vivo) setCarregando(false);
       }
     };
-    void carregar();
-    const t = setInterval(() => void carregar(), 60_000);
+    // Aba oculta não recarrega a agenda; ao voltar, recarrega na hora.
+    const parar = intervaloVisivel(() => void carregar(), 60_000);
     return () => {
       vivo = false;
-      clearInterval(t);
+      parar();
     };
   }, [id]);
 

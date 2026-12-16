@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useBion } from "@/lib/bion-store";
 import { ROTULO_TIPO, removerPedidoCancelado, validarResposta, type TipoPedido } from "@/lib/saude-paciente";
 import { apiSaude } from "./api-saude";
+import { intervaloVisivel } from "@/lib/polling-visivel";
 
 export type PedidoPendente = { id: string; consultaId: string | null; tipos: TipoPedido[]; medico: string; criadoEm: string };
 
@@ -49,10 +50,12 @@ export function PedidosMedicao({ consultaId, variante = "app" }: { consultaId?: 
       setAberto((a) => (a === id ? null : a));
     };
     window.addEventListener("bion:pedido-medicao-cancelado", aoCancelar);
-    const t = setInterval(() => void carregar(), 15_000);
+    // Criar/cancelar já chegam na hora pelos eventos acima; o polling é só
+    // rede de segurança: 30 s e só com a aba visível (economia de CPU).
+    const parar = intervaloVisivel(() => void carregar(), 30_000, { imediato: false });
     return () => {
       clearTimeout(t0);
-      clearInterval(t);
+      parar();
       window.removeEventListener("bion:pedido-medicao-criado", aoCriar);
       window.removeEventListener("bion:pedido-medicao-cancelado", aoCancelar);
     };

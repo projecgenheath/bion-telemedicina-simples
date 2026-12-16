@@ -63,6 +63,8 @@ export function StatusPagamentoStripe({ volta }: { volta: "sucesso" | "cancelado
     let vivo = true;
     let tentativas = 0;
     const ler = async () => {
+      // Aba oculta: não consulta nem gasta tentativa (economia de CPU).
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       const s = await lerStatusPagamento(consultaId);
       if (!vivo) return;
       if (s) setEstado(s);

@@ -32,7 +32,31 @@ function ehPublico(pathname: string): boolean {
   return PUBLICOS.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
+/** Rotas públicas que NUNCA usam a sessão do Supabase: não vale gastar
+ *  CPU (e uma ida ao Supabase Auth) renovando cookie. Os crons rodam a cada
+ *  minuto via pg_cron, 24 h por dia. /api/auth/* fica de fora: precisa da
+ *  renovação de cookie. */
+const PUBLICOS_SEM_SESSAO: readonly string[] = [
+  "/api/cron/",
+  "/api/pagamentos/webhook",
+  "/api/pagamentos/stripe/webhook",
+  "/api/stripe/webhook-connect",
+  "/api/cep",
+  "/api/publico",
+  "/api/visitas",
+];
+
+function dispensaSessao(pathname: string): boolean {
+  if (!ehPublico(pathname)) return false;
+  return PUBLICOS_SEM_SESSAO.some((p) =>
+    p.endsWith("/") ? pathname.startsWith(p) : pathname === p || pathname.startsWith(p + "/"),
+  );
+}
+
 export async function proxy(req: NextRequest) {
+  if (dispensaSessao(req.nextUrl.pathname)) {
+    return NextResponse.next({ request: { headers: req.headers } });
+  }
   let response = NextResponse.next({ request: { headers: req.headers } });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

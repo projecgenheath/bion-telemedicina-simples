@@ -50,3 +50,28 @@ test("confirmar redefinição passa pelo portão; a guarda fica na rota (sessão
   const r = await middleware(post("/api/auth/redefinir-senha/confirmar"));
   expect(r.status).not.toBe(401);
 });
+
+test("crons públicos passam sem sessão e sem chamar o Supabase Auth", async () => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://supabase.invalido";
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "chave-falsa";
+  const original = globalThis.fetch;
+  let chamadas = 0;
+  globalThis.fetch = (async () => {
+    chamadas++;
+    return new Response("{}", { status: 500 });
+  }) as unknown as typeof fetch;
+  try {
+    for (const rota of ["/api/cron/toque", "/api/cron/lembretes", "/api/cron/espera-medico", "/api/cron/emails"]) {
+      const r = await middleware(post(rota));
+      expect(r.status).not.toBe(401);
+    }
+    expect(chamadas).toBe(0);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("cron fora da lista continua exigindo sessão", async () => {
+  const r = await middleware(post("/api/cron/inventado"));
+  expect(r.status).toBe(401);
+});
