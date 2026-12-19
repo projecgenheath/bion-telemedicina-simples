@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Landing } from "@/components/bion/telas/Landing";
 import { VisitasLanding } from "@/components/bion/VisitasLanding";
 import { estaNoAppNativo } from "@/lib/app-nativo";
+import { RetornoLinkAntigo } from "@/components/bion/acesso/RetornoLinkAntigo";
 
 const semAssinatura = () => () => {};
 
@@ -19,9 +20,10 @@ export default function PaginaInicial() {
     if (noApp) router.replace("/entrar");
   }, [noApp, router]);
 
-  if (noApp) return null;
+  if (noApp) return <RetornoLinkAntigo />;
   return (
     <>
+      <RetornoLinkAntigo />
       <VisitasLanding />
       <Landing />
     </>

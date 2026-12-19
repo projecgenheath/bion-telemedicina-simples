@@ -6,16 +6,25 @@ import { ok, falha, lerCorpoJson, corpoObjeto, textoDoCorpo } from "@/lib/server
 import { emailNorm, isErro } from "@/lib/server/validar";
 import { ERRO_FILA_EMAIL, erroFilaEmail } from "@/lib/cadastro/fila-email";
 import { limitarAsync, obterIp, resposta429 } from "@/lib/server/rate-limit";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { supabaseConfigurado } from "@/lib/supabase/env";
+import { enviarEmail } from "@/lib/server/email";
+import { emailRedefinirSenha } from "@/lib/email/redefinir-senha";
+import { urlLinkRedefinicao } from "@/lib/cadastro/link-redefinicao";
 
 /**
  * POST /api/auth/redefinir-senha — pedido público de link de redefinição.
  *
- * Antes o "Esqueci minha senha" era um mailto para o suporte: abria o app de
- * e-mail da pessoa com um rascunho para o administrador. Agora o próprio
- * sistema envia o link de recuperação do Supabase Auth para o e-mail da
- * conta; o link volta em /auth/callback?tipo=recovery.
+ * O app gera o token de recuperação no Supabase Auth com a service role
+ * (admin.generateLink, que NÃO envia e-mail) e manda pelo SMTP da BION um
+ * link direto para /redefinir-senha/link?token_hash=…&tipo=recovery, no mesmo
+ * endereço em que a pessoa pediu (bionsaude.app, www.bionsaude.app ou
+ * bion-telemedicina-simples.vercel.app). O token_hash não depende do cookie
+ * PKCE, então o link abre em qualquer navegador/app de e-mail, e não passa
+ * pelas Redirect URLs do Supabase.
+ *
+ * Antes (até dez/2026) era resetPasswordForEmail + e-mail do Supabase, que
+ * voltava com um `code` PKCE e falhava em outro navegador ou caía na página
+ * inicial quando o endereço não estava nas Redirect URLs.
  *
  * A resposta é SEMPRE a mesma, exista conta ou não: não vaza quais e-mails
  * têm conta BION. Limites por IP e por e-mail evitam spam de caixa de entrada.
@@ -40,37 +49,42 @@ export async function POST(req: NextRequest) {
       select: { id: true, nome: true, email: true, role: true, supabaseId: true, precisaTrocarSenha: true },
     });
 
-    if (supabaseConfigurado()) {
+    const admin = supabaseConfigurado() ? supabaseAdminOuNull() : null;
+    if (admin) {
       // Conta legada ainda sem login no Auth: provisiona com senha aleatória
       // (ninguém a conhece) e e-mail confirmado; a prova de posse da caixa
       // postal é o próprio link de recuperação, que só chega ao dono.
       if (row && !row.supabaseId) {
-        const admin = supabaseAdminOuNull();
-        if (admin) {
-          const criado = await admin.auth.admin.createUser({
-            email,
-            password: randomUUID(),
-            email_confirm: true,
-            user_metadata: { nome: row.nome },
-          });
-          if (criado.data.user) {
-            await db.user.update({ where: { id: row.id }, data: { supabaseId: criado.data.user.id } });
-          }
+        const criado = await admin.auth.admin.createUser({
+          email,
+          password: randomUUID(),
+          email_confirm: true,
+          user_metadata: { nome: row.nome },
+        });
+        if (criado.data.user) {
+          await db.user.update({ where: { id: row.id }, data: { supabaseId: criado.data.user.id } });
         }
       }
-      const supabase = await createSupabaseServerClient();
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${req.nextUrl.origin}/auth/callback?tipo=recovery`,
-      });
-      // Fila de e-mail cheia é limite do projeto, não revela se a conta existe:
-      // pode avisar a espera sem quebrar a proteção contra enumeração.
-      if (erroFilaEmail(error)) {
-        console.warn("[redefinir-senha] fila de e-mail do Supabase cheia:", error?.message);
-        return Response.json({ erro: ERRO_FILA_EMAIL }, { status: 429 });
+
+      if (row) {
+        const gerado = await admin.auth.admin.generateLink({ type: "recovery", email });
+        const tokenHash = gerado.data?.properties?.hashed_token;
+        if (gerado.error || !tokenHash) {
+          // Fila/limite de e-mail do projeto não se aplica mais (não usamos o
+          // envio do Supabase), mas mantém a mensagem de espera se vier.
+          if (erroFilaEmail(gerado.error)) {
+            console.warn("[redefinir-senha] limite do Supabase:", gerado.error?.message);
+            return Response.json({ erro: ERRO_FILA_EMAIL }, { status: 429 });
+          }
+          // Erro do provedor fica no log: a resposta ao cliente não muda,
+          // para não revelar se a conta existe.
+          console.warn("[redefinir-senha] Supabase não gerou o link:", gerado.error?.message);
+        } else {
+          const link = urlLinkRedefinicao(req.nextUrl.origin, tokenHash);
+          const envio = await enviarEmail({ para: email, ...emailRedefinirSenha(email, link) });
+          if (!envio.ok) console.error("[redefinir-senha] e-mail não enviado:", envio.motivo);
+        }
       }
-      // Erro do provedor (caixa inexistente, SMTP…) fica no log: a resposta
-      // ao cliente não muda, para não revelar se a conta existe.
-      if (error) console.warn("[redefinir-senha] Supabase não enviou o link:", error.message);
     }
 
     await registrarAudit(
