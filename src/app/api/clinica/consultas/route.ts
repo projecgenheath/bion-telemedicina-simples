@@ -28,6 +28,19 @@ import {
   validarAgendamentoClinica,
 } from "@/lib/clinica-modulo";
 import { falha, lerCorpoJson, ok } from "@/lib/server/http";
+import {
+  calcularExpiracaoAcesso,
+  montarComprovanteConsulta,
+  montarUrlAcessoConsulta,
+  resumoAcessoConsulta,
+} from "@/lib/acesso-consulta";
+import {
+  gerarQrCodeDataUrl,
+  gerarTokenAcessoOpaco,
+  hashTokenAcesso,
+  origemPublicaAcesso,
+  respostaComHeadersAcesso,
+} from "@/lib/server/acesso-consulta";
 
 /**
  * GET /api/clinica/consultas — lista consultas da clínica com filtros opcionais
@@ -90,6 +103,15 @@ export async function GET(req: NextRequest) {
         paciente: {
           select: { nome: true },
         },
+        acessoConsulta: {
+          select: {
+            expiraEm: true,
+            revogadoEm: true,
+            bloqueadoAte: true,
+            tentativasFalhas: true,
+            ultimoAcessoEm: true,
+          },
+        },
       },
     });
 
@@ -118,6 +140,7 @@ export async function GET(req: NextRequest) {
             : "•••.•••.•••-••",
           dataNascimento: c.pacienteClinica ? dateParaDiaIso(c.pacienteClinica.dataNascimento) : null,
         },
+        acesso: resumoAcessoConsulta(c.acessoConsulta),
       }),
     );
 
@@ -284,7 +307,18 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return { consulta, pacienteClinica } as const;
+      const tokenAcesso = gerarTokenAcessoOpaco();
+      const tokenHash = hashTokenAcesso(tokenAcesso);
+      const expiraEm = calcularExpiracaoAcesso(dataInicio);
+      const acessoConsulta = await tx.acessoConsulta.create({
+        data: {
+          consultaId: consulta.id,
+          tokenHash,
+          expiraEm,
+        },
+      });
+
+      return { consulta, pacienteClinica, acessoConsulta, tokenAcesso } as const;
     }, OPCOES_TX_TRAVA);
 
     if ("conflito" in resultado) {
@@ -321,9 +355,25 @@ export async function POST(req: NextRequest) {
         cpfMascarado: mascararCpfPacienteClinica(clinica.id, resultado.pacienteClinica.cpfCifrado),
         dataNascimento: dateParaDiaIso(resultado.pacienteClinica.dataNascimento),
       },
+      acesso: resumoAcessoConsulta(resultado.acessoConsulta),
     });
 
-    return ok({ consulta: dto });
+    const linkAcesso = montarUrlAcessoConsulta(resultado.tokenAcesso, origemPublicaAcesso());
+    const qrCodeDataUrl = await gerarQrCodeDataUrl(linkAcesso);
+    const comprovante = montarComprovanteConsulta({
+      consultaId: resultado.consulta.id,
+      clinicaNome: clinica.nome,
+      medicoNome: vinculoMedico.medico.nome,
+      medicoCrm: perfil.crm,
+      data: dto.data,
+      horario: dto.horario,
+      pacienteNome: resultado.pacienteClinica.nome,
+      linkAcesso,
+      qrCodeDataUrl,
+      expiraEm: resultado.acessoConsulta.expiraEm,
+    });
+
+    return respostaComHeadersAcesso({ consulta: dto, comprovante });
   } catch (erro) {
     return falha(erro);
   }
