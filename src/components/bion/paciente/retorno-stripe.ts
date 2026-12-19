@@ -50,7 +50,7 @@ export function textoRetornoStripe(args: {
   if (pago) {
     return {
       titulo: "Pagamento confirmado",
-      texto: "Sua consulta está confirmada. Se quiser, faça a triagem com a BION IA até 5 minutos antes do horário.",
+      texto: "Sua consulta está confirmada. Se quiser, faça a triagem até 5 minutos antes do horário.",
     };
   }
   if (volta === "cancelado") {

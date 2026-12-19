@@ -130,7 +130,6 @@ function TorreInterna({ children }: { children: ReactNode }) {
       rotulo: "Sistema",
       itens: [
         { id: "auditoria", rotulo: "Auditoria", icone: FileSearch, selo: criticos24h || undefined, tomSelo: "critico", palavras: "logs trilha eventos csv pdf" },
-        { id: "llm-monitor", rotulo: "Monitor LLM", icone: Gauge, palavras: "ia bion modelo latencia" },
         { id: "privacidade", rotulo: "Privacidade & LGPD", icone: Shield, palavras: "lgpd cofre anonimizar consentimentos titular" },
         { id: "travas", rotulo: "Travas", icone: Lock, palavras: "cron cobranca stripe live trava segredo" },
         { id: "mensagens", rotulo: "Mensagens", icone: MessageSquare, selo: naoLidasMensagens || undefined, palavras: "conversas chat" },

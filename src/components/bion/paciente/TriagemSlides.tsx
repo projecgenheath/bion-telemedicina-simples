@@ -17,7 +17,6 @@ import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, Sparkles, X } from "lu
 import { toast } from "sonner";
 import { useBion } from "@/lib/bion-store";
 import { ETAPAS_ANAMNESE, type RespostaAnamnese } from "./chat-bion-types";
-import { AvisoTriagemSemIA, ConsentimentoIA } from "./ConsentimentoIA";
 import { acaoRodapeTriagem } from "./triagem-rodape";
 
 const DOENCA_NO_PERFIL = new Set(["Alergias", "Doenças no perfil"]);
@@ -85,9 +84,6 @@ export function TriagemSlides({
   // nascia escrito "Enviando…" antes de o paciente responder qualquer coisa.
   // `abrindo` cobre só a abertura.
   const [abrindo, setAbrindo] = useState(true);
-  // Triagem sem a IA (falta consentimento): aviso + folha de consentimento.
-  const [semIa, setSemIa] = useState(false);
-  const [pedirConsentimento, setPedirConsentimento] = useState(false);
   const [respondidos, setRespondidos] = useState<Record<string, string>>({});
   const [etapaServidor, setEtapaServidor] = useState("identificacao");
   const [pronta, setPronta] = useState(false);
@@ -123,7 +119,6 @@ export function TriagemSlides({
 
   const aplicarRespostaApi = (json: RespostaAnamnese) => {
     aplicarDelta(json);
-    if (typeof json.semIa === "boolean") setSemIa(json.semIa);
     const ana = json.anamnese as { etapa?: string; coleta?: Record<string, Record<string, unknown>>; status?: string } | undefined;
     hidratar(json.etapa ?? ana?.etapa, ana?.coleta, json.concluida || ana?.status === "concluida");
   };
@@ -325,16 +320,6 @@ export function TriagemSlides({
 
   return (
     <div ref={dialogoRef} className="absolute inset-0 z-[70] flex flex-col bpp-sheet bp2-sheet bp2-v2 bp2-triagem" role="dialog" aria-modal="true" aria-label="Triagem">
-      {pedirConsentimento ? (
-        <ConsentimentoIA
-          onAceito={() => {
-            setPedirConsentimento(false);
-            setSemIa(false);
-            toast.success("BION IA ativada. As próximas respostas da triagem já usam a IA.");
-          }}
-          onRecusar={() => setPedirConsentimento(false)}
-        />
-      ) : null}
       <header className="px-4 pt-3 pb-2 flex items-center gap-3">
         <button type="button" onClick={onFechar} className="rounded-full p-2 bpp-sheet-chip" aria-label="Fechar">
           <X className="w-5 h-5" />
@@ -493,7 +478,6 @@ export function TriagemSlides({
                           </button>
                         ))}
                       </div>
-                      {atual && semIa ? <div className="mt-4"><AvisoTriagemSemIA onAtivar={() => setPedirConsentimento(true)} /></div> : null}
                       {atual ? (
                         <p className="mt-4 text-xs bpp-sheet-suave" role="note">
                           {AVISO_DADOS_PESSOAIS_IA}

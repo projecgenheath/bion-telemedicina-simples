@@ -368,7 +368,7 @@ export function PerfilPainel({
             superficie="solto"
             icone={<CalendarDays className="h-6 w-6" />}
             titulo="Nenhuma consulta ainda"
-            texto="Agende a primeira pela BION IA."
+            texto="Agende a primeira quando precisar."
             acao={{ rotulo: "Agendar consulta", onClick: onAgendar }}
           />
         ) : (
@@ -376,8 +376,8 @@ export function PerfilPainel({
         )}
       </Grupo>
 
-      {/* Uploads na BION IA */}
-      <Grupo titulo="Uploads na BION IA" acao={<VerTudo total={uploads.length} rotulo="uploads" onClick={() => onVerTudo("uploads")} />}>
+      {/* Uploads de laudos */}
+      <Grupo titulo="Laudos enviados" acao={<VerTudo total={uploads.length} rotulo="uploads" onClick={() => onVerTudo("uploads")} />}>
         <div className="bp2-pf-linha">
           <span className="bp2-pf-icone" aria-hidden>
             <FileUp className="h-4 w-4" />

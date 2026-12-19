@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
         data: {
           tipo: "agenda",
           titulo: "Consulta confirmada",
-          texto: `Pagamento aprovado — ${consulta.especialidade} com ${consulta.medico.nome} (${quando}) está confirmada. Faça sua triagem com a BION IA até 5 minutos antes do horário.`,
+          texto: `Pagamento aprovado — ${consulta.especialidade} com ${consulta.medico.nome} (${quando}) está confirmada. Faça sua triagem até 5 minutos antes do horário.`,
           usuarioId: consulta.pacienteId,
         },
       });

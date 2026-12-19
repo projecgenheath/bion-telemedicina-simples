@@ -185,7 +185,7 @@ export function MarcarRetornoPainel({
             <button type="button" onClick={onFechar} className="text-sm font-bold underline">Agora não (pague em Minhas consultas)</button>
           </div>
         ) : !medico ? (
-          <p className="mt-4 text-sm">Este médico não está mais disponível. Agende uma consulta nova pela BION IA.</p>
+          <p className="mt-4 text-sm">Este médico não está mais disponível. Agende uma consulta nova.</p>
         ) : carregandoAgenda ? (
           // Sem os dias bloqueados, a agenda ofereceria dias que o servidor
           // recusa com 409 — segura a interação até carregar.

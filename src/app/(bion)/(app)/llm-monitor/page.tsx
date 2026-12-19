@@ -1,17 +1,16 @@
 "use client";
 
-import { Suspense } from "react";
-import { TelaCarregando } from "@/components/bion/brand";
-import { LlmModulo } from "@/components/bion/admin/llm/LlmModulo";
-import { GuardaAdmin } from "@/components/bion/admin/ui/GuardaAdmin";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-/** Monitor LLM do admin no visual Torre BION (rota em SO_ADMIN em rotas.ts). */
+/**
+ * O Monitor LLM (BION IA) saiu da interface do admin (pedido do Alisson).
+ * O endereço antigo /llm-monitor leva ao painel do admin.
+ */
 export default function PaginaLlmMonitor() {
-  return (
-    <GuardaAdmin>
-      <Suspense fallback={<TelaCarregando texto="Carregando." />}>
-        <LlmModulo />
-      </Suspense>
-    </GuardaAdmin>
-  );
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/painel");
+  }, [router]);
+  return null;
 }

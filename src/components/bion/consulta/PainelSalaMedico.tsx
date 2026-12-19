@@ -180,7 +180,7 @@ export function PainelSalaMedico({
           ) : (
             <div className="bms-ficha-cartao">
               <p className="bms-ficha-nota">
-                Este paciente ainda não iniciou a triagem com a BION IA para esta consulta.
+                Este paciente ainda não iniciou a triagem para esta consulta.
               </p>
             </div>
           )}

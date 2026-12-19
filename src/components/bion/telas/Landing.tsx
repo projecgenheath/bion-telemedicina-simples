@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   BadgeCheck,
-  Brain,
   CalendarCheck,
   CircleHelp,
   CreditCard,
@@ -120,7 +119,6 @@ const BENEFICIOS_PACIENTE = [
 const BENEFICIOS_MEDICO = [
   "Agenda, preços e duração definidos por você",
   "Repasses transparentes com acompanhamento diário",
-  "Copiloto de IA para consultas rápidas (CID-10 e modelos de texto)",
   "Perfil profissional com CRM e UF à vista",
   "Documentos da consulta emitidos por você no app",
 ];
@@ -624,7 +622,7 @@ export function Landing() {
                     etiqueta="Para médicos"
                     claro="Seu consultório,"
                     forte="sem limite de endereço."
-                    texto="Atenda de onde estiver com agenda própria, repasse transparente e um copiloto de IA ao seu lado em consultas rápidas."
+                    texto="Atenda de onde estiver com agenda própria, repasse transparente e documentos da consulta emitidos por você."
                   />
                   <ul className="space-y-2.5">
                     {BENEFICIOS_MEDICO.map((item) => (
@@ -674,9 +672,6 @@ export function Landing() {
                           </div>
                         </div>
                       </div>
-                      <span className="bl-cfg-chip inline-flex items-center gap-1">
-                        <Brain className="h-3.5 w-3.5" /> com IA
-                      </span>
                     </div>
                     <div className="bl-barras">
                       {BARRAS_REPASSES.map((alt, i) => (

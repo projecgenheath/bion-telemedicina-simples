@@ -551,7 +551,7 @@ export function DocumentosPainel({
                 </div>
               )}
               <p className="bp2-docs-rodape">
-                <FileUp className="h-3.5 w-3.5 shrink-0" aria-hidden /> Laudos enviados pela BION IA também aparecem no seu histórico de uploads.
+                <FileUp className="h-3.5 w-3.5 shrink-0" aria-hidden /> Os laudos que você enviou também aparecem no seu histórico de uploads.
               </p>
             </section>
 

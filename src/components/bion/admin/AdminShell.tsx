@@ -606,11 +606,11 @@ function BarraLateralAdmin({
               ref={botaoSistemaRef}
               type="button"
               onClick={() => setMenuSistema((v) => !v)}
-              aria-label={`Sistema: auditoria, IA, LGPD e travas${sistemaSelos ? ` (${sistemaSelos} alertas)` : ""}`}
+              aria-label={`Sistema: auditoria, LGPD e travas${sistemaSelos ? ` (${sistemaSelos} alertas)` : ""}`}
               aria-haspopup="true"
               aria-expanded={menuSistema}
               aria-controls="ba2-menu-sistema"
-              title="Sistema: auditoria, IA, LGPD e travas"
+              title="Sistema: auditoria, LGPD e travas"
               className={`ba2-lateral-item relative grid h-10 w-10 place-items-center rounded-[0.65rem] ${sistemaAtivo || menuSistema ? "ba2-lateral-ativo" : ""}`}
             >
               <SlidersHorizontal className="h-5 w-5" aria-hidden />

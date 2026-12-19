@@ -9,7 +9,6 @@ import {
   FlaskConical,
   Download,
   MessageCircle,
-  Mic,
   NotebookPen,
   Upload,
   Sparkles,
@@ -26,7 +25,7 @@ import { BotaoDitado } from "@/components/bion/BotaoDitado";
 import { ehCampoInternoColeta, rotuloCampoColeta, textoValorColeta } from "@/components/bion/medico/triagem-valor";
 
 type Role = "paciente" | "medico" | "admin";
-type Aba = "prontuario" | "anamnese" | "exames" | "chat" | "ia";
+type Aba = "prontuario" | "anamnese" | "exames" | "chat";
 
 export type ConsultaPainelLateralProps = {
   role: Role;
@@ -163,7 +162,6 @@ export function ConsultaPainelLateral({
     ...(anamneseAtual ? [{ id: "anamnese" as const, rotulo: "Anamnese", icone: Sparkles }] : []),
     { id: "exames" as const, rotulo: "Exames", icone: FlaskConical },
     { id: "chat" as const, rotulo: "Chat", icone: MessageCircle },
-    { id: "ia" as const, rotulo: "IA Transcrição", icone: Mic },
   ];
   const linha = "text-sm leading-relaxed";
   return (
@@ -344,7 +342,7 @@ export function ConsultaPainelLateral({
           <CartaoAgenda
             id="sala-anamnese"
             icone={Sparkles}
-            titulo="Anamnese · BION IA"
+            titulo="Anamnese · Triagem"
             subtitulo={`Documentos anexados: ${anamneseAtual.documentos.length || "nenhum"}`}
             acao={
               <span className={`bm-cfg-selo ${anamneseAtual.status === "concluida" ? "" : "bm-cfg-selo-aviso"}`}>
@@ -373,7 +371,7 @@ export function ConsultaPainelLateral({
 
           {Object.entries(anamneseAtual.coleta).length === 0 ? (
             <p className="bm-cfg-vazio bm-cfg-texto-2">
-              A anamnese desta consulta ainda não tem dados coletados — eles aparecem aqui conforme o paciente conversa com a BION IA.
+              A anamnese desta consulta ainda não tem dados coletados — eles aparecem aqui conforme o paciente responde a triagem.
             </p>
           ) : (
             Object.entries(anamneseAtual.coleta).map(([etapa, campos]) => (
@@ -486,24 +484,6 @@ export function ConsultaPainelLateral({
         </CartaoAgenda>
       )}
 
-      {/* Aba IA Transcrição */}
-      {aba === "ia" && (
-        <CartaoAgenda id="sala-ia" icone={Mic} titulo="Transcrição automática">
-          <p className={`bm-cfg-texto-2 ${linha}`}>
-            A transcrição automática da consulta ainda não está disponível.
-            Nada é gravado nem transcrito nesta sala — registre a evolução
-            clínica manualmente na aba Prontuário.
-          </p>
-          {role === "medico" && (
-            <button type="button"
-              onClick={inserirModeloResumo}
-              className="bp-acao bm-cfg-salvar w-full text-sm mt-3"
-            >
-              <Sparkles className="w-4 h-4" /> Inserir modelo de evolução no prontuário
-            </button>
-          )}
-        </CartaoAgenda>
-      )}
     </div>
   </div>
   );

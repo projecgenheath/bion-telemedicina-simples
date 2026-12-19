@@ -9,12 +9,12 @@ import { ehCampoInternoColeta, rotuloCampoColeta, textoValorColeta } from "./tri
 export function BlocoAnamnese({ a, consulta }: { a: AnamneseResumo; consulta?: Consulta }) {
   const etapas = Object.entries(a.coleta);
   return (
-    <article className="bp-glass bm-animar p-4 space-y-3" aria-label="Anamnese da BION IA">
+    <article className="bp-glass bm-animar p-4 space-y-3" aria-label="Anamnese da triagem">
       <header className="flex flex-col items-start gap-1.5">
         <div>
           {/* L-04: o bloco não tinha título de verdade e as etapas iam de
               h4 sem h3 acima. */}
-          <h2 className="text-sm font-black">Anamnese · BION IA</h2>
+          <h2 className="text-sm font-black">Anamnese · Triagem</h2>
           <div className="text-xs text-bion-ink/75 dark:text-bion-paper/75">
             {consulta ? `Consulta de ${consulta.data} às ${consulta.hora}` : "Consulta"} · atualizada {a.atualizadaEm.toLowerCase()}
           </div>
@@ -44,7 +44,7 @@ export function BlocoAnamnese({ a, consulta }: { a: AnamneseResumo; consulta?: C
 
       {etapas.length === 0 ? (
         <p className="text-sm text-bion-ink/75 dark:text-bion-paper/75">
-          Ainda sem dados coletados — aparecem aqui conforme o paciente conversa com a BION IA.
+          Ainda sem dados coletados — aparecem aqui conforme o paciente responde a triagem.
         </p>
       ) : (
         etapas.map(([etapa, campos]) => {
@@ -85,7 +85,7 @@ export function TriagemPaciente({ anamneses, consultas }: { anamneses: AnamneseR
     return (
       <div className="p-5">
         <div className="bp-glass p-5 text-sm text-bion-ink/75 dark:text-bion-paper/75">
-          Este paciente ainda não iniciou a triagem com a BION IA para as consultas com você.
+          Este paciente ainda não iniciou a triagem para as consultas com você.
         </div>
       </div>
     );

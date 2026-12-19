@@ -309,7 +309,7 @@ async function confirmar(
       data: {
         tipo: "agenda",
         titulo: "Consulta confirmada",
-        texto: `Pagamento aprovado — ${consulta.especialidade} com ${consulta.medico.nome} (${quandoClinica(consulta.dataInicio)}) está confirmada. Faça sua triagem com a BION IA até 5 minutos antes do horário.`,
+        texto: `Pagamento aprovado — ${consulta.especialidade} com ${consulta.medico.nome} (${quandoClinica(consulta.dataInicio)}) está confirmada. Faça sua triagem até 5 minutos antes do horário.`,
         usuarioId: consulta.pacienteId,
       },
     });
