@@ -11,6 +11,8 @@ import { DESTINO_VER_CONSULTAS_PAGAMENTO } from "./destino-status-pagamento";
 import { useBion } from "@/lib/bion-store";
 import { useSincronizarPagamento } from "./consultas/useSincronizarPagamento";
 import { dispararMeta } from "@/lib/aquisicao/meta-cliente";
+import { consentimentoMarketingAtivo } from "@/lib/aquisicao/consentimento";
+import { anotarConsultaPaga } from "@/lib/aquisicao/consulta-paga-ads";
 import { poppinsPaciente } from "./inicio/fonte-paciente";
 import "./paciente.css";
 import "./paciente-v2.css";
@@ -96,6 +98,14 @@ export function StatusPagamentoStripe({ volta }: { volta: "sucesso" | "cancelado
       },
       `compra_${estado.pagamentoId}`,
     );
+  }, [estado]);
+
+  // Google Ads "Consulta paga": esta tela é da área logada, onde a Google tag
+  // não é montada. Só anota a consulta paga (id opaco do pagamento), com
+  // consentimento de anúncios; a conversão sai na próxima página pública medida.
+  useEffect(() => {
+    if (!estado?.pago || !estado.pagamentoId) return;
+    anotarConsultaPaga(estado.pagamentoId, consentimentoMarketingAtivo());
   }, [estado]);
 
   const pago = estado?.pago === true;

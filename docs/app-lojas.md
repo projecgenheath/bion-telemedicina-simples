@@ -1,7 +1,7 @@
 # BION nas lojas (Android e iOS) com Capacitor
 
 O app de loja é só uma "casca" nativa (Capacitor 7) que abre o site de produção
-`https://bion-telemedicina-simples.vercel.app` (`server.url` em `capacitor.config.ts`).
+`https://bionsaude.app` (`server.url` em `capacitor.config.ts`).
 O app web não foi reescrito: toda atualização publicada na Vercel já aparece no app.
 Para trocar o identificador, edite `APP_ID` (hoje `br.com.bion.app`) em `capacitor.config.ts`.
 

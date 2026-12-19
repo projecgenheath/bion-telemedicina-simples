@@ -52,7 +52,7 @@ export async function enviarEmail(opts: {
 }
 
 function urlApp(): string {
-  return process.env.NEXT_PUBLIC_APP_URL || "https://bion-telemedicina-simples.vercel.app";
+  return process.env.NEXT_PUBLIC_APP_URL || "https://bionsaude.app";
 }
 
 /** E-mail de aprovação do médico: boas-vindas, agenda, preço, foto e perfil público. */

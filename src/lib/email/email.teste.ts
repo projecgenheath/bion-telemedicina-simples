@@ -35,7 +35,7 @@ describe("configSmtpDeEnv", () => {
 });
 
 describe("emailAprovacaoMedico", () => {
-  const c = emailAprovacaoMedico("Celina Rodrigues Maia Santos", "https://bion-telemedicina-simples.vercel.app/");
+  const c = emailAprovacaoMedico("Celina Rodrigues Maia Santos", "https://bionsaude.app/");
 
   test("assunto anuncia aprovação", () => {
     expect(c.assunto.toLowerCase()).toContain("aprovado");
@@ -48,8 +48,8 @@ describe("emailAprovacaoMedico", () => {
     expect(c.texto).toContain("preço da sua consulta");
     expect(c.texto).toContain("Complete o cadastro");
     expect(c.texto).toContain("foto de perfil");
-    expect(c.texto).toContain("https://bion-telemedicina-simples.vercel.app/entrar");
-    expect(c.texto).toContain("https://bion-telemedicina-simples.vercel.app/medico");
+    expect(c.texto).toContain("https://bionsaude.app/entrar");
+    expect(c.texto).toContain("https://bionsaude.app/medico");
   });
 
   test("html traz os mesmos pontos e escapa o nome", () => {

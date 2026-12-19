@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-BASE="https://bion-telemedicina-simples.vercel.app"
+BASE="https://bionsaude.app"
 # Credenciais lidas do ambiente (nunca no código — repo público).
 SENHA="${BION_TESTE_SENHA:?defina BION_TESTE_SENHA (senha da conta de teste)}"
 AB="agent-browser"
@@ -43,7 +43,7 @@ done
 # --- 3. telas no navegador (paciente) -----------------------------------------
 $AB open "$BASE/entrar" >/dev/null 2>&1
 $AB cookies set bion_sessao "$TOKEN" >/dev/null 2>&1 \
-  || $AB cookies set bion_sessao "$TOKEN" --domain bion-telemedicina-simples.vercel.app --path / >/dev/null 2>&1
+  || $AB cookies set bion_sessao "$TOKEN" --domain bionsaude.app --path / >/dev/null 2>&1
 
 visitar() { # visitar <nome> <caminho>
   $AB open "$BASE$2" >/dev/null 2>&1

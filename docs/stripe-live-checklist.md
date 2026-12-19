@@ -33,7 +33,7 @@ que a variável está na Vercel; o valor não foi lido.
 | 6 | `STRIPE_CONNECT_PAIS` | existe | `BR` (ou apagar a variável) | — |
 | 7 | `STRIPE_MODO_COBRANCA` | existe | `plataforma` (modelo 21/11) | — |
 | 8 | `STRIPE_CONNECT_TIPO_CONTA` | existe | `standard` (padrão) | — |
-| 9 | `NEXT_PUBLIC_APP_URL` | existe | `https://bion-telemedicina-simples.vercel.app` (live exige https) | — |
+| 9 | `NEXT_PUBLIC_APP_URL` | existe | `https://bionsaude.app` (live exige https) | — |
 | 10 | `BION_PAGAMENTO_STRIPE` | existe | `true` | — |
 | 11 | `STRIPE_CONNECT` | **ausente** | deixar ausente no 1º dia; `true` só quando os médicos tiverem conta live | — |
 | — | `STRIPE_CONNECT_WEBHOOK_SECRET` | existe (nome antigo) | sem mudança: o código só usa se o nº 4 estiver vazio | — |
@@ -53,7 +53,7 @@ Versão da API dos destinos: **2026-09-30.endive** (a mesma do stripe-node 23 do
 
 ### Destino 1: "Sua conta" (eventos da conta da BION)
 
-URL: `https://bion-telemedicina-simples.vercel.app/api/pagamentos/stripe/webhook` → `STRIPE_WEBHOOK_SECRET`
+URL: `https://bionsaude.app/api/pagamentos/stripe/webhook` → `STRIPE_WEBHOOK_SECRET`
 
 Eventos:
 
@@ -77,7 +77,7 @@ e `transfer.*` (a transferência e a reversão são síncronas e idempotentes).
 
 ### Destino 2: "Contas conectadas" (Connect)
 
-URL: `https://bion-telemedicina-simples.vercel.app/api/stripe/webhook-connect` → `STRIPE_WEBHOOK_SECRET_CONNECT`
+URL: `https://bionsaude.app/api/stripe/webhook-connect` → `STRIPE_WEBHOOK_SECRET_CONNECT`
 
 Eventos:
 

@@ -13,7 +13,7 @@ public class MainActivity extends BridgeActivity {
     private static final long JANELA_SAIR_MS = 2000;
     private long ultimoVoltar = 0;
     /** Mesmo domínio de server.url em capacitor.config.ts. */
-    private static final String ORIGEM_APP = "https://bion-telemedicina-simples.vercel.app";
+    private static final String ORIGEM_APP = "https://bionsaude.app";
     /** Volta do login com Google: br.com.bion.app://auth/callback?code=... */
     private static final String ESQUEMA_RETORNO = "br.com.bion.app";
     /** O site só mostra "Continuar com Google" no app que tem esta marca no user agent. */

@@ -14,6 +14,7 @@ import { useAppNativo } from "@/lib/useAppNativo";
 import { capturarOrigem } from "@/lib/aquisicao/atribuicao";
 import { assinarConsentimento, instantaneoConsentimento } from "@/lib/aquisicao/consentimento";
 import { rotaDeCaptacao } from "@/lib/aquisicao/rotas-medidas";
+import { CHAVE_CONSULTA_PAGA_PENDENTE } from "@/lib/aquisicao/consulta-paga-ads";
 import { BannerConsentimento } from "./BannerConsentimento";
 import { GoogleTag } from "./GoogleTag";
 import { PixelMeta } from "./PixelMeta";
@@ -34,6 +35,16 @@ export function Rastreamento() {
     if (!publica || nativo || !aceito) return;
     capturarOrigem(window.location.href, document.referrer);
   }, [pathname, publica, nativo, aceito]);
+
+  // Recusou a medição: a consulta paga anotada para o Google Ads é descartada.
+  useEffect(() => {
+    if (escolha !== "recusado") return;
+    try {
+      window.localStorage.removeItem(CHAVE_CONSULTA_PAGA_PENDENTE);
+    } catch {
+      /* storage bloqueado: não havia o que guardar */
+    }
+  }, [escolha]);
 
   if (nativo || !publica) return null;
 

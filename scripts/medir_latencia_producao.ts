@@ -8,7 +8,7 @@
  *
  * Uso: bunx tsx scripts/medir_latencia_producao.ts
  */
-const BASE = "https://bion-telemedicina-simples.vercel.app";
+const BASE = "https://bionsaude.app";
 // Credencial lida do ambiente (nunca no código — repo público).
 const SENHA = process.env.BION_TESTE_SENHA?.trim() ?? "";
 if (!SENHA) {

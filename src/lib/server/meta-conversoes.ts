@@ -20,7 +20,7 @@ import {
 } from "./meta-capi";
 
 function urlDoApp(): string {
-  return (process.env.NEXT_PUBLIC_APP_URL || "https://bion-telemedicina-simples.vercel.app").replace(/\/+$/, "");
+  return (process.env.NEXT_PUBLIC_APP_URL || "https://bionsaude.app").replace(/\/+$/, "");
 }
 
 export type EntradaCadastroMeta = {
