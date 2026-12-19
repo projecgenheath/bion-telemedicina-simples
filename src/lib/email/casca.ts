@@ -51,7 +51,7 @@ body,table,td,a,span,p,h1{font-family:'Poppins','Segoe UI',Arial,Helvetica,sans-
 <table role="presentation" width="448" cellpadding="0" cellspacing="0" style="max-width:448px;width:100%;">
 <tr><td align="center" style="padding:4px 0 24px 0;">
 <span style="display:inline-block;width:64px;height:64px;border-radius:999px;background-color:#ffffff;border:1px solid rgba(36,36,36,0.08);line-height:64px;text-align:center;">
-<img src="https://bion-telemedicina-simples.vercel.app/icons/icon-192.png" width="40" height="40" alt="BION" style="display:inline-block;vertical-align:middle;border-radius:999px;">
+<img src="https://bionsaude.app/icons/icon-192.png" width="40" height="40" alt="BION" style="display:inline-block;vertical-align:middle;border-radius:999px;">
 </span></td></tr>
 <tr><td style="padding:0 4px;">
 <span class="em-chip" style="display:inline-block;padding:7px 13px;border-radius:999px;background-color:#ffffff;border:1px solid rgba(36,36,36,0.08);font-size:12px;color:#6e6e6e;"><span style="display:inline-block;width:7px;height:7px;border-radius:999px;background-color:#76a1f3;vertical-align:middle;margin-right:7px;"></span>${etiqueta}</span>

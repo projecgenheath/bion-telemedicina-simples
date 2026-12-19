@@ -19,7 +19,9 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { EVENTO_GOOGLE } from "@/lib/aquisicao/consentimento";
+import { EVENTO_GOOGLE, consentimentoMarketingAtivo } from "@/lib/aquisicao/consentimento";
+import { enviarConsultasPagasPendentes } from "@/lib/aquisicao/consulta-paga-ads";
+import { rotaDeCaptacao } from "@/lib/aquisicao/rotas-medidas";
 import type { DetalheEventoGoogle } from "@/lib/aquisicao/google-cliente";
 import {
   estadosConsentimento,
@@ -132,6 +134,16 @@ export function GoogleTag({ ativo }: { ativo: boolean }) {
       });
     };
     enviarPagina(pathname);
+
+    // Conversão "Consulta paga" anotada na tela de confirmação do pagamento
+    // (área logada, sem tag). Aqui, em página pública medida e com aceite, sai
+    // só com send_to e transaction_id. Uma vez por pagamento.
+    enviarConsultasPagasPendentes({
+      consentiu: consentimentoMarketingAtivo(),
+      paginaPermitida: rotaDeCaptacao(pathname),
+      nativo: false, // o Rastreamento não monta a tag no app nativo
+      destinoAds: config.conversoes.purchase ?? null,
+    });
   }, [ativo, pathname]);
 
   useEffect(() => {

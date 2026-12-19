@@ -2,7 +2,7 @@
  * Para onde o link do e-mail de confirmação deve voltar.
  * Localhost e "null" não abrem no celular: nesses casos usa a URL pública.
  */
-export const URL_PUBLICA_PADRAO = "https://bion-telemedicina-simples.vercel.app";
+export const URL_PUBLICA_PADRAO = "https://bionsaude.app";
 
 export function origemHttpsPublica(v: string | null | undefined): string | null {
   if (!v) return null;

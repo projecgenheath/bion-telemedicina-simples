@@ -100,7 +100,7 @@ nada em `/paciente`.
 Exemplo:
 
 ```
-https://bion-telemedicina-simples.vercel.app/?utm_source=instagram&utm_medium=cpc&utm_campaign=consulta_dez&utm_content=video_a
+https://bionsaude.app/?utm_source=instagram&utm_medium=cpc&utm_campaign=consulta_dez&utm_content=video_a
 ```
 
 Use sempre minúsculas e sem espaço. O relatório agrupa por `utm_campaign`.
@@ -162,6 +162,15 @@ aparece uma vez, com o mesmo `event_id` do navegador.
   vínculo, ela aparece no GA4 e não fecha a conversão do Ads.
 - Google: a tag não é montada na área logada, então não existe `purchase` no
   navegador. A compra é medida pelo servidor.
+- Google Ads "Consulta paga" no navegador: a tela de confirmação
+  (`/pagamento/sucesso`) fica na área logada e não monta a tag. Com o aceite
+  de anúncios, ela só anota `compra_<pagamentoId>` no aparelho. A conversão
+  sai na próxima página pública medida (`/`, `/consulta-video`, `/entrar`),
+  como `conversion` com somente `send_to`
+  (`AW-.../` + `NEXT_PUBLIC_GOOGLE_ADS_LABEL_CONSULTA_PAGA`) e
+  `transaction_id`. Sem valor, moeda, e-mail, telefone ou dado clínico. Cada
+  pagamento sai uma vez (lista de enviados no aparelho + deduplicação do Ads
+  pelo `transaction_id`). Recusar a medição descarta a anotação.
 
 ## 7. Arquivos principais
 

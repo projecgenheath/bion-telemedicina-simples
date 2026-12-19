@@ -4,15 +4,15 @@ import { origemDoRetornoAuth, urlRetornoAuth } from "./retorno-auth";
 
 describe("link de confirmação do e-mail", () => {
   test("site https público entra no link", () => {
-    expect(urlRetornoAuth("https://bion-telemedicina-simples.vercel.app", null)).toBe(
-      "https://bion-telemedicina-simples.vercel.app/auth/callback",
+    expect(urlRetornoAuth("https://bionsaude.app", null)).toBe(
+      "https://bionsaude.app/auth/callback",
     );
   });
   test("localhost e null caem na URL pública", () => {
-    expect(origemDoRetornoAuth("http://localhost:3000", null)).toBe("https://bion-telemedicina-simples.vercel.app");
-    expect(origemDoRetornoAuth("https://null", "http://localhost:3000")).toBe("https://bion-telemedicina-simples.vercel.app");
-    expect(origemDoRetornoAuth("http://localhost:3000", "https://bion-telemedicina-simples.vercel.app")).toBe(
-      "https://bion-telemedicina-simples.vercel.app",
+    expect(origemDoRetornoAuth("http://localhost:3000", null)).toBe("https://bionsaude.app");
+    expect(origemDoRetornoAuth("https://null", "http://localhost:3000")).toBe("https://bionsaude.app");
+    expect(origemDoRetornoAuth("http://localhost:3000", "https://bionsaude.app")).toBe(
+      "https://bionsaude.app",
     );
   });
   test("paciente e médico não mandam o localhost do pedido no e-mail", () => {

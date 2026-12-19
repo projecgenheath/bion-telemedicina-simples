@@ -13,7 +13,7 @@ const inter = Inter({
 
 // Base das URLs absolutas (imagem de compartilhamento). Sem NEXT_PUBLIC_APP_URL
 // usa o domínio público do app (o mesmo do capacitor.config.ts).
-const URL_BASE = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://bion-telemedicina-simples.vercel.app";
+const URL_BASE = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://bionsaude.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(URL_BASE),

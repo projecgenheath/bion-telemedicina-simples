@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 // Troque aqui se o identificador do app mudar (precisa ser único nas lojas).
 export const APP_ID = "br.com.bion.app";
-export const PROD_URL = "https://bion-telemedicina-simples.vercel.app";
+export const PROD_URL = "https://bionsaude.app";
 // O app abre direto no login; com sessão salva, /entrar redireciona para a home do perfil.
 export const APP_START_URL = `${PROD_URL}/entrar`;
 
@@ -20,7 +20,7 @@ const config: CapacitorConfig = {
     // O cartão abre na própria página da BION. Estes domínios só entram se o
     // banco pedir uma confirmação (3DS): sem isso o Capacitor manda o passo
     // para o Chrome e a volta perde a sessão do app.
-    allowNavigation: ["bion-telemedicina-simples.vercel.app", "checkout.stripe.com", "js.stripe.com", "hooks.stripe.com"],
+    allowNavigation: ["bionsaude.app", "www.bionsaude.app", "bion-telemedicina-simples.vercel.app", "checkout.stripe.com", "js.stripe.com", "hooks.stripe.com"],
     cleartext: false,
   },
   android: {
