@@ -15,6 +15,12 @@ import { useFocoDialogo } from "./useFocoDialogo";
 import { useArrastarFechar } from "./useArrastarFechar";
 import { instanteDeHorarioClinica } from "./instante-clinica";
 import { PagamentoNoApp } from "./PagamentoNoApp";
+import {
+  AvisoAceiteRegistrado,
+  CaixaAceiteTermosNoFluxo,
+  consultarAceitePendentePaciente,
+  useAceiteTermosNoFluxo,
+} from "./AceiteTermosNoFluxo";
 
 /** `Consulta.valor` no cliente é o texto já formatado ("R$ 150,00"); este é o
  *  mesmo parse de LinhaConsultaPagamento para recuperar o número. */
@@ -93,6 +99,9 @@ export function MarcarRetornoPainel({
 }) {
   const raizRef = useRef<HTMLDivElement>(null);
   const [enviando, setEnviando] = useState(false);
+  // Aceite dos termos atualizados (retorno também é agendamento novo, bloqueado
+  // pelo servidor sem o aceite vigente). Dia, horário e motivo ficam como estão.
+  const aceite = useAceiteTermosNoFluxo();
   // Retorno pago reservado: o cartão abre dentro desta folha (checkout embutido).
   const [pagarConsultaId, setPagarConsultaId] = useState<string | null>(null);
   // Durante o envio a folha não fecha (padrão de CancelarRemarcarSheet):
@@ -134,6 +143,9 @@ export function MarcarRetornoPainel({
     const r = await onConfirmar(medico, diaSel.iso, horaSel, motivo.trim() || motivoSugerido("retorno", origem));
     if (!r.ok) {
       setEnviando(false);
+      // O store já mostrou o motivo. Se foi a falta de aceite dos termos,
+      // oferece o aceite aqui mesmo (a recusa do store não traz o código).
+      if ((await consultarAceitePendentePaciente()) === true) aceite.marcarPendente();
       return;
     }
     // B-05: retorno pago nasce AGUARDANDO PAGAMENTO no servidor
@@ -238,6 +250,11 @@ export function MarcarRetornoPainel({
                   ? `Retorno grátis até ${gratisAte}. Neste dia o valor é ${preco}.`
                   : `Valor da consulta: ${preco}`}
             </p>
+            {aceite.pedirAceite ? (
+              <CaixaAceiteTermosNoFluxo className="mt-4" onAceito={aceite.aoAceitar} />
+            ) : aceite.aceitoAgora ? (
+              <AvisoAceiteRegistrado className="mt-4" />
+            ) : null}
             <button
               type="button"
               disabled={enviando || !horaSel}

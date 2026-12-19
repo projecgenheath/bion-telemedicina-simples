@@ -10,6 +10,7 @@ import { useArrastarFechar } from "./useArrastarFechar";
 import { AvisoCartaoIndisponivel } from "./BotaoPagarStripe";
 import { situacaoCheckoutStripe, type SituacaoCheckout } from "./pagamento-stripe-cliente";
 import type { CobrancaRenovacao } from "./usePedidosRenovacao";
+import { AvisoAceiteRegistrado, CaixaAceiteTermosNoFluxo, useAceiteTermosNoFluxo } from "./AceiteTermosNoFluxo";
 
 /**
  * "Renovar receita": é um PEDIDO, sem horário. Custa o valor de uma consulta
@@ -31,12 +32,15 @@ export function RenovarReceitaSheet({
    *  valor válido a folha NÃO deixa criar o pedido — ninguém pede (e paga)
    *  uma renovação sem ver o preço antes. */
   valor?: number;
-  onPedir: (observacao: string) => Promise<{ ok: boolean; erro?: string; cobranca?: CobrancaRenovacao }>;
+  onPedir: (observacao: string) => Promise<{ ok: boolean; erro?: string; cobranca?: CobrancaRenovacao; termos?: boolean }>;
   onFechar: () => void;
 }) {
   const raizRef = useRef<HTMLDivElement>(null);
   const [obs, setObs] = useState("");
   const [enviando, setEnviando] = useState(false);
+  // Aceite dos termos atualizados: conferido ao abrir a folha e ligado também
+  // se o servidor recusar o pedido por falta de aceite. A observação digitada fica.
+  const aceite = useAceiteTermosNoFluxo();
   const [cartao, setCartao] = useState<SituacaoCheckout | null>(null);
   useEffect(() => {
     let vivo = true;
@@ -68,6 +72,10 @@ export function RenovarReceitaSheet({
     setEnviando(true);
     const r = await onPedir(obs);
     setEnviando(false);
+    if (!r.ok && r.termos) {
+      aceite.marcarPendente();
+      return;
+    }
     if (r.ok) {
       if (r.cobranca?.status === "falhou") {
         // C19: cobrança falhou/desconhecida — nada de "pague com cartão".
@@ -124,6 +132,11 @@ export function RenovarReceitaSheet({
           placeholder="Ex.: estou tomando certinho, sem efeitos colaterais."
           className="mt-2 w-full rounded-2xl bp-glass p-3 text-sm"
         />
+        {aceite.pedirAceite ? (
+          <CaixaAceiteTermosNoFluxo className="mt-4" onAceito={aceite.aoAceitar} />
+        ) : aceite.aceitoAgora ? (
+          <AvisoAceiteRegistrado className="mt-4" />
+        ) : null}
         <button
           type="button"
           disabled={enviando || !valorValido}

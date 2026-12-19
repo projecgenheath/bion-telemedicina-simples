@@ -30,7 +30,7 @@ export type EscolhaAgendamento = {
 export type ResultadoAgendamento =
   | { tipo: "checkout"; consultaId: string }
   | { tipo: "sucesso"; consultaId: string; medico: string; especialidade: string; quando: string; texto: string; demonstracao?: boolean }
-  | { tipo: "erro"; texto: string; voltarAoDia?: boolean; limpar?: boolean };
+  | { tipo: "erro"; texto: string; voltarAoDia?: boolean; limpar?: boolean; termos?: boolean };
 
 /** F5: horizonte de 14 dias, o MESMO do fluxo principal (AgendamentoFluxo e remarcação). */
 export const HORIZONTE_AGENDAMENTO_DIAS = 14;
@@ -165,7 +165,7 @@ export function useAgendamentoPaciente() {
       }
       if (recusa?.termos) {
         // Falta o aceite dos termos vigentes: texto fixo, sem "pagamento"/erro genérico.
-        return { tipo: "erro", texto: ERRO_ACEITE_TERMOS_PENDENTE };
+        return { tipo: "erro", texto: ERRO_ACEITE_TERMOS_PENDENTE, termos: true };
       }
       if (recusa?.status === 409) {
         // Horário/dia recusado (ocupado, dia bloqueado pelo médico…): mostra o

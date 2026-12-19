@@ -12,6 +12,7 @@ import { plural } from "../inicio/inicio-dados";
 import { MiniCalendario } from "./AgendaPecas";
 import { PagamentoReservado } from "./PagamentoReservado";
 import { PassosAgendamento, ResumoAgendamento } from "./AssistenteAgendamento";
+import { AvisoAceiteRegistrado, CaixaAceiteTermosNoFluxo, useAceiteTermosNoFluxo } from "../AceiteTermosNoFluxo";
 import {
   LETRAS_SEMANA,
   NOMES_SEMANA,
@@ -71,6 +72,9 @@ export function TelaAgendaPaciente({
   useVoltarFecha(true, onFechar);
   const { escolha, setEscolha, setEtapa, medicosAtivos, agenda, stripeAtivo, pagando } = ag;
   const [aviso, setAviso] = useState<string | null>(null);
+  // Aceite dos termos atualizados: conferido antes (proativo) e ligado também
+  // quando o servidor recusa o agendamento por falta de aceite (reativo).
+  const aceite = useAceiteTermosNoFluxo();
   const resumoRef = useRef<HTMLDivElement>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const hoje = isoDia(Date.now());
@@ -140,6 +144,7 @@ export function TelaAgendaPaciente({
     const r = await ag.pagarEAgendar("Agendamento pela agenda do app");
     if (!r || r.tipo === "checkout") return; // checkout: o cartão abre nesta tela (PagamentoReservado)
     if (r.tipo === "erro") {
+      if (r.termos) aceite.marcarPendente();
       setAviso(r.texto);
       return;
     }
@@ -372,11 +377,23 @@ export function TelaAgendaPaciente({
                 </ul>
               </div>
             ) : null}
-            {aviso ? (
-              <p role="alert" className="bp2-agp-aviso">
-                {aviso}
-              </p>
-            ) : null}
+            {aceite.pedirAceite ? (
+              <CaixaAceiteTermosNoFluxo
+                onAceito={() => {
+                  aceite.aoAceitar();
+                  setAviso(null);
+                }}
+              />
+            ) : (
+              <>
+                {aviso ? (
+                  <p role="alert" className="bp2-agp-aviso">
+                    {aviso}
+                  </p>
+                ) : null}
+                {aceite.aceitoAgora ? <AvisoAceiteRegistrado /> : null}
+              </>
+            )}
             {ag.pagamentoConsultaId ? (
               <PagamentoReservado consultaId={ag.pagamentoConsultaId} onFechar={() => ag.setPagamentoConsultaId(null)} />
             ) : null}

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { abrirCheckoutStripe, type AlvoCheckout, type ResumoCobranca } from "./pagamento-stripe-cliente";
 import { dispararMeta } from "@/lib/aquisicao/meta-cliente";
+import { CaixaAceiteTermosNoFluxo } from "./AceiteTermosNoFluxo";
+import { ehRecusaAceiteTermos } from "@/lib/aceite-termos";
 
 type CheckoutEmbutido = { destroy: () => void; mount: (alvo: HTMLElement) => void };
 
@@ -68,11 +70,13 @@ export function PagamentoNoApp({
     aoResumo.current = onResumo;
   }, [onConcluido, onResumo]);
   const chaveAlvo = JSON.stringify(alvo);
-  const [estado, setEstado] = useState<{ alvo: string; erro: string | null; abrindo: boolean }>({
+  const [estado, setEstado] = useState<{ alvo: string; erro: string | null; abrindo: boolean; termos?: boolean }>({
     alvo: chaveAlvo,
     erro: null,
     abrindo: true,
   });
+  // Muda depois do aceite dos termos: reabre o checkout da MESMA cobrança.
+  const [tentativa, setTentativa] = useState(0);
   // Quando o alvo muda, o estado "reinicia" na leitura — sem setState no efeito.
   const atual = estado.alvo === chaveAlvo ? estado : { alvo: chaveAlvo, erro: null, abrindo: true };
   const erro = atual.erro;
@@ -96,7 +100,12 @@ export function PagamentoNoApp({
         });
       }
       if (!r.clientSecret || !r.chavePublica) {
-        setEstado({ alvo: chaveAlvo, erro: r.erro ?? "Não foi possível abrir o pagamento. Nada foi cobrado.", abrindo: false });
+        setEstado({
+          alvo: chaveAlvo,
+          erro: r.erro ?? "Não foi possível abrir o pagamento. Nada foi cobrado.",
+          abrindo: false,
+          termos: ehRecusaAceiteTermos(r),
+        });
         return;
       }
       try {
@@ -134,12 +143,21 @@ export function PagamentoNoApp({
       vivo = false;
       checkout?.destroy();
     };
-  }, [chaveAlvo, consultaIdVolta, tipoVolta, router]);
+  }, [chaveAlvo, consultaIdVolta, tipoVolta, router, tentativa]);
 
   return (
     <div className="space-y-2">
       {abrindo && !erro ? <p className="text-sm bpp-sheet-suave">Abrindo o pagamento seguro…</p> : null}
-      {erro ? (
+      {erro && atual.termos ? (
+        // Falta o aceite dos termos vigentes: oferece o aceite aqui mesmo e,
+        // depois de registrado, reabre o pagamento desta cobrança.
+        <CaixaAceiteTermosNoFluxo
+          onAceito={() => {
+            setEstado({ alvo: chaveAlvo, erro: null, abrindo: true });
+            setTentativa((t) => t + 1);
+          }}
+        />
+      ) : erro ? (
         <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">
           {erro}
         </p>

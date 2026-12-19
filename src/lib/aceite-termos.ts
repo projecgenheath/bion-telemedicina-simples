@@ -183,6 +183,12 @@ export function mensagemRecusa(json: { erro?: unknown; codigo?: unknown } | null
   return typeof json?.erro === "string" && json.erro ? json.erro : padrao;
 }
 
+/** A resposta do servidor é o bloqueio por falta de aceite dos termos vigentes? */
+export function ehRecusaAceiteTermos(json: { codigo?: unknown; erro?: unknown } | null | undefined): boolean {
+  if (!json) return false;
+  return json.codigo === CODIGO_ACEITE_TERMOS_PENDENTE || json.erro === ERRO_ACEITE_TERMOS_PENDENTE;
+}
+
 /** sessionStorage: paciente escolheu "Agora não" nesta sessão do navegador. */
 export const CHAVE_RECUSA_TERMOS = "bion:aceite-termos:recusado";
 /** Apaga a recusa (logout e aceite registrado). Sem storage: não faz nada. */

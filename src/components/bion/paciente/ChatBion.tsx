@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useBion, type AnamneseResumo } from "@/lib/bion-store";
 import { AssistenteAgendamento, ResumoAgendamento } from "./consultas/AssistenteAgendamento";
+import { AvisoAceiteRegistrado, CaixaAceiteTermosNoFluxo, useAceiteTermosNoFluxo } from "./AceiteTermosNoFluxo";
 import { PagamentoReservado } from "./consultas/PagamentoReservado";
 import { useAgendamentoPaciente } from "./consultas/useAgendamentoPaciente";
 import {
@@ -149,6 +150,8 @@ export function ChatBion({
     agenda: agendaChat,
     pagarEAgendar: pagarEAgendarCompartilhado,
   } = useAgendamentoPaciente();
+  // Aceite dos termos atualizados no resumo do agendamento (proativo + recusa do servidor).
+  const aceiteTermos = useAceiteTermosNoFluxo(etapa === "confirmar");
   const [anamneseAtiva, setAnamneseAtiva] = useState<AnamneseAtiva | null>(null);
   const [enviandoLaudo, setEnviandoLaudo] = useState(false);
   // Laudo escolhido aguardando o aceite do aviso de envio à DeepSeek (LGPD).
@@ -743,6 +746,12 @@ export function ChatBion({
       return;
     }
     if (r.tipo === "erro") {
+      if (r.termos) {
+        // Falta o aceite dos termos: a caixa de aceite aparece junto do resumo,
+        // com as escolhas mantidas. Não repete o texto solto na conversa.
+        aceiteTermos.marcarPendente();
+        return;
+      }
       if (r.texto === "Médico não encontrado para o agendamento.") toast.error(r.texto);
       else setMensagens((m) => [...m, { remetente: "ia", texto: r.texto, tipo: "erro" }]);
       return;
@@ -1044,6 +1053,12 @@ export function ChatBion({
             />
           );
         })()}
+
+        {etapa === "confirmar" && aceiteTermos.pedirAceite ? (
+          <CaixaAceiteTermosNoFluxo onAceito={aceiteTermos.aoAceitar} />
+        ) : etapa === "confirmar" && aceiteTermos.aceitoAgora ? (
+          <AvisoAceiteRegistrado />
+        ) : null}
 
         {pagamentoConsultaId ? (
           <PagamentoReservado consultaId={pagamentoConsultaId} onFechar={() => setPagamentoConsultaId(null)} />
