@@ -33,7 +33,14 @@ export async function GET(req: NextRequest) {
   const code = q.get("code");
   // tipo=recovery: volta do link de redefinição de senha do e-mail.
   const tipo = q.get("tipo");
-  const erroLink = tipo === "recovery" ? "redefinir-expirado" : q.get("error") === "access_denied" ? "google-cancelado" : "google";
+  const erroLink =
+    tipo === "recovery"
+      ? "redefinir-expirado"
+      : tipo === "confirmacao"
+        ? "confirmar-entrar-com-senha"
+        : q.get("error") === "access_denied"
+          ? "google-cancelado"
+          : "google";
   if (!supabaseConfigurado() || !code) {
     return para(req, `/entrar?erro=${erroLink}`);
   }

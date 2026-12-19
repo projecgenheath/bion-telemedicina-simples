@@ -100,6 +100,10 @@ export function mensagemErroLogin(codigo: string | null): string | null {
       return "Sua conta está inativa. Fale com o suporte.";
     case "redefinir-expirado":
       return "Este link de redefinição expirou ou já foi usado. Peça um novo em Entrar → Esqueci minha senha.";
+    case "confirmar-entrar-com-senha":
+      return "Não foi possível entrar por este link neste navegador. Se você estava confirmando seu cadastro, o e-mail já foi confirmado: entre com seu e-mail e senha.";
+    case "link-email":
+      return "Este link do e-mail expirou ou já foi usado. Se era a confirmação do cadastro, tente entrar com seu e-mail e senha. Se era para criar uma nova senha, peça outro em Esqueci minha senha.";
     case "redefinir-sem-conta":
       return "Este login não está vinculado a uma conta BION. Entre com e-mail e senha.";
     default:
