@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore, type ComponentType, type ReactNode }
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  Building2,
   CalendarClock,
   CircleHelp,
   FileChartColumn,
@@ -38,6 +39,7 @@ const MODULOS: Partial<Record<View, { rotulo: string; icone: Icone }>> = {
   "admin-agendamentos": { rotulo: "Agendamentos", icone: CalendarClock },
   "admin-medicos": { rotulo: "Médicos", icone: Stethoscope },
   "admin-pacientes": { rotulo: "Pacientes", icone: HeartPulse },
+  "admin-clinicas": { rotulo: "Clínicas", icone: Building2 },
   usuarios: { rotulo: "Médicos", icone: Stethoscope },
   "admin-repasses": { rotulo: "Repasses", icone: Wallet },
   relatorios: { rotulo: "Relatórios", icone: FileChartColumn },
@@ -82,6 +84,7 @@ function TorreInterna({ children }: { children: ReactNode }) {
     view === "admin-agendamentos" ||
     view === "admin-medicos" ||
     view === "admin-pacientes" ||
+    view === "admin-clinicas" ||
     view === "usuarios" ||
     view === "auditoria" ||
     view === "llm-monitor" ||
@@ -111,6 +114,7 @@ function TorreInterna({ children }: { children: ReactNode }) {
         { id: "admin-agendamentos", rotulo: "Agendamentos", icone: CalendarClock, selo: reembolsos.dados?.total || undefined, palavras: "consultas agenda remarcar cancelar reembolsos" },
         { id: "admin-medicos", rotulo: "Médicos", icone: Stethoscope, selo: contagem.validacao || undefined, palavras: "crm validacao aprovar suspender" },
         { id: "admin-pacientes", rotulo: "Pacientes", icone: HeartPulse, palavras: "cpf cadastro senha" },
+        { id: "admin-clinicas", rotulo: "Clínicas", icone: Building2, palavras: "clinica cnpj b2b parceira gestor" },
       ],
     },
     {

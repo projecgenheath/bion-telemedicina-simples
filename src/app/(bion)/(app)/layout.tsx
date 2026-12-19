@@ -62,8 +62,11 @@ export default function LayoutAutenticado({ children }: { children: React.ReactN
   // de qualquer navegação (a tela usa a própria sessão, já válida).
   if (precisaTrocarSenha) return <TrocarSenhaObrigatoria />;
 
-  // Administrador: casca própria (Torre BION). Paciente e médico seguem abaixo, sem mudança.
+  // Administrador: casca própria (Torre BION).
   if (sessao.role === "admin") return <TorreAdmin>{children}</TorreAdmin>;
+
+  // Clínica parceira (B2B): casca própria em /clinica (troca de senha já passou acima).
+  if (sessao.role === "clinica") return <>{children}</>;
 
   // Paciente: nunca monta o AppShell antigo (sidebar/abas) — nem por um frame.
   if (destinoPaciente || rotaTelaCheia) {

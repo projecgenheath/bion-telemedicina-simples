@@ -526,6 +526,37 @@ export function perfilPacienteWire(p: PerfilPacienteComUser) {
  * É o payload do bootstrap e também a resposta "fresca" de toda mutação.
  */
 export async function carregarDados(usuario: UsuarioSessao) {
+  // B2B Clínicas (PR 1): conta CLINICA não acessa dados B2C/clínicos/admin via bootstrap;
+  // os dados da própria clínica vêm de /api/clinica/me.
+  if (usuario.role === "CLINICA") {
+    return {
+      usuario: {
+        id: usuario.id,
+        nome: usuario.nome,
+        email: usuario.email,
+        role: usuario.role,
+        precisaTrocarSenha: usuario.precisaTrocarSenha,
+      },
+      pacientePerfil: null,
+      medicoes: [],
+      exames: [],
+      consultas: [],
+      anamneses: [],
+      documentos: [],
+      arquivos: [],
+      notificacoes: [],
+      medicos: [],
+      pacientes: [],
+      tickets: [],
+      lembretes: [],
+      avaliacoes: [],
+      consentimentos: [],
+      auditLogs: [],
+      mensagens: [],
+      suporte: { id: null, nome: "Suporte BION" },
+    };
+  }
+
   const souAdmin = usuario.role === "ADMIN";
   const souMedico = usuario.role === "MEDICO";
   const souPaciente = usuario.role === "PACIENTE";

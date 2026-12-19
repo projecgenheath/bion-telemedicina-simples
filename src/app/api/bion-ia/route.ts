@@ -211,12 +211,15 @@ export async function POST(req: NextRequest) {
     // código → médico e troca ao montar o card (nome do médico não vai à IA).
     let medicosCodificados: MedicoCodificado[] = [];
     let instrucoes: string;
+    if (usuario.role === "CLINICA") {
+      return Response.json({ erro: "Acesso negado" }, { status: 403 });
+    }
     if (usuario.role === "PACIENTE") {
       const dados = await carregarContextoPaciente(usuario.id);
       medicosCodificados = dados.medicosDisponiveis;
       instrucoes = promptPaciente(resumoPacienteTexto(dados));
     } else {
-      instrucoes = instrucoesBase(usuario.role) + (saudacao ? "" : await montarContexto(usuario));
+      instrucoes = instrucoesBase(usuario.role) + (saudacao ? "" : await montarContexto({ id: usuario.id, nome: usuario.nome, role: usuario.role }));
     }
     // M6: identificadores diretos saem de TODO o texto (prompt + histórico
     // digitado) antes de qualquer canal de IA — em todos os canais.

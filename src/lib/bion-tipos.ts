@@ -269,7 +269,7 @@ export type ExameLab = {
 
 export type Sessao = {
   id?: string;
-  role: "paciente" | "medico" | "admin";
+  role: "paciente" | "medico" | "admin" | "clinica";
   nome: string;
   email?: string;
 };

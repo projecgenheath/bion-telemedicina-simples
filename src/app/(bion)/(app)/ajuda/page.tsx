@@ -16,5 +16,6 @@ export default function PaginaAjuda() {
   }
   // Admin: Ajuda no visual Torre BION.
   if (sessao.role === "admin") return <AjudaModulo />;
+  if (sessao.role === "clinica") return null;
   return <Ajuda perfil={sessao.role} />;
 }
