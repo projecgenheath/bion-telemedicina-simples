@@ -339,13 +339,13 @@ export async function POST(req: NextRequest) {
       {
         tipo: "agenda",
         titulo: origemRetorno ? "Retorno agendado" : "Nova consulta agendada",
-        texto: `${usuario.nome} agendou ${consulta.especialidade} em ${body.data} às ${body.hora}. Triagem pré-consulta (BION IA) disponível até 5 minutos antes do horário.`,
+        texto: `${usuario.nome} agendou ${consulta.especialidade} em ${body.data} às ${body.hora}. Triagem pré-consulta disponível até 5 minutos antes do horário.`,
         usuarioId: medico.id,
       },
       {
         tipo: "agenda",
         titulo: "Consulta reservada",
-        texto: `${consulta.especialidade} com ${medico.nome} — ${body.data} às ${body.hora}. Assim que o pagamento for confirmado, sua consulta entra na agenda e a triagem opcional com a BION IA fica disponível até 5 minutos antes do horário.`,
+        texto: `${consulta.especialidade} com ${medico.nome} — ${body.data} às ${body.hora}. Assim que o pagamento for confirmado, sua consulta entra na agenda e a triagem opcional fica disponível até 5 minutos antes do horário.`,
         usuarioId: usuario.id,
       },
     ];
@@ -363,7 +363,7 @@ export async function POST(req: NextRequest) {
       eventos[1] = {
         tipo: "agenda",
         titulo: "Retorno confirmado",
-        texto: `Retorno grátis de ${consulta.especialidade} com ${medico.nome} — ${body.data} às ${body.hora} está confirmado. Se quiser, faça a triagem opcional com a BION IA até 5 minutos antes do horário.`,
+        texto: `Retorno grátis de ${consulta.especialidade} com ${medico.nome} — ${body.data} às ${body.hora} está confirmado. Se quiser, faça a triagem opcional até 5 minutos antes do horário.`,
         usuarioId: usuario.id,
       };
       audit.acao = "CONSULTA_AGENDADA_RETORNO_GRATIS";
@@ -386,7 +386,7 @@ export async function POST(req: NextRequest) {
           {
             tipo: "agenda",
             titulo: "Consulta confirmada",
-            texto: `${consulta.especialidade} com ${medico.nome} — ${body.data} às ${body.hora} está confirmada. Se quiser, faça a triagem opcional com a BION IA até 5 minutos antes do horário.`,
+            texto: `${consulta.especialidade} com ${medico.nome} — ${body.data} às ${body.hora} está confirmada. Se quiser, faça a triagem opcional até 5 minutos antes do horário.`,
             usuarioId: usuario.id,
           },
         );

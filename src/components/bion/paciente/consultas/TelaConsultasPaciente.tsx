@@ -129,7 +129,7 @@ export function TelaConsultasPaciente(p: PropsTelaConsultas) {
             <h3 className="text-[15px] font-medium">Nenhuma consulta ainda</h3>
             <p className="max-w-xs text-[13px] bp2-t-2">Quando você agendar, a consulta e o pagamento aparecem aqui.</p>
             <button type="button" onClick={p.onAgendar} className="bp2-botao-azul mt-1 inline-flex h-11 items-center rounded-[0.6rem] px-5 text-[13px] font-medium">
-              Agendar com a BION IA
+              Agendar uma consulta
             </button>
           </section>
         </div>

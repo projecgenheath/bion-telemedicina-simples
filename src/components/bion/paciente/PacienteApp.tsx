@@ -46,10 +46,6 @@ import { BarraLateralPaciente } from "./inicio/BarraLateralPaciente";
 import { BarraInferiorPaciente } from "./inicio/BarraInferiorPaciente";
 import { destinoAtivoPaciente, destinoBarraPaciente } from "./inicio/destino";
 
-const ChatBion = dynamic(
-  () => import("./ChatBion").then((m) => m.ChatBion),
-  { ssr: false, loading: () => null },
-);
 const TriagemSlides = dynamic(
   () => import("./TriagemSlides").then((m) => m.TriagemSlides),
   { ssr: false, loading: () => null },
@@ -68,7 +64,6 @@ import { useRelogioSala } from "./useRelogioSala";
 import { salaAbertaEm } from "@/lib/janela-sala";
 import { Esqueleto } from "./EstadosPaciente";
 import { laudosDaIa } from "./laudos-originais";
-import type { IntencaoChat } from "./chat-bion-intencao";
 
 /**
  * App imersivo do paciente — fullscreen, sem menu e sem botões de navegação.
@@ -125,24 +120,11 @@ export function PacienteApp() {
   const [painel, setPainel] = useState(1);
   const [secao, setSecao] = useState(0);
   const [detalhe, setDetalhe] = useState<Detalhe>(null);
-  const [chatAberto, setChatAberto] = useState(false);
-  // Intenção da abertura do chat: "laudo" quando o paciente toca em
-  // "Enviar novo laudo" (o chat entra direto no envio); "geral" nas
-  // demais aberturas. Volta a "geral" a cada fechamento.
-  const [chatIntencao, setChatIntencao] = useState<IntencaoChat>("geral");
-  const abrirChat = (intencao: IntencaoChat) => {
-    setChatIntencao(intencao);
-    setChatAberto(true);
-  };
-  const fecharChat = () => {
-    setChatAberto(false);
-    setChatIntencao("geral");
-  };
   // Etapa 2, rodada 2: agenda própria do paciente ("+" da barra e "Agendar"
   // do menu). O menu e a barra continuam à vista; o resto fica inerte.
   const [agenda, setAgenda] = useState<InicioAgenda | null>(null);
   /**
-   * Troca de sobreposição (agenda ⇄ chat, agenda/chat → triagem): quem fecha
+   * Troca de sobreposição (agenda → triagem): quem fecha
    * consome a própria entrada do histórico (useVoltarFecha → history.back);
    * a próxima só abre depois desse "voltar", senão ele a fecharia junto.
    */
@@ -163,18 +145,10 @@ export function PacienteApp() {
     window.addEventListener("popstate", seguir);
     window.setTimeout(seguir, 400);
   };
+  // Sem a BION IA: todo caminho de agendamento ("+", "Agendar", perfil,
+  // consultas, documentos e o link ?tela=agendar) abre a agenda própria.
   const abrirAgenda = (inicio?: InicioAgenda | null) => {
-    if (!chatAberto) {
-      setAgenda(inicio ?? {});
-      return;
-    }
-    trocarSobreposicao(
-      () => {
-        setChatAberto(false);
-        setChatIntencao("geral");
-      },
-      () => setAgenda(inicio ?? {}),
-    );
+    setAgenda(inicio ?? {});
   };
   /** Itens do menu/barra fecham a agenda antes de navegar. */
   const semAgenda = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A) => {
@@ -203,7 +177,6 @@ export function PacienteApp() {
   const dica = useDicaGestos();
 
   const bloqueado = !!(
-    chatAberto ||
     triagemSlide ||
     modalConsulta ||
     detalhe ||
@@ -281,8 +254,7 @@ export function PacienteApp() {
       else if (tela === "mensagens") irMensagens();
       else if (tela === "agendar") {
         irPara(1);
-        setChatIntencao("agendar");
-        setChatAberto(true);
+        setAgenda({});
       } else if (tela === TELA_CONSULTAS_PACIENTE) {
         // Volta da tela de status do pagamento: abre a lista de consultas
         irPara(1);
@@ -481,7 +453,6 @@ export function PacienteApp() {
     const c = consultas.find((x) => x.id === consultaId);
     if (!c) return;
     setTriagemConsultaId(consultaId);
-    setChatAberto(false);
     setTriagemSlide({
       consultaId,
       medico: c.medico,
@@ -554,7 +525,6 @@ export function PacienteApp() {
   const destinoAtivo = destinoAtivoPaciente({
     painel,
     secao,
-    chatAberto,
     agendaAberta: !!agenda,
     emMensagens: painel === 2 && (emMensagens || !!conversaAtiva),
   });
@@ -606,7 +576,7 @@ export function PacienteApp() {
             }}
             onEditar={(campo) => setEdicaoPerfil({ campo })}
             onVerTudo={setListaCompleta}
-            onAgendar={() => abrirChat("agendar")}
+            onAgendar={() => abrirAgenda()}
             onExcluirConta={() => setExcluindoConta(true)}
           />
         </section>
@@ -681,8 +651,7 @@ export function PacienteApp() {
               onTriagem={abrirTriagem}
               onRemarcar={(id) => setModalConsulta({ id, acao: "remarcar" })}
               onCancelar={(id) => setModalConsulta({ id, acao: "cancelar" })}
-              onAgendar={() => abrirChat("agendar")}
-              onPerguntar={() => abrirChat("geral")}
+              onAgendar={() => abrirAgenda()}
               onMensagens={irMensagens}
               onAbrirConversa={abrirConversa}
               onDocumentos={irDocumentos}
@@ -710,7 +679,7 @@ export function PacienteApp() {
 
           {/* --- Seção 3: exames laboratoriais (etapa 3) --- */}
           <section className="bp-secao-3 bpp-secao bpp-tela bp2-secao-e3 px-5 pt-10 pb-28" aria-label="Resultados de exames laboratoriais">
-            <TelaExamesPaciente exames={exames} laudosIa={laudosIa} onEnviarLaudo={() => abrirChat("laudo")} />
+            <TelaExamesPaciente exames={exames} laudosIa={laudosIa} />
           </section>
         </div>
 
@@ -719,7 +688,7 @@ export function PacienteApp() {
           <DocumentosPainel
             conversaAtiva={conversaAtiva}
             onConversa={setConversaAtiva}
-            onAgendar={() => abrirChat("agendar")}
+            onAgendar={() => abrirAgenda()}
             ativo={painel === 2}
             vista={emMensagens || conversaAtiva ? "mensagens" : "documentos"}
             onVista={(v) => {
@@ -777,25 +746,9 @@ export function PacienteApp() {
         <TelaAgendaPaciente
           inicial={agenda}
           onFechar={() => setAgenda(null)}
-          onAbrirChat={() => trocarSobreposicao(() => setAgenda(null), () => abrirChat("agendar"))}
           onAgendado={(info) => trocarSobreposicao(() => setAgenda(null), () => setTriagemSlide(info))}
         />
       ) : null}
-      <ChatBion
-        aberto={chatAberto}
-        intencao={chatIntencao}
-        onFechar={fecharChat}
-        onAbrirAgenda={(inicio) => abrirAgenda(inicio)}
-        aoAbrirTriagem={(info) =>
-          trocarSobreposicao(
-            () => {
-              setChatAberto(false);
-              setChatIntencao("geral");
-            },
-            () => setTriagemSlide(info),
-          )
-        }
-      />
       {triagemSlide ? (
         <TriagemSlides
           consultaId={triagemSlide.consultaId}
@@ -841,7 +794,7 @@ export function PacienteApp() {
           onFechar={() => setListaCompleta(null)}
           onAgendar={() => {
             setListaCompleta(null);
-            setChatAberto(true);
+            setAgenda({});
           }}
         />
       ) : null}

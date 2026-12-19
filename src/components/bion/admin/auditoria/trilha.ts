@@ -261,7 +261,7 @@ export function destinoEntidade(l: Pick<AuditLog, "entidade" | "entidadeId">): {
   if (e === "repasse") return id ? { view: `admin-repasses?repasse=${id}`, rotulo: "Abrir repasse" } : null;
   if (e === "reembolso") return { view: "admin-agendamentos?aba=reembolsos", rotulo: "Abrir reembolsos" };
   if (e === "ticket") return { view: id ? `suporte?chamado=${id}` : "suporte", rotulo: id ? "Abrir chamado" : "Abrir chamados" };
-  if (e === "llm") return { view: "llm-monitor", rotulo: "Abrir Monitor LLM" };
+  // Sem a BION IA na interface: eventos de LLM não abrem mais o Monitor LLM.
   return null;
 }
 

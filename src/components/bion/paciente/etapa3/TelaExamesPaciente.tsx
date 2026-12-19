@@ -9,7 +9,7 @@
 /* ==================================================================== */
 
 import { useRef } from "react";
-import { ArrowUpRight, FileText, Plus } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { Arquivo, ExameLab } from "@/lib/bion-tipos";
 import { GraficoLinha, type PontoGrafico } from "../GraficoLinha";
 import { LaudosOriginais } from "../LaudosOriginais";
@@ -23,11 +23,9 @@ const idDoGrupo = (titulo: string, i: number) => `bp2-exame-${i}-${chaveAnalito(
 export function TelaExamesPaciente({
   exames,
   laudosIa,
-  onEnviarLaudo,
 }: {
   exames: ExameLab[];
   laudosIa: Arquivo[];
-  onEnviarLaudo: () => void;
 }) {
   const raizRef = useRef<HTMLDivElement>(null);
   const grupos = (() => {
@@ -65,13 +63,10 @@ export function TelaExamesPaciente({
               <br />
               e laudos
             </h3>
-            <button type="button" onClick={onEnviarLaudo} aria-label="Enviar novo laudo à BION IA" title="Enviar laudo" className="bp2-redondo bp2-redondo-preto">
-              <Plus className="h-4 w-4" aria-hidden />
-            </button>
           </div>
           <p className="bp2-exames-sub">Exames laboratoriais ({grupos.length})</p>
           {grupos.length === 0 ? (
-            <p className="bp2-vazio">Nenhum resultado ainda. Envie um laudo (PDF ou foto) pela BION IA; ela confere seu nome no documento.</p>
+            <p className="bp2-vazio">Nenhum resultado ainda.</p>
           ) : (
             <ul>
               {grupos.map(([titulo, lista]) => {
@@ -93,9 +88,6 @@ export function TelaExamesPaciente({
               })}
             </ul>
           )}
-          <button type="button" onClick={onEnviarLaudo} className="bp2-exames-enviar">
-            <FileText className="h-4 w-4" aria-hidden /> Enviar novo laudo
-          </button>
         </section>
 
         {/* Um cartão por exame: gráfico do analito e resultados da última coleta */}

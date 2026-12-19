@@ -387,7 +387,7 @@ export function PrivacidadePaciente() {
                 : "Carregando…"
               : iaGeral.vigente
                 ? `Ativada${iaGeral.em ? ` em ${fmtTicketData(iaGeral.em)} (horário de Brasília)` : ""}.`
-                : "Desativada. Para ativar, abra a BION IA e marque a autorização."}
+                : "Desativada."}
           </p>
           {iaGeral?.vigente ? (
             <button

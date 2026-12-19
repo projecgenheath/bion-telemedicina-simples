@@ -20,7 +20,7 @@ export type ListaPerfil = "consultas" | "uploads";
 
 const TITULO: Record<ListaPerfil, { titulo: string; descricao: string }> = {
   consultas: { titulo: "Consultas e pagamentos", descricao: "Todas as suas consultas com o pagamento de cada uma, da mais recente para a mais antiga." },
-  uploads: { titulo: "Uploads na BION IA", descricao: "Laudos e exames que você enviou." },
+  uploads: { titulo: "Laudos enviados", descricao: "Laudos e exames que você enviou." },
 };
 
 export function TelaListaCompleta(props: { lista: ListaPerfil; onFechar: () => void; onAgendar: () => void; consultas?: Omit<PropsTelaConsultas, "onFechar" | "onAgendar"> }) {
@@ -66,7 +66,7 @@ function ListaCompletaAntiga({ lista, onFechar, onAgendar }: { lista: ListaPerfi
           <div className="mt-5">
             {lista === "consultas" ? (
               doPaciente.length === 0 ? (
-                <EstadoVazio icone={<CalendarDays className="w-6 h-6" />} titulo="Nenhuma consulta ainda" texto="Quando você agendar, ela aparece aqui." acao={{ rotulo: "Agendar com a BION IA", onClick: onAgendar }} />
+                <EstadoVazio icone={<CalendarDays className="w-6 h-6" />} titulo="Nenhuma consulta ainda" texto="Quando você agendar, ela aparece aqui." acao={{ rotulo: "Agendar uma consulta", onClick: onAgendar }} />
               ) : (
                 <ul className="bp-glass p-2">
                   {doPaciente.map((c) => (
@@ -77,7 +77,7 @@ function ListaCompletaAntiga({ lista, onFechar, onAgendar }: { lista: ListaPerfi
                 </ul>
               )
             ) : uploads.length === 0 ? (
-              <EstadoVazio icone={<FileUp className="w-6 h-6" />} titulo="Nenhum upload ainda" texto="Envie um laudo pela BION IA e os resultados aparecem em Exames." acao={{ rotulo: "Enviar pela BION IA", onClick: onAgendar }} />
+              <EstadoVazio icone={<FileUp className="w-6 h-6" />} titulo="Nenhum upload ainda" texto="Os laudos que você enviou aparecem aqui." />
             ) : (
               <ul className="bp-glass p-2">
                 {uploads.map((a) => (

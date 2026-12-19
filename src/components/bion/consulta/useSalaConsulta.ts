@@ -141,7 +141,7 @@ export function useSalaConsulta({
   const videoRemotoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const [aba, setAba] = useState<"prontuario" | "anamnese" | "exames" | "chat" | "ia">("prontuario");
+  const [aba, setAba] = useState<"prontuario" | "anamnese" | "exames" | "chat">("prontuario");
 
   // Se a consulta ativa tem anamnese da BION IA, abre na aba Anamnese quando ela surgir
   useEffect(() => {

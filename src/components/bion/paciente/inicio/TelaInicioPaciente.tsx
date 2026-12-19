@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   CalendarClock,
+  CalendarPlus,
   ChevronDown,
   CircleAlert,
   CircleCheck,
@@ -104,7 +105,6 @@ export type PropsInicioPaciente = {
   onRemarcar: (consultaId: string) => void;
   onCancelar: (consultaId: string) => void;
   onAgendar: () => void;
-  onPerguntar: () => void;
   onMensagens: () => void;
   onAbrirConversa: (medicoId: string) => void;
   onDocumentos: () => void;
@@ -216,18 +216,6 @@ export function TelaInicioPaciente(p: PropsInicioPaciente) {
           <span className="block truncate text-[15px] font-medium">{nome}</span>
           <span className="block truncate text-xs bp2-t-2">Paciente</span>
         </span>
-      </button>
-      <button type="button" onClick={p.onPerguntar} className="bp2-topo-pergunta hidden min-w-0 flex-1 items-center gap-2 text-left lg:flex" aria-label="Perguntar algo à BION IA">
-        <Search className="h-4 w-4 shrink-0 bp2-t-2" aria-hidden />
-        <span className="truncate text-[13px] bp2-t-2">Pergunte algo à BION IA…</span>
-      </button>
-      <button
-        type="button"
-        onClick={p.onPerguntar}
-        aria-label="Perguntar algo à BION IA"
-        className="bp2-icone-topo bp2-icone-topo-borda grid h-11 w-11 shrink-0 place-items-center rounded-full lg:hidden"
-      >
-        <Sparkles className="h-[1.15rem] w-[1.15rem]" aria-hidden />
       </button>
       <button
         type="button"
@@ -367,9 +355,9 @@ export function TelaInicioPaciente(p: PropsInicioPaciente) {
   ) : (
     <div className="bp2-destaque rounded-[0.9rem] p-4">
       <p className="text-[15px]">Nenhuma consulta agendada</p>
-      <p className="bp2-destaque-rotulo mt-1 text-xs">A BION IA agenda, cuida do pagamento e faz a triagem com você.</p>
+      <p className="bp2-destaque-rotulo mt-1 text-xs">Escolha a especialidade, o profissional e o horário.</p>
       <button type="button" onClick={p.onAgendar} className="bp2-botao-azul mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[0.6rem] px-4 text-[13px] lg:h-10">
-        <Sparkles className="h-4 w-4" aria-hidden /> Agendar com a BION IA
+        <CalendarPlus className="h-4 w-4" aria-hidden /> Agendar uma consulta
       </button>
     </div>
   );
@@ -384,7 +372,7 @@ export function TelaInicioPaciente(p: PropsInicioPaciente) {
             {proximas.length ? plural(proximas.length, "consulta agendada", "consultas agendadas") : "Nenhuma consulta agendada"}
           </h2>
         </div>
-        <button type="button" onClick={p.onAgendar} aria-label="Agendar consulta com a BION IA" title="Agendar consulta" className="bp2-mais grid h-9 w-9 place-items-center rounded-full lg:h-10 lg:w-10">
+        <button type="button" onClick={p.onAgendar} aria-label="Agendar consulta" title="Agendar consulta" className="bp2-mais grid h-9 w-9 place-items-center rounded-full lg:h-10 lg:w-10">
           <Plus className="h-4 w-4" aria-hidden />
         </button>
       </div>
@@ -476,9 +464,9 @@ export function TelaInicioPaciente(p: PropsInicioPaciente) {
             medico: null,
           };
         return {
-          texto: "Nada pendente agora. Quando precisar, a BION IA agenda sua consulta.",
+          texto: "Nada pendente agora. Quando precisar, agende sua consulta.",
           legenda: null,
-          rotulo: "Agendar com a BION IA",
+          rotulo: "Agendar uma consulta",
           onClick: p.onAgendar,
           medico: null,
         };
@@ -644,7 +632,7 @@ export function TelaInicioPaciente(p: PropsInicioPaciente) {
             <button type="button" onClick={p.onSaude} aria-label="Ver minha saúde" title="Minha saúde" className="bp2-botao-quadrado grid h-9 w-9 place-items-center rounded-[0.6rem]">
               <HeartPulse className="h-4 w-4" aria-hidden />
             </button>
-            <button type="button" onClick={p.onAgendar} aria-label="Agendar consulta com a BION IA" title="Agendar consulta" className="bp2-mais grid h-9 w-9 place-items-center rounded-[0.6rem]">
+            <button type="button" onClick={p.onAgendar} aria-label="Agendar consulta" title="Agendar consulta" className="bp2-mais grid h-9 w-9 place-items-center rounded-[0.6rem]">
               <CalendarClock className="h-4 w-4" aria-hidden />
             </button>
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Sparkles, Star } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { toast } from "sonner";
 import { textoNota } from "@/lib/medico-exibicao";
 import { DURACAO_SLOT_MIN } from "@/lib/teleconsulta-logica";
@@ -59,14 +59,11 @@ export function TelaAgendaPaciente({
   inicial,
   onFechar,
   onAgendado,
-  onAbrirChat,
 }: {
   inicial?: InicioAgenda | null;
   onFechar: () => void;
   /** Consulta criada sem ida ao Stripe (modo demonstração): abre a triagem, como no chat. */
   onAgendado: (info: { consultaId: string; medico: string; especialidade: string; quando: string }) => void;
-  /** Atalho para agendar conversando com a BION IA. */
-  onAbrirChat?: () => void;
 }) {
   const ag = useAgendamentoPaciente();
   useVoltarFecha(true, onFechar);
@@ -192,11 +189,6 @@ export function TelaAgendaPaciente({
             {medico ? `${medico.nome} · ${medico.especialidade}` : "Escolha a especialidade, o profissional e o horário"}
           </p>
         </div>
-        {onAbrirChat ? (
-          <button type="button" onClick={onAbrirChat} className="bp2-agp-chat">
-            <Sparkles className="h-4 w-4" aria-hidden /> <span className="bp2-agp-chat-texto">Agendar com a BION IA</span>
-          </button>
-        ) : null}
       </header>
 
       <div className="bp2-agp-pagina">
