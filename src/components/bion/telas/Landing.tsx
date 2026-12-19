@@ -331,7 +331,7 @@ export function Landing() {
                       href={CAMINHO_CADASTRO_PACIENTE}
                       className="bl-botao bl-botao-azul"
                     >
-                      Começar agora
+                      Agendar uma consulta agora
                       <Seta />
                     </Link>
                     <Link
