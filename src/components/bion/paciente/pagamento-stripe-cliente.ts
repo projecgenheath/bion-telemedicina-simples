@@ -63,6 +63,8 @@ export type SessaoNoApp = {
   conta?: string;
   resumo?: ResumoCobranca;
   erro?: string;
+  /** Código do erro do servidor (ex.: ACEITE_TERMOS_PENDENTE). */
+  codigo?: string;
 };
 
 /** Resumo vindo do servidor, já validado campo a campo. */
@@ -107,9 +109,11 @@ export async function abrirCheckoutStripe(alvo: string | AlvoCheckout): Promise<
       conta?: unknown;
       resumo?: unknown;
       erro?: unknown;
+      codigo?: unknown;
     };
     const erro = typeof j.erro === "string" ? j.erro : "Não foi possível abrir o pagamento.";
-    if (!r.ok || !segredoDeSessao(j.clientSecret) || !chavePublicaCliente(j.chavePublica)) return { erro };
+    const codigo = typeof j.codigo === "string" ? j.codigo : undefined;
+    if (!r.ok || !segredoDeSessao(j.clientSecret) || !chavePublicaCliente(j.chavePublica)) return codigo ? { erro, codigo } : { erro };
     if (!mesmoModoSessaoChave(j.clientSecret, j.chavePublica)) return { erro: "Não foi possível abrir o pagamento." };
     const conta = typeof j.conta === "string" && /^acct_[A-Za-z0-9]+$/.test(j.conta) ? j.conta : undefined;
     return { clientSecret: j.clientSecret, chavePublica: j.chavePublica, conta, resumo: resumoDoServidor(j.resumo) };

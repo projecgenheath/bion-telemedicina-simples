@@ -8,6 +8,12 @@ import { separarPorTurno } from "@/components/bion/agendamento/horarios";
 import { AvisoCartaoIndisponivel } from "@/components/bion/paciente/BotaoPagarStripe";
 import { OfertaInstalarApp } from "@/components/bion/paciente/OfertaInstalarApp";
 import { PagamentoNoApp } from "@/components/bion/paciente/PagamentoNoApp";
+import {
+  AvisoAceiteRegistrado,
+  CaixaAceiteTermosNoFluxo,
+  useAceiteTermosNoFluxo,
+} from "@/components/bion/paciente/AceiteTermosNoFluxo";
+import { ehRecusaAceiteTermos } from "@/lib/aceite-termos";
 import { situacaoCheckoutStripe, type SituacaoCheckout } from "@/components/bion/paciente/pagamento-stripe-cliente";
 import {
   consultasOcupadas,
@@ -55,6 +61,9 @@ export default function PaginaAgendarMedica() {
   const [erro, setErro] = useState<string | null>(null);
   const [avisoPronto, setAvisoPronto] = useState("");
   const [consultaParaPagar, setConsultaParaPagar] = useState<string | null>(null);
+  // Paciente logado sem o aceite dos termos vigentes: oferece o aceite aqui,
+  // sem perder o dia e o horário escolhidos.
+  const aceite = useAceiteTermosNoFluxo(etapa === "pagar");
   const [cartao, setCartao] = useState<SituacaoCheckout | "carregando">("carregando");
 
   useEffect(() => {
@@ -183,6 +192,7 @@ export default function PaginaAgendarMedica() {
       });
       const j = (await r.json().catch(() => ({}))) as {
         erro?: string;
+        codigo?: string;
         consulta?: { id?: string; pago?: boolean };
       };
       if (r.status === 401) {
@@ -195,6 +205,11 @@ export default function PaginaAgendarMedica() {
           `${j.erro ?? "Pagamento online indisponível no momento."} Nenhum horário foi reservado e nenhum valor foi cobrado.`,
         );
         setEtapa("pronto");
+        return;
+      }
+      if (r.status === 403 && ehRecusaAceiteTermos(j)) {
+        // Fica no passo de pagamento, com a escolha intacta, e mostra o aceite.
+        aceite.marcarPendente();
         return;
       }
       if (!r.ok || !j.consulta?.id) {
@@ -353,6 +368,11 @@ export default function PaginaAgendarMedica() {
               {preco}
             </p>
             {cartao === "desligado" ? <AvisoCartaoIndisponivel /> : null}
+            {aceite.pedirAceite && !consultaParaPagar ? (
+              <CaixaAceiteTermosNoFluxo onAceito={aceite.aoAceitar} />
+            ) : aceite.aceitoAgora && !consultaParaPagar ? (
+              <AvisoAceiteRegistrado />
+            ) : null}
             {erro ? (
               <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">
                 {erro}

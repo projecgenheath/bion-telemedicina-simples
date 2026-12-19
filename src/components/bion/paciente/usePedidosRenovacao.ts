@@ -1,5 +1,5 @@
 "use client";
-import { mensagemRecusa } from "@/lib/aceite-termos";
+import { ehRecusaAceiteTermos, mensagemRecusa } from "@/lib/aceite-termos";
 
 import { useCallback, useEffect, useState } from "react";
 import { lerPedidoRenovacao, type PedidoRenovacao } from "@/lib/atendimento-tipo";
@@ -55,7 +55,7 @@ export function usePedidosRenovacao(ativo = true) {
     };
   }, [ativo, versao]);
 
-  const pedir = useCallback(async (documentoId: string, observacaoPaciente: string): Promise<{ ok: boolean; erro?: string; cobranca?: CobrancaRenovacao }> => {
+  const pedir = useCallback(async (documentoId: string, observacaoPaciente: string): Promise<{ ok: boolean; erro?: string; cobranca?: CobrancaRenovacao; termos?: boolean }> => {
     try {
       const r = await fetch("/api/renovacoes", {
         method: "POST",
@@ -64,7 +64,7 @@ export function usePedidosRenovacao(ativo = true) {
         body: JSON.stringify({ documentoId, observacaoPaciente }),
       });
       const j = (await r.json().catch(() => ({}))) as { erro?: string; codigo?: string; pedido?: unknown; cobranca?: unknown };
-      if (!r.ok) return { ok: false, erro: mensagemRecusa(j, "Não foi possível enviar o pedido.") };
+      if (!r.ok) return { ok: false, erro: mensagemRecusa(j, "Não foi possível enviar o pedido."), termos: ehRecusaAceiteTermos(j) };
       const p = lerPedidoRenovacao(j.pedido);
       if (p) setPedidos((atual) => [p, ...atual]);
       return { ok: true, cobranca: lerCobrancaRenovacao(j.cobranca) };
