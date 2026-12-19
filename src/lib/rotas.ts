@@ -1,7 +1,7 @@
 // Fonte única de verdade das rotas do BION (Fase 3).
 // Cada "view" legada virou uma URL real do App Router.
 
-export type Role = "paciente" | "medico" | "admin";
+export type Role = "paciente" | "medico" | "admin" | "clinica";
 
 export type View =
   | "landing"
@@ -31,6 +31,8 @@ export type View =
   | "admin-medicos"
   | "admin-agendamentos"
   | "admin-repasses"
+  | "admin-clinicas"
+  | "clinica"
   | "travas"
   | "medico-pacientes"
   | "paciente-app";
@@ -63,6 +65,8 @@ export const VIEW_TO_PATH: Record<View, string> = {
   "admin-medicos": "/admin-medicos",
   "admin-agendamentos": "/admin-agendamentos",
   "admin-repasses": "/admin-repasses",
+  "admin-clinicas": "/admin-clinicas",
+  clinica: "/clinica",
   travas: "/travas",
   "medico-pacientes": "/medico-pacientes",
   "paciente-app": "/paciente",
@@ -92,6 +96,7 @@ export const SO_ADMIN: View[] = [
   "admin-medicos",
   "admin-agendamentos",
   "admin-repasses",
+  "admin-clinicas",
   "auditoria",
   "llm-monitor",
   "relatorios",
@@ -100,6 +105,9 @@ export const SO_ADMIN: View[] = [
 
 /** Exclusivas do médico. */
 export const SO_MEDICO: View[] = ["medico-pacientes", "medico-perfil", "avaliacoes"];
+
+/** Exclusivas da clínica parceira (B2B). */
+export const SO_CLINICA_PARCEIRA: View[] = ["clinica"];
 
 /** Exclusivas do paciente (histórico clínico é a linha do tempo do PRÓPRIO paciente). */
 export const SO_PACIENTE: View[] = [
@@ -160,11 +168,19 @@ export function pacientePodeVer(path: string): boolean {
  * agora permanece, para a tela de status aparecer. Os destinos do
  * médico e do admin não mudam, inclusive nessas duas URLs.
  */
+/** Rotas em que a conta da clínica parceira pode permanecer. */
+export function clinicaPodeVer(path: string): boolean {
+  const p = pathLimpo(path);
+  return p === "/clinica" || p.startsWith("/clinica/");
+}
+
 export function destinoGuardaPapel(role: Role, path: string): string | null {
   const p = pathLimpo(path);
   const view = viewDoPath(p);
 
+  if (role === "clinica") return clinicaPodeVer(p) ? null : "/clinica";
   if (role === "paciente" && !pacientePodeVer(p)) return "/paciente";
+  if (SO_CLINICA_PARCEIRA.includes(view)) return "/painel";
   if (SO_ADMIN.includes(view) && role !== "admin") return "/painel";
   if (SO_MEDICO.includes(view) && role !== "medico") return "/painel";
   if (SO_PACIENTE.includes(view) && role !== "paciente") return "/painel";

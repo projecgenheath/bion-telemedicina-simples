@@ -8,7 +8,7 @@ datasource db {
 }
 
 // Papéis de acesso da plataforma BION
-// PACIENTE | MEDICO | ADMIN (string — SQLite não suporta enum nativo)
+// PACIENTE | MEDICO | ADMIN | CLINICA (string — SQLite não suporta enum nativo)
 
 model User {
   id             String   @id @default(cuid())
@@ -17,7 +17,7 @@ model User {
   nome           String
   email          String   @unique
   senhaHash      String
-  role           String   @default("PACIENTE") // PACIENTE | MEDICO | ADMIN
+  role           String   @default("PACIENTE") // PACIENTE | MEDICO | ADMIN | CLINICA
   status         String   @default("ativo") // ativo | inativo | suspenso
   // V4: contas criadas pela administração nascem com senha padrão — troca
   // obrigatória no primeiro acesso (liberada após POST /api/auth/senha).
@@ -71,6 +71,13 @@ model User {
   evolucoesComoPaciente      Evolucao[]         @relation("EvolucaoPaciente")
   atalhoMedico               AtalhoMedico?
   preferencia                PreferenciaUsuario?
+  // B2B Clínicas (PR 1)
+  usuariosClinica            UsuarioClinica[]
+  clinicasComoMedico         ClinicaMedico[]    @relation("ClinicaMedicoUsuario")
+  pacientesClinica           PacienteClinica[]  @relation("PacienteClinicaUsuario")
+  consultasAgendadasPor      Consulta[]         @relation("ConsultaAgendadaPor")
+  pagamentosConfirmadosPor   Consulta[]         @relation("ConsultaPagamentoConfirmadoPor")
+  acessosConsultaReemitidos  AcessoConsulta[]   @relation("AcessoConsultaReemitidoPor")
 }
 
 model Sessao {
@@ -288,8 +295,24 @@ model Consulta {
   esperaMedico   EsperaMedico?  @relation("EsperaConsulta") // Admin: espera do médico
   esperasOrigem  EsperaMedico[] @relation("EsperaConsultaNova")
 
+  // B2B Clínicas (PR 1 — campos aditivos anuláveis)
+  clinicaId                    String?
+  clinica                      Clinica?         @relation(fields: [clinicaId], references: [id], onDelete: SetNull)
+  pacienteClinicaId            String?
+  pacienteClinica              PacienteClinica? @relation(fields: [pacienteClinicaId], references: [id], onDelete: SetNull)
+  origem                       String?          // b2c | clinica
+  cobranca                     String?          // externa | stripe
+  agendadoPorUserId            String?
+  agendadoPor                  User?            @relation("ConsultaAgendadaPor", fields: [agendadoPorUserId], references: [id], onDelete: SetNull)
+  pagamentoConfirmadoEm        DateTime?
+  pagamentoConfirmadoPorUserId String?
+  pagamentoConfirmadoPor       User?            @relation("ConsultaPagamentoConfirmadoPor", fields: [pagamentoConfirmadoPorUserId], references: [id], onDelete: SetNull)
+  acessoConsulta               AcessoConsulta?
+
   @@unique([id, medicoId]) // alvo das FKs (consultaId, medicoId) do repasse
   @@index([consultaOrigemId])
+  @@index([clinicaId])
+  @@index([pacienteClinicaId])
 }
 
 // Cobrança da consulta. O CLIENTE NUNCA define `pago` — a confirmação vem do
@@ -320,6 +343,11 @@ model Pagamento {
   pedidoRenovacao PedidoRenovacao? @relation("PedidoRenovacaoPagamento")
   chargebacks Chargeback[]
   transferencias TransferenciaMedico[] // modelo 21/11: origem do valor transferido
+  // B2B Clínicas (PR 1 — Stripe Connect direto da clínica)
+  recebedorClinicaId String?
+  recebedorClinica   Clinica? @relation("PagamentoRecebedorClinica", fields: [recebedorClinicaId], references: [id], onDelete: SetNull)
+
+  @@index([recebedorClinicaId])
 }
 
 // Triagem (anamnese) guiada pela BION IA em formato storytelling, feita APÓS o
@@ -1256,4 +1284,117 @@ model VisitaLanding {
   @@index([criadoEm])
   @@index([campanha, criadoEm])
   @@index([origem, criadoEm])
+}
+
+// =====================================================================
+// B2B Clínicas Parceiras (PR 1 — modelagem 100% aditiva)
+// Todas as tabelas: RLS ligado, sem policies e sem grants para
+// anon/authenticated (acesso exclusivo pelo servidor via Prisma).
+// =====================================================================
+
+model Clinica {
+  id                       String   @id @default(cuid())
+  nome                     String
+  cnpj                     String   @unique // 14 dígitos numéricos normalizados
+  emailContato             String?
+  telefoneContato          String?
+  status                   String   @default("ativa") // ativa | suspensa
+  modoCobranca             String   @default("externa") // externa | stripe
+  // Stripe Connect direto na conta da clínica (quando modoCobranca = "stripe")
+  stripeAccountId          String?  @unique
+  stripeChargesEnabled     Boolean  @default(false)
+  stripeDetailsSubmitted   Boolean  @default(false)
+  stripeOnboardingCompleto Boolean  @default(false)
+  criadoEm                 DateTime @default(now())
+  atualizadoEm             DateTime @updatedAt
+
+  usuarios            UsuarioClinica[]
+  medicos             ClinicaMedico[]
+  pacientes           PacienteClinica[]
+  consultas           Consulta[]
+  pagamentosRecebidos Pagamento[] @relation("PagamentoRecebedorClinica")
+
+  @@index([status])
+}
+
+model UsuarioClinica {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clinicaId    String
+  clinica      Clinica  @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  papel        String   @default("gestor") // gestor | recepcao
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([userId, clinicaId])
+  @@index([clinicaId])
+}
+
+model ClinicaMedico {
+  id            String   @id @default(cuid())
+  clinicaId     String
+  clinica       Clinica  @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  medicoId      String
+  medico        User     @relation("ClinicaMedicoUsuario", fields: [medicoId], references: [id], onDelete: Cascade)
+  ativo         Boolean  @default(true)
+  valorCentavos Int?     // preço definido pela clínica (em centavos); nulo = usa PerfilMedico.valor
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  @@unique([clinicaId, medicoId])
+  @@index([medicoId])
+}
+
+model PacienteClinica {
+  id             String    @id @default(cuid())
+  clinicaId      String
+  clinica        Clinica   @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  nome           String
+  cpfCifrado     String    // AES-256-GCM (cofre)
+  cpfHash        String    // HMAC-SHA256 dos 11 dígitos para busca/unicidade na clínica
+  dataNascimento DateTime  @db.Date
+  userId         String?   // User técnico sem login (ou vínculo com paciente legado)
+  user           User?     @relation("PacienteClinicaUsuario", fields: [userId], references: [id], onDelete: SetNull)
+  criadoEm       DateTime  @default(now())
+  atualizadoEm   DateTime  @updatedAt
+
+  consultas Consulta[]
+
+  @@unique([clinicaId, cpfHash])
+  @@index([userId])
+}
+
+model AcessoConsulta {
+  id                 String    @id @default(cuid())
+  consultaId         String    @unique
+  consulta           Consulta  @relation(fields: [consultaId], references: [id], onDelete: Cascade)
+  tokenHash          String    @unique // SHA-256 do token opaco presente no link/QR Code
+  expiraEm           DateTime
+  revogadoEm         DateTime?
+  tentativasFalhas   Int       @default(0)
+  bloqueadoAte       DateTime?
+  ultimoAcessoEm     DateTime?
+  reemitidoPorUserId String?
+  reemitidoPor       User?     @relation("AcessoConsultaReemitidoPor", fields: [reemitidoPorUserId], references: [id], onDelete: SetNull)
+  criadoEm           DateTime  @default(now())
+
+  sessoes SessaoPacienteLink[]
+
+  @@index([expiraEm])
+}
+
+model SessaoPacienteLink {
+  id                   String         @id @default(cuid())
+  acessoId             String
+  acesso               AcessoConsulta @relation(fields: [acessoId], references: [id], onDelete: Cascade)
+  tokenHash            String         @unique // SHA-256 do cookie httpOnly de sessão da consulta
+  expiraEm             DateTime
+  aceiteLgpdEm         DateTime?
+  aceiteTeleconsultaEm DateTime?
+  criadoEm             DateTime       @default(now())
+
+  @@index([acessoId])
+  @@index([expiraEm])
 }

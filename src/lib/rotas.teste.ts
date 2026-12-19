@@ -139,5 +139,27 @@ igual("layout importa pacientePodeVer", layout.includes("pacientePodeVer"), true
 igual("layout chama destinoGuardaPapel na guarda", /destinoGuardaPapel\(\s*sessao\.role,\s*path\s*\)/.test(layout), true);
 igual("layout não redireciona o paciente no antigo if de tela cheia", layout.includes("destinoPaciente && !telaCheiaPaciente"), false);
 
+
+// ── Papel CLINICA (B2B PR 1) ─────────────────────────────────────────
+import { clinicaPodeVer } from "./rotas";
+import { destinoDepoisDeEntrar } from "./agendar-publico";
+
+igual("clinicaPodeVer /clinica", clinicaPodeVer("/clinica"), true);
+igual("clinicaPodeVer /clinica/medicos", clinicaPodeVer("/clinica/medicos"), true);
+igual("clinicaPodeVer /painel", clinicaPodeVer("/painel"), false);
+igual("clinica fica em /clinica", destinoGuardaPapel("clinica", "/clinica"), null);
+igual("clinica redireciona de /painel", destinoGuardaPapel("clinica", "/painel"), "/clinica");
+igual("clinica redireciona de /admin-clinicas", destinoGuardaPapel("clinica", "/admin-clinicas"), "/clinica");
+igual("clinica redireciona de /medico", destinoGuardaPapel("clinica", "/medico"), "/clinica");
+igual("clinica redireciona de /paciente", destinoGuardaPapel("clinica", "/paciente"), "/clinica");
+igual("admin entra em /admin-clinicas", destinoGuardaPapel("admin", "/admin-clinicas"), null);
+igual("admin bloqueado em /clinica", destinoGuardaPapel("admin", "/clinica"), "/painel");
+igual("medico bloqueado em /clinica", destinoGuardaPapel("medico", "/clinica"), "/painel");
+igual("medico bloqueado em /admin-clinicas", destinoGuardaPapel("medico", "/admin-clinicas"), "/painel");
+igual("paciente bloqueado em /clinica", destinoGuardaPapel("paciente", "/clinica"), "/paciente");
+igual("paciente bloqueado em /admin-clinicas", destinoGuardaPapel("paciente", "/admin-clinicas"), "/paciente");
+igual("destinoDepoisDeEntrar clinica", destinoDepoisDeEntrar("clinica", null), "/clinica");
+igual("destinoDepoisDeEntrar clinica ignora voltar", destinoDepoisDeEntrar("clinica", "/p/abc/agendar"), "/clinica");
+
 console.log(`rotas (guarda pagamento): ${ok} ok, ${falhas} falha(s)`);
 if (falhas > 0) process.exit(1);

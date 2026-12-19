@@ -22,7 +22,7 @@ export type UsuarioSessao = {
   id: string;
   nome: string;
   email: string;
-  role: "PACIENTE" | "MEDICO" | "ADMIN";
+  role: "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA";
   precisaTrocarSenha: boolean;
   /** Presente quando autenticado via Supabase Auth */
   supabaseId?: string | null;

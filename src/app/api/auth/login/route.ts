@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
           id: row.id,
           nome: row.nome,
           email: row.email,
-          role: row.role as "PACIENTE" | "MEDICO" | "ADMIN",
+          role: row.role as "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA",
           precisaTrocarSenha: row.precisaTrocarSenha,
           supabaseId: row.supabaseId,
         };
@@ -190,7 +190,7 @@ export async function POST(req: NextRequest) {
           id: legado.id,
           nome: legado.nome,
           email: legado.email,
-          role: legado.role as "PACIENTE" | "MEDICO" | "ADMIN",
+          role: legado.role as "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA",
           precisaTrocarSenha: legado.precisaTrocarSenha,
           supabaseId,
         };
@@ -221,7 +221,7 @@ export async function POST(req: NextRequest) {
       id: user.id,
       nome: user.nome,
       email: user.email,
-      role: user.role as "PACIENTE" | "MEDICO" | "ADMIN",
+      role: user.role as "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA",
       precisaTrocarSenha: user.precisaTrocarSenha,
     };
     await registrarAudit(usuario, { acao: "LOGIN", categoria: "autenticacao", detalhes: "Login legado" });
