@@ -19,6 +19,7 @@ import {
   type GradeSemana,
 } from "./grade-semana";
 import { validarCpf } from "./server/validar-perfil";
+import { resumoAcessoConsulta, type ResumoAcessoConsultaDTO } from "./acesso-consulta";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DATA_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -366,6 +367,7 @@ export type ConsultaAdminClinicaDTO = {
     cpfMascarado: string;
     dataNascimento: string | null;
   };
+  acesso?: ResumoAcessoConsultaDTO;
 };
 
 export function serializarConsultaAdminClinica(entrada: {
@@ -380,6 +382,7 @@ export function serializarConsultaAdminClinica(entrada: {
   valorReais: number;
   medico: { id: string; nome: string; crm: string; especialidade: string };
   paciente: { id: string | null; nome: string; cpfMascarado: string; dataNascimento: string | null };
+  acesso?: ResumoAcessoConsultaDTO;
 }): ConsultaAdminClinicaDTO {
   // Retorno construído por whitelist explícita: nunca repassa motivoConsulta,
   // resumoMedico, evolução, anamnese, receitas, atestados ou CPF em claro.
@@ -410,5 +413,6 @@ export function serializarConsultaAdminClinica(entrada: {
       cpfMascarado: entrada.paciente.cpfMascarado,
       dataNascimento: entrada.paciente.dataNascimento,
     },
+    ...(entrada.acesso ? { acesso: entrada.acesso } : { acesso: resumoAcessoConsulta(null) }),
   };
 }

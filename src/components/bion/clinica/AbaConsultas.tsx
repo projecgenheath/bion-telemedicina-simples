@@ -6,10 +6,14 @@ import {
   CheckCircle2,
   Clock,
   Plus,
+  QrCode,
   RefreshCw,
+  ShieldOff,
   X,
   XCircle,
 } from "lucide-react";
+import type { ComprovanteConsultaDTO, ResumoAcessoConsultaDTO } from "@/lib/acesso-consulta";
+import { ComprovanteQrModal } from "./ComprovanteQrModal";
 import { toast } from "sonner";
 import { mascararCpfDigitacao } from "@/lib/cpf";
 import {
@@ -58,6 +62,40 @@ function BadgePagamento({ c }: { c: ConsultaClinicaItem }) {
   );
 }
 
+function BadgeLinkAcesso({ acesso }: { acesso?: ResumoAcessoConsultaDTO }) {
+  const status = acesso?.status ?? "sem_link";
+  if (status === "ativo") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary">
+        <QrCode className="w-3 h-3" aria-hidden />
+        Link ativo
+      </span>
+    );
+  }
+  if (status === "revogado") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-muted text-muted-foreground">
+        Link revogado
+      </span>
+    );
+  }
+  if (status === "bloqueado") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-destructive/15 text-destructive">
+        Link bloqueado
+      </span>
+    );
+  }
+  if (status === "expirado") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+        Link expirado
+      </span>
+    );
+  }
+  return null;
+}
+
 export function AbaConsultas({
   medicos,
   onMutacao,
@@ -71,6 +109,7 @@ export function AbaConsultas({
   const [filtroStatus, setFiltroStatus] = useState("");
   const [filtroMedico, setFiltroMedico] = useState("");
   const [acaoId, setAcaoId] = useState<string | null>(null);
+  const [comprovanteAberto, setComprovanteAberto] = useState<ComprovanteConsultaDTO | null>(null);
 
   // Modal Nova teleconsulta
   const [modalAberto, setModalAberto] = useState(false);
@@ -201,6 +240,73 @@ export function AbaConsultas({
     }
   };
 
+  const reemitirLink = async (c: ConsultaClinicaItem) => {
+    if (acaoId) return;
+    if (
+      c.acesso?.status === "ativo" &&
+      !window.confirm(
+        "Gerar um novo QR Code revoga imediatamente o link anterior e desconecta sessões abertas. Deseja continuar?",
+      )
+    ) {
+      return;
+    }
+    setAcaoId(c.id);
+    try {
+      const res = await fetch(`/api/clinica/consultas/${encodeURIComponent(c.id)}/reemitir-link`, {
+        method: "POST",
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        acesso?: ResumoAcessoConsultaDTO;
+        comprovante?: ComprovanteConsultaDTO;
+        erro?: string;
+      };
+      if (!res.ok) {
+        toast.error(data.erro ?? "Não foi possível gerar novo QR Code.");
+        return;
+      }
+      if (data.acesso) {
+        setConsultas((prev) => prev.map((item) => (item.id === c.id ? { ...item, acesso: data.acesso } : item)));
+      }
+      if (data.comprovante) {
+        setComprovanteAberto(data.comprovante);
+      }
+      toast.success("Novo QR Code emitido (link anterior revogado).");
+    } catch {
+      toast.error("Falha de conexão ao reemitir QR Code.");
+    } finally {
+      setAcaoId(null);
+    }
+  };
+
+  const revogarLink = async (c: ConsultaClinicaItem) => {
+    if (acaoId) return;
+    if (!window.confirm("Revogar o link/QR Code atual desta consulta? O paciente não conseguirá acessar até novo QR Code ser emitido.")) {
+      return;
+    }
+    setAcaoId(c.id);
+    try {
+      const res = await fetch(`/api/clinica/consultas/${encodeURIComponent(c.id)}/revogar-link`, {
+        method: "POST",
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        acesso?: ResumoAcessoConsultaDTO;
+        erro?: string;
+      };
+      if (!res.ok) {
+        toast.error(data.erro ?? "Não foi possível revogar o link.");
+        return;
+      }
+      if (data.acesso) {
+        setConsultas((prev) => prev.map((item) => (item.id === c.id ? { ...item, acesso: data.acesso } : item)));
+      }
+      toast.success("Link/QR Code revogado com sucesso.");
+    } catch {
+      toast.error("Falha de conexão ao revogar link.");
+    } finally {
+      setAcaoId(null);
+    }
+  };
+
   const abrirModal = () => {
     setNovoMedicoId(medicosAtivos[0]?.medicoId ?? "");
     setNovaData(new Date().toISOString().slice(0, 10));
@@ -233,6 +339,7 @@ export function AbaConsultas({
       });
       const data = (await res.json().catch(() => ({}))) as {
         consulta?: ConsultaClinicaItem;
+        comprovante?: ComprovanteConsultaDTO;
         erro?: string;
       };
       if (!res.ok) {
@@ -243,7 +350,10 @@ export function AbaConsultas({
         setConsultas((prev) => [data.consulta!, ...prev]);
       }
       setModalAberto(false);
-      toast.success("Teleconsulta agendada com sucesso.");
+      if (data.comprovante) {
+        setComprovanteAberto(data.comprovante);
+      }
+      toast.success("Teleconsulta agendada e QR Code gerado.");
       onMutacao?.();
     } catch {
       toast.error("Falha de conexão ao agendar teleconsulta.");
@@ -365,6 +475,7 @@ export function AbaConsultas({
                       {formatarDataBr(c.data)} às {c.horario}
                     </span>
                     <BadgePagamento c={c} />
+                    <BadgeLinkAcesso acesso={c.acesso} />
                   </div>
                   <p className="text-sm font-semibold truncate">{c.paciente.nome}</p>
                   <p className="text-xs text-muted-foreground">
@@ -388,6 +499,28 @@ export function AbaConsultas({
                       {acaoId === c.id ? "Confirmando…" : "Confirmar pagamento"}
                     </button>
                   ) : null}
+                  {c.status !== "cancelada" ? (
+                    <button
+                      type="button"
+                      disabled={acaoId === c.id}
+                      onClick={() => void reemitirLink(c)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted disabled:opacity-50"
+                    >
+                      <QrCode className="w-3.5 h-3.5" aria-hidden />
+                      Novo QR Code / Imprimir
+                    </button>
+                  ) : null}
+                  {c.acesso?.status === "ativo" || c.acesso?.status === "bloqueado" ? (
+                    <button
+                      type="button"
+                      disabled={acaoId === c.id}
+                      onClick={() => void revogarLink(c)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                    >
+                      <ShieldOff className="w-3.5 h-3.5" aria-hidden />
+                      Revogar link
+                    </button>
+                  ) : null}
                   {podeCancelar ? (
                     <button
                       type="button"
@@ -405,6 +538,13 @@ export function AbaConsultas({
           })}
         </div>
       )}
+
+      {comprovanteAberto ? (
+        <ComprovanteQrModal
+          comprovante={comprovanteAberto}
+          onFechar={() => setComprovanteAberto(null)}
+        />
+      ) : null}
 
       {/* Modal Nova teleconsulta */}
       {modalAberto ? (
