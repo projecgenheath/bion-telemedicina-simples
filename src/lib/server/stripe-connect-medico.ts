@@ -6,7 +6,7 @@ import { conferirChavesStripe, modoStripe } from "@/lib/stripe-modo";
 
 /**
  * Onboarding do médico no Stripe Connect (Médicos, PR C). Decisão do Alisson
- * 03/11 12:13: cobrança DIRETA na conta conectada do médico (90% dele, 10% de
+ * 03/11 12:13: cobrança DIRETA na conta conectada do médico (85% dele, 15% de
  * application fee da BION).
  *
  * - A conta fica em PerfilMedico.stripeAccountId (o checkout e o reembolso já

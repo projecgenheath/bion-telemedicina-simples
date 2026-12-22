@@ -153,56 +153,56 @@ const r = calcularReceita({
 });
 igual("dia 30/09", r.dias[0], {
   dia: "2026-09-30",
-  liquidoCentavos: 13500,
+  liquidoCentavos: 12750,
   brutoCentavos: 15000,
-  comissaoCentavos: 1500,
+  comissaoCentavos: 2250,
   taxaCentavos: 0,
   multasMedicoCentavos: 2501, // 50% de 50,01 arredondado
-  totalCentavos: 16001,
+  totalCentavos: 15251,
   consultas: 1,
 });
 igual("dia 01/10", r.dias[1], {
   dia: "2026-10-01",
-  liquidoCentavos: 18000 + 13500, // b (200) + e (150, reembolso negado)
+  liquidoCentavos: 17000 + 12750, // b (200) + e (150, reembolso negado)
   brutoCentavos: 35000,
-  comissaoCentavos: 3500,
+  comissaoCentavos: 5250,
   taxaCentavos: 0,
   multasMedicoCentavos: 3750,
-  totalCentavos: 31500 + 3750,
+  totalCentavos: 29750 + 3750,
   consultas: 2,
 });
 igual("totais", r.totais, {
-  liquidoCentavos: 45000,
+  liquidoCentavos: 42500,
   brutoCentavos: 50000,
-  comissaoCentavos: 5000,
+  comissaoCentavos: 7500,
   taxaCentavos: 0,
   multasMedicoCentavos: 6251,
-  totalCentavos: 51251,
+  totalCentavos: 48751,
   consultas: 3,
 });
-igual("regra", r.regra, { comissaoPct: 10, multaParteMedicoPct: 50 });
+igual("regra", r.regra, { comissaoPct: 15, multaParteMedicoPct: 50 });
 
-/* ---------- reembolso parcial desconta a parte do médico (90%) ---------- */
+/* ---------- reembolso parcial desconta a parte do médico (85%) ---------- */
 const rp = calcularReceita({
   de: "2026-10-01",
   ate: "2026-10-01",
   dias: ["2026-10-01"],
   agora: AGORA,
   consultas: [
-    // R$ 200 = 20000; líquido 18000; reembolso 5000 → médico perde 4500 → líquido 13500
+    // R$ 200 = 20000; líquido 17000; reembolso 5000 → médico perde 4250 → líquido 12750
     c({ id: "parcial", dataInicio: d, valor: 200, pagamento: pagamento([{ status: "aprovado", valorCentavos: 5000 }]) }),
   ],
   multasCancelamento: [],
   multasRemarcacao: [],
 });
-igual("parcial: líquido desconta 90% do reembolso", rp.dias[0], {
+igual("parcial: líquido desconta 85% do reembolso", rp.dias[0], {
   dia: "2026-10-01",
-  liquidoCentavos: 13500,
+  liquidoCentavos: 12750,
   brutoCentavos: 20000,
-  comissaoCentavos: 2000,
+  comissaoCentavos: 3000,
   taxaCentavos: 0,
   multasMedicoCentavos: 0,
-  totalCentavos: 13500,
+  totalCentavos: 12750,
   consultas: 1,
 });
 

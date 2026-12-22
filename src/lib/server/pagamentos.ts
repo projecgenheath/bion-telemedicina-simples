@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { registrarAudit } from "@/lib/server/auth";
-import { criarReembolsoPorPagamento } from "@/lib/server/financeiro";
+import { criarReembolsoPorPagamento, snapshotComissaoVigente } from "@/lib/server/financeiro";
 
 /* ------------------------------------------------------------------ */
 /* Pagamentos — confirmação EXCLUSIVAMENTE server-side                 */
@@ -134,6 +134,13 @@ export async function confirmarPagamentoSeMudou(pagamentoId: string, via: "webho
       data: { status: "confirmado", via, confirmadoEm: new Date() },
     });
     if (r.count !== 1) return false;
+    // Snapshot da comissão da BION (taxa vigente na confirmação: 15% desde
+    // 22/12/2026). Só se ainda não houver snapshot — pagamentos confirmados
+    // antes da virada já têm 10% gravado pela migração e nunca são reescritos.
+    await tx.pagamento.updateMany({
+      where: { id: p.id, comissaoBionPct: null },
+      data: snapshotComissaoVigente(p.valor),
+    });
     // Pagamento sem consulta (renovação só por mensagem, 20261020b): o vínculo
     // é PedidoRenovacao.pagamentoId; o webhook avança o pedido depois.
     if (p.consulta && p.consultaId) {

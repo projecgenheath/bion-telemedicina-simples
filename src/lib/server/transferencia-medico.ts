@@ -224,7 +224,7 @@ export async function enviarTransferencia(
           destination: conta,
           transfer_group: grupo,
           source_transaction: source,
-          description: "BION: repasse da consulta (90% menos a taxa do cartão)",
+          description: "BION: repasse da consulta (85% menos a taxa do cartão)",
           metadata: {
             transferenciaMedicoId: l.id,
             tipo: l.tipo,

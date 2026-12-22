@@ -343,6 +343,15 @@ model Pagamento {
   pedidoRenovacao PedidoRenovacao? @relation("PedidoRenovacaoPagamento")
   chargebacks Chargeback[]
   transferencias TransferenciaMedico[] // modelo 21/11: origem do valor transferido
+  // Taxa BION 15% (22/12/2026): snapshot da comissão da BION gravado quando o
+  // pagamento é confirmado (confirmarPagamentoSeMudou). Pagamentos confirmados
+  // antes da virada recebem 10% pela migração
+  // 20261222014500_pagamento_snapshot_comissao_bion. Nulo = sem snapshot
+  // (vale a taxa vigente COMISSAO_APP_PCT). comissaoBionPct em pontos
+  // percentuais inteiros; comissaoBionCentavos = round(valor em centavos × pct / 100).
+  comissaoBionPct      Int?
+  comissaoBionCentavos Int?
+
   // B2B Clínicas (PR 1 — Stripe Connect direto da clínica)
   recebedorClinicaId String?
   recebedorClinica   Clinica? @relation("PagamentoRecebedorClinica", fields: [recebedorClinicaId], references: [id], onDelete: SetNull)

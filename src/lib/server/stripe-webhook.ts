@@ -127,7 +127,7 @@ async function processar(evento: Stripe.Event): Promise<Record<string, unknown>>
     // Cobrança direta + falha da BION + disputa perdida: BION transfere ao
     // médico (idempotente; erro relança → evento liberado e reentregue).
     const cb = evento.account && disputeId ? await db.chargeback.findUnique({ where: { stripeDisputeId: disputeId }, select: { id: true } }) : null;
-    // Perdida: devolve os 10% (independente da falha da BION). As duas rodam
+    // Perdida: devolve os 15% (independente da falha da BION). As duas rodam
     // mesmo se uma falhar; o primeiro erro relança (ambas idempotentes).
     const feeRefund = cb ? await devolverFeeChargeback(cb.id).catch((e) => { erro = e; return null; }) : null;
     const transferencia = cb ? await transferirFalhaBion(cb.id).catch((e) => { erro ??= e; return null; }) : null;
@@ -406,7 +406,7 @@ async function processarMulta(s: Stripe.Checkout.Session, acao: "confirmar" | "f
 /**
  * ÚNICO ponto de chamada do financeiro com a taxa real do gateway: grava a
  * taxa validada em Pagamento.stripeTaxaCentavos, que o repasse desconta dos
- * 90% do médico (no reembolso integral a taxa fica com o app).
+ * 85% do médico (no reembolso integral a taxa fica com o app).
  */
 async function informarTaxaAoFinanceiro(pagamentoId: string, taxaCentavos: number | null): Promise<void> {
   await registrarTaxaGateway(pagamentoId, taxaCentavos);

@@ -4,7 +4,7 @@ import { falha, ok } from "@/lib/server/http";
 import { devolverFeeChargeback } from "@/lib/server/chargeback";
 
 /**
- * POST — só ADMIN. Repete a devolução dos 10% (application fee) ao médico de
+ * POST — só ADMIN. Repete a devolução dos 15% (application fee) ao médico de
  * um chargeback perdido na cobrança direta (decisão 03/11 12:33). Idempotente:
  * nunca devolve duas vezes nem mais que o saldo da fee. 502 se o Stripe falhar.
  */

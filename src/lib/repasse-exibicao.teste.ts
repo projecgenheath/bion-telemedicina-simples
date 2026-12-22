@@ -16,7 +16,7 @@ function igual(nome: string, atual: unknown, esperado: unknown) {
 igual(
   "R$ 150 padrão",
   partesDaConsulta(150),
-  { brutoCentavos: 15000, bionCentavos: 1500, medicoCentavos: 13500, comissaoPct: 10, parteMedicoPct: 90 },
+  { brutoCentavos: 15000, bionCentavos: 2250, medicoCentavos: 12750, comissaoPct: 15, parteMedicoPct: 85 },
 );
 igual("centavos quebrados", partesDaConsulta(10.005).brutoCentavos, 1001);
 igual("percentual fora do intervalo", partesDaConsulta(100, 200).comissaoPct, 100);

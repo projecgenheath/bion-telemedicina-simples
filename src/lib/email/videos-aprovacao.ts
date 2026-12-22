@@ -23,7 +23,7 @@ export const VIDEOS_APROVACAO: VideoAprovacao[] = [
   {
     id: "preco",
     titulo: "Preço da consulta",
-    texto: "Escolha o valor. Você fica com 90%.",
+    texto: "Escolha o valor. Você fica com 85%.",
     tela: "/medico",
     videoUrl: "/videos/email/tutorial-medico-02-preco.mp4",
   },

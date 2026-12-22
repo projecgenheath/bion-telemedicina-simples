@@ -222,7 +222,7 @@ async function main() {
   como(medA.id);
   // Congela "agora" indiretamente: previaDoDia usa new Date(). O saldo
   // inclui fechados + prévia − restante. Fechado não pago = só 2030-04-11
-  // (líquido 13500 de R$150). Pago não entra no saldo.
+  // (líquido 12750 de R$150). Pago não entra no saldo.
   const lista = await getLista();
   igual("lista A 200", lista.status, 200);
   igual("lista A tem 2 repasses", lista.json.repasses.length, 2);
@@ -235,16 +235,16 @@ async function main() {
   const fechado = lista.json.repasses.find((r: { id: string }) => r.id === fechA2.repasseId);
   igual("status pago", pago?.status, "pago");
   igual("status fechado", fechado?.status, "fechado");
-  igual("líquido pago = 18000 (R$200 − 10%)", pago?.liquidoCentavos, 18000);
-  igual("líquido fechado = 13500 (R$150 − 10%)", fechado?.liquidoCentavos, 13500);
+  igual("líquido pago = 17000 (R$200 − 15%)", pago?.liquidoCentavos, 17000);
+  igual("líquido fechado = 12750 (R$150 − 15%)", fechado?.liquidoCentavos, 12750);
 
-  // saldo = fechados (13500) + prévia.líquido. O restante dos ajustes NÃO
+  // saldo = fechados (12750) + prévia.líquido. O restante dos ajustes NÃO
   // sai do saldo: o fechado é pago inteiro e o restante só desconta dos
   // próximos repasses (revisão do Admin no #39).
-  const saldoEsp = 13500 + (lista.json.previa?.totais?.liquidoCentavos ?? 0);
+  const saldoEsp = 12750 + (lista.json.previa?.totais?.liquidoCentavos ?? 0);
   igual("saldo = fechados + prévia (sem tirar o restante)", lista.json.saldoCentavos, saldoEsp);
   igual("restante de ajustes = 5000 (prévia vazia)", lista.json.previa.ajustesPendentesRestantesCentavos, 5000);
-  verifica(lista.json.saldoCentavos >= 13500, "saldo nunca menor que o PIX fechado de 13500");
+  verifica(lista.json.saldoCentavos >= 12750, "saldo nunca menor que o PIX fechado de 12750");
   verifica(lista.json.previa.ajustesPendentesRestantesCentavos >= 0, "prévia traz ajustesPendentesRestantes");
 
   const textoLista = JSON.stringify(lista.json);

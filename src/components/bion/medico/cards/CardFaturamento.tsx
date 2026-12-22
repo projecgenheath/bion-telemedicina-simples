@@ -12,7 +12,7 @@ import { fmtCentavos, type PontoReceita, type ReceitaDia } from "../metricas";
 export function CardFaturamento({
   pontos,
   totais,
-  comissaoPct = 10,
+  comissaoPct = 15,
   carregando,
   erro,
   recarregar,

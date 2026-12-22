@@ -1,4 +1,4 @@
-/** Devolução dos 10% no chargeback perdido (cobrança direta). Rodar: bun --conditions=react-server test ./src/lib/server/chargeback-fee.teste.ts */
+/** Devolução dos 15% no chargeback perdido (cobrança direta). Rodar: bun --conditions=react-server test ./src/lib/server/chargeback-fee.teste.ts */
 import { describe, expect, test } from "bun:test";
 import { chaveIdempotenciaFeeChargeback, devolverFeeChargeback, registrarDisputaStripe, type DbDisputa, type DbFee, type StripeFee } from "./chargeback";
 

@@ -115,7 +115,7 @@ function TotaisCard({
     <div className="bp-glass p-4 space-y-1.5">
       {titulo ? <div className="text-xs font-bold uppercase tracking-wider text-bion-ink/75 dark:text-bion-paper/75 mb-2">{titulo}</div> : null}
       <LinhaValor rotulo="Bruto das consultas" valor={totais.brutoCentavos} />
-      <LinhaValor rotulo="Comissão do app (10%)" valor={totais.comissaoCentavos} sinal="−" />
+      <LinhaValor rotulo="Comissão do app" valor={totais.comissaoCentavos} sinal="−" />
       <LinhaValor rotulo="Taxa do gateway" valor={totais.taxasCentavos} sinal="−" />
       <LinhaValor rotulo="Reembolsos (sua parte)" valor={totais.reembolsosCentavos} sinal="−" />
       <LinhaValor rotulo="Multas (sua parte, 50%)" valor={totais.multasCentavos} sinal="+" />
@@ -487,7 +487,7 @@ function TotaisPlataformaBloco({ dados }: { dados: TotaisWire }) {
         Resumo (modelo novo)
       </div>
       <LinhaValor rotulo="Bruto das consultas" valor={dados.brutoCentavos} />
-      <LinhaValor rotulo="Comissão do app (10%)" valor={dados.comissaoCentavos} sinal="−" />
+      <LinhaValor rotulo="Comissão do app" valor={dados.comissaoCentavos} sinal="−" />
       <LinhaValor rotulo="Taxa do cartão" valor={dados.taxasCentavos} sinal="−" />
       <LinhaValor rotulo="Multas (sua parte)" valor={dados.multasCentavos} sinal="+" />
       <LinhaValor rotulo="Reembolsos (sua parte)" valor={dados.reembolsosCentavos} sinal="−" />
@@ -504,7 +504,7 @@ function TotaisPlataformaBloco({ dados }: { dados: TotaisWire }) {
 /**
  * Valor RETIDO na conta da plataforma (modelo novo, decisão do Alisson de
  * 21/11/2026): o paciente paga na marcação e o dinheiro fica na plataforma
- * até a consulta terminar; depois da consulta realizada, 90% menos a taxa do
+ * até a consulta terminar; depois da consulta realizada, 85% menos a taxa do
  * cartão vai para a conta Stripe do médico. Mesmo desenho do bloco de
  * cobrança direta abaixo — só dados e textos novos.
  */
@@ -621,7 +621,7 @@ function ReembolsosBloco({ itens }: { itens: ReembolsoWire[] }) {
 
 /**
  * Valor COBRADO direto na conta Stripe do médico (bruto do paciente menos
- * reembolsos; ANTES da application fee de 10% e da taxa do Stripe, que o
+ * reembolsos; ANTES da application fee de 15% e da taxa do Stripe, que o
  * Stripe desconta lá). Informativo, fora do saldo a receber. Não é o valor recebido.
  */
 function RecebidoDiretoBloco({ dados }: { dados: ListaRepasses["recebidoDiretoStripe"] }) {

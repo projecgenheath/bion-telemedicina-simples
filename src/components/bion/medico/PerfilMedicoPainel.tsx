@@ -349,8 +349,8 @@ export function PerfilMedicoPainel({
         </h3>
         <p className="px-4 py-3 text-xs text-bion-ink/75 dark:text-bion-paper/75">
           {medico
-            ? `Cada consulta de ${fmtBRL(medico.valor)} fica ${fmtCentavos(partesDaConsulta(medico.valor).medicoCentavos)} com você (90%) e ${fmtCentavos(partesDaConsulta(medico.valor).bionCentavos)} com a BION (10%). A taxa do cartão sai da sua parte.`
-            : "Cada consulta fica 90% com você e 10% com a BION. A taxa do cartão sai da sua parte."}{" "}
+            ? `Cada consulta de ${fmtBRL(medico.valor)} fica ${fmtCentavos(partesDaConsulta(medico.valor).medicoCentavos)} com você (85%) e ${fmtCentavos(partesDaConsulta(medico.valor).bionCentavos)} com a BION (15%). A taxa do cartão sai da sua parte.`
+            : "Cada consulta fica 85% com você e 15% com a BION. A taxa do cartão sai da sua parte."}{" "}
           {TEXTO_COBRANCA_RETIDA} O estado da conta Stripe está abaixo. A cobrança real continua travada.
         </p>
         <p className="px-4 py-3 text-xs text-bion-ink/75 dark:text-bion-paper/75">

@@ -24,7 +24,7 @@ export const FAQ_ADMIN: FaqAdmin[] = [
     categoria: "Financeiro",
     pergunta: "Como o pagamento é dividido entre a BION e o médico?",
     resposta:
-      "A Stripe divide cada pagamento na hora: 10% para a BION e o resto para o médico. Não há fechamento diário nem repasse manual.",
+      "A Stripe divide cada pagamento na hora: 15% para a BION e o resto para o médico. Não há fechamento diário nem repasse manual.",
     destino: "admin-repasses",
   },
   {

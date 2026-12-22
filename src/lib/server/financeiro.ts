@@ -45,7 +45,49 @@ export const MULTA_JANELA_HORAS = 24;
 /** A janela conta pela data ORIGINAL (não pela data remarcada). */
 export const MULTA_CONTA_DATA_ORIGINAL = true;
 /** Comissão do app sobre o valor da consulta (líquido do médico = valor − comissão). */
-export const COMISSAO_APP_PCT = 10;
+export const COMISSAO_APP_PCT = 15;
+/**
+ * Taxa BION vigente até 22/12/2026. Só para histórico: pagamentos confirmados
+ * antes da virada guardam este percentual em Pagamento.comissaoBionPct
+ * (migração 20261222014500_pagamento_snapshot_comissao_bion).
+ */
+export const COMISSAO_APP_PCT_ANTES_DA_VIRADA = 10;
+
+/** Snapshot da comissão gravado no Pagamento (colunas anuláveis). */
+export type SnapshotComissaoBion = {
+  comissaoBionPct?: number | null;
+  comissaoBionCentavos?: number | null;
+} | null | undefined;
+
+/**
+ * Percentual da comissão da BION de um pagamento: o snapshot gravado na
+ * confirmação, quando existe; senão a taxa vigente (COMISSAO_APP_PCT).
+ */
+export function comissaoPctDoPagamento(snapshot?: SnapshotComissaoBion): number {
+  const p = snapshot?.comissaoBionPct;
+  if (typeof p === "number" && Number.isFinite(p) && p >= 0 && p <= 100) return p;
+  return COMISSAO_APP_PCT;
+}
+
+/** Comissão da BION (centavos) sobre um valor, com o snapshot do pagamento. */
+export function comissaoBionCentavosDoPagamento(valorCentavos: number, snapshot?: SnapshotComissaoBion): number {
+  return pct(Math.max(0, valorCentavos), comissaoPctDoPagamento(snapshot));
+}
+
+/**
+ * Dados do snapshot da comissão vigente, para gravar quando o pagamento é
+ * confirmado (consultas, renovações pagas, retornos pagos e diferença da sala
+ * de espera). Mesma conta da migração de histórico.
+ */
+export function snapshotComissaoVigente(valorReais: number): { comissaoBionPct: number; comissaoBionCentavos: number } {
+  return {
+    comissaoBionPct: COMISSAO_APP_PCT,
+    comissaoBionCentavos: pct(reaisParaCentavos(valorReais), COMISSAO_APP_PCT),
+  };
+}
+
+/** Campos do snapshot para os selects do Pagamento. */
+export const SELECT_SNAPSHOT_COMISSAO = { comissaoBionPct: true, comissaoBionCentavos: true } as const;
 /** Parte da multa que fica com o médico; o resto fica com o app. Sem comissão sobre a multa. */
 export const MULTA_PARTE_MEDICO_PCT = 50;
 /** Reembolso automático: nasce aprovado e segue para o gateway, sem o admin aprovar. */
@@ -124,13 +166,17 @@ export function taxaGatewayValida(taxaCentavos: number | null | undefined, valor
 /**
  * Líquido do médico numa consulta realizada (cobrança normal).
  * Regra (Alisson, 20/10, mantida em 21/11): a taxa REAL do gateway sai dos
- * 90% do médico. No modelo de 21/11 a cobrança nasce na conta da plataforma
+ * 85% do médico. No modelo de 21/11 a cobrança nasce na conta da plataforma
  * e este líquido é o valor da TransferenciaMedico criada no desfecho
- * "realizada" (90% menos a taxa). A taxa NUNCA é devolvida ao médico em
+ * "realizada" (85% menos a taxa). A taxa NUNCA é devolvida ao médico em
  * reembolso (regra 6; o #137 saiu deste modelo).
  */
-export function liquidoDaConsulta(valorCentavos: number, taxaGatewayCentavos: number | null = 0) {
-  const comissao = pct(valorCentavos, COMISSAO_APP_PCT);
+export function liquidoDaConsulta(
+  valorCentavos: number,
+  taxaGatewayCentavos: number | null = 0,
+  snapshot?: SnapshotComissaoBion,
+) {
+  const comissao = pct(valorCentavos, comissaoPctDoPagamento(snapshot));
   const taxa = TAXA_GATEWAY_NO_LIQUIDO ? Math.min(taxaGatewayValida(taxaGatewayCentavos, valorCentavos), valorCentavos - comissao) : 0;
   return {
     brutoCentavos: valorCentavos,
@@ -142,26 +188,31 @@ export function liquidoDaConsulta(valorCentavos: number, taxaGatewayCentavos: nu
 
 /**
  * Item com reembolso: o paciente recebe de volta o valor reembolsado INTEIRO
- * (o Stripe não devolve a taxa do cartão). Do médico sai a parte dele (90%)
+ * (o Stripe não devolve a taxa do cartão). Do médico sai a parte dele (85%)
  * do reembolsado. A taxa do cartão sai SEMPRE do médico, inclusive no
  * reembolso integral (regra 6 de 21/11/2026): ele fica com 0 e a taxa fica
  * no saldo da plataforma, descontável de recebimento futuro do médico
  * daquela consulta (RepasseAjuste motivo 'taxa_reembolso'). O #137 (BION
  * devolvendo a taxa por transferência) foi REMOVIDO deste modelo.
- * Reembolso parcial → o médico paga a taxa inteira e perde 90% do
+ * Reembolso parcial → o médico paga a taxa inteira e perde 85% do
  * reembolsado, nunca abaixo de 0.
  */
-export function liquidoComReembolso(valorCentavos: number, taxaGatewayCentavos: number | null, reembolsadoCentavos: number) {
-  const l = liquidoDaConsulta(valorCentavos, taxaGatewayCentavos);
+export function liquidoComReembolso(
+  valorCentavos: number,
+  taxaGatewayCentavos: number | null,
+  reembolsadoCentavos: number,
+  snapshot?: SnapshotComissaoBion,
+) {
+  const l = liquidoDaConsulta(valorCentavos, taxaGatewayCentavos, snapshot);
   const antes = l.brutoCentavos - l.comissaoCentavos - l.taxaCentavos;
-  const reembolsos = Math.min(antes, pct(Math.max(0, reembolsadoCentavos), 100 - COMISSAO_APP_PCT));
+  const reembolsos = Math.min(antes, pct(Math.max(0, reembolsadoCentavos), 100 - comissaoPctDoPagamento(snapshot)));
   return { ...l, reembolsosCentavos: reembolsos, liquidoCentavos: antes - reembolsos };
 }
 
 /* ---------- Stripe Connect (modelo de 21/11/2026) ------------------ */
 /*                                                                     */
 /* Cobrança na conta da PLATAFORMA no ato da marcação (regra 1). Nada  */
-/* é creditado ao médico no pagamento. A transferência (90% menos a    */
+/* é creditado ao médico no pagamento. A transferência (85% menos a    */
 /* taxa real do cartão) nasce no desfecho "realizada" — ver            */
 /* TransferenciaMedico e transferencia-medico.ts. Multa ≤ 24 h: a      */
 /* metade do médico é transferida quando a multa é aplicada, e a taxa  */
@@ -177,18 +228,18 @@ export type CobrancaConnect =
 
 /**
  * Ponto ÚNICO do `application_fee_amount` (centavos) de uma cobrança com
- * destino na conta do médico: 10% da consulta/renovação (COMISSAO_APP_PCT)
+ * destino na conta do médico: 15% da consulta/renovação (COMISSAO_APP_PCT)
  * ou a parte do app na multa (50%). Nada da taxa do gateway entra aqui.
  */
-export function taxaPlataformaConnectCentavos(c: CobrancaConnect): number {
+export function taxaPlataformaConnectCentavos(c: CobrancaConnect, snapshot?: SnapshotComissaoBion): number {
   if (c.tipo === "multa") return divisaoDaMulta(Math.max(0, c.multaCentavos)).appCentavos;
-  return pct(Math.max(0, c.valorCentavos), COMISSAO_APP_PCT);
+  return pct(Math.max(0, c.valorCentavos), comissaoPctDoPagamento(snapshot));
 }
 
 /**
  * Grava a taxa real do gateway (Stripe `balance_transaction.fee`) no
  * Pagamento, já validada (inteiro ≥ 0, limitada ao valor). A transferência
- * ao médico (TransferenciaMedico) desconta essa taxa dos 90% dele; no
+ * ao médico (TransferenciaMedico) desconta essa taxa dos 85% dele; no
  * reembolso a taxa NÃO é devolvida (regra 6 de 21/11; o #137 saiu).
  * null = o Stripe ainda não liquidou; não sobrescreve um valor já gravado.
  */
@@ -502,6 +553,7 @@ export async function blocoFinanceiroDesfecho(consultaId: string) {
         select: {
           status: true,
           stripeTaxaCentavos: true,
+          ...SELECT_SNAPSHOT_COMISSAO,
           transferencias: {
             where: { tipo: "consulta" },
             select: { status: true, liquidoCentavos: true, descontoChargebackCentavos: true, enviadaEm: true },
@@ -517,7 +569,7 @@ export async function blocoFinanceiroDesfecho(consultaId: string) {
     },
   });
   const bruto = reaisParaCentavos(c?.valor ?? 0);
-  const { brutoCentavos, comissaoCentavos, taxaCentavos } = liquidoDaConsulta(bruto, c?.pagamento?.stripeTaxaCentavos ?? null);
+  const { brutoCentavos, comissaoCentavos, taxaCentavos } = liquidoDaConsulta(bruto, c?.pagamento?.stripeTaxaCentavos ?? null, c?.pagamento);
   const antes = brutoCentavos - comissaoCentavos - taxaCentavos;
   const t = c?.pagamento?.transferencias?.[0] ?? null;
   const r = c?.pagamento?.reembolsos?.[0] ?? null;
@@ -938,7 +990,7 @@ async function estornarDescontosAntesDeRemover(tx: Prisma.TransactionClient, whe
 }
 
 /**
- * Transferência da consulta REALIZADA (regra 2): 90% menos a taxa real do
+ * Transferência da consulta REALIZADA (regra 2): 85% menos a taxa real do
  * cartão. Só com status "concluida" e pagamento confirmado.
  */
 export async function criarTransferenciaConsultaSeDevido(tx: Prisma.TransactionClient, consultaId: string) {
@@ -951,13 +1003,13 @@ export async function criarTransferenciaConsultaSeDevido(tx: Prisma.TransactionC
       pago: true,
       valor: true,
       medicoId: true,
-      pagamento: { select: { id: true, status: true, stripeTaxaCentavos: true } },
+      pagamento: { select: { id: true, status: true, stripeTaxaCentavos: true, ...SELECT_SNAPSHOT_COMISSAO } },
     },
   });
   if (!c || c.status !== "concluida" || !c.pago || !c.pagamento || c.pagamento.status !== "confirmado") return null;
   const existente = await tx.transferenciaMedico.findUnique({ where: { consultaId } });
   if (existente) return existente;
-  const v = liquidoDaConsulta(reaisParaCentavos(c.valor), c.pagamento.stripeTaxaCentavos);
+  const v = liquidoDaConsulta(reaisParaCentavos(c.valor), c.pagamento.stripeTaxaCentavos, c.pagamento);
   return tx.transferenciaMedico
     .create({
       data: {
@@ -1472,7 +1524,7 @@ export async function conferirHorarioNaTransacao(
 /*    (corrigidoEm, corrigidoPorId, motivoCorrecao) e deixa de valer;    */
 /*  - o desfecho novo é gravado com por = "admin";                       */
 /*  - modelo 21/11: o que o médico passa a receber vira TransferenciaMedico */
-/*    no desfecho "realizada" (90% menos a taxa); o que ele deixa de receber */
+/*    no desfecho "realizada" (85% menos a taxa); o que ele deixa de receber */
 /*    remove a transferência pendente (já enviada fica para conciliação);   */
 /*    repasse fechado/pago é LEGADO e não reabre;                          */
 /*  - reembolso pendente (em_analise/solicitado) é encerrado (status     */
@@ -1502,7 +1554,7 @@ export type EstadoCorrecao = {
   };
   /** Todos os eventos da consulta (para saber se algo aconteceu depois do desfecho). */
   eventos: { id: string; tipo: string; motivo: string; por: string; em: Date; dataAnterior: Date; corrigidoEm: Date | null }[];
-  pagamento: { id: string; status: string } | null;
+  pagamento: { id: string; status: string; comissaoBionPct?: number | null; comissaoBionCentavos?: number | null } | null;
   reembolsos: { id: string; status: string; origem: string; valorCentavos: number }[];
   /** Repasse em que a consulta já entrou (item "consulta"), se houver. */
   repasse: { id: string; competencia: string; status: string } | null;
@@ -1521,7 +1573,7 @@ export type PlanoCorrecao = {
     efeito: EfeitoDinheiro;
     pagoConfirmado: boolean;
     valorCentavos: number;
-    /** Parte do médico (valor − 10%), o que entra ou sai do repasse. */
+    /** Parte do médico (valor − 15%), o que entra ou sai do repasse. */
     liquidoMedicoCentavos: number;
     medicoRecebiaAntes: boolean;
     medicoRecebeDepois: boolean;
@@ -1606,7 +1658,7 @@ export function planejarCorrecaoDesfecho(e: EstadoCorrecao, novo: Desfecho, agor
 
   const pagoConfirmado = c.pago && e.pagamento?.status === "confirmado";
   const valorCentavos = reaisParaCentavos(c.valor);
-  const liquido = liquidoDaConsulta(valorCentavos, 0).liquidoCentavos;
+  const liquido = liquidoDaConsulta(valorCentavos, 0, e.pagamento).liquidoCentavos;
   const antes = medicoRecebe(atual);
   const depois = medicoRecebe(novo);
   const rep = e.repasse;
@@ -1624,8 +1676,8 @@ export function planejarCorrecaoDesfecho(e: EstadoCorrecao, novo: Desfecho, agor
     efeito = antes ? "nenhum" : "entra_no_proximo_repasse";
     efeitos.push(
       antes
-        ? `O médico continua recebendo ${brlCentavos(liquido)} na transferência após a consulta (90% menos a taxa do cartão).`
-        : `O médico passa a receber ${brlCentavos(liquido)}: a transferência é criada no desfecho "realizada" (90% menos a taxa do cartão).`,
+        ? `O médico continua recebendo ${brlCentavos(liquido)} na transferência após a consulta (85% menos a taxa do cartão).`
+        : `O médico passa a receber ${brlCentavos(liquido)}: a transferência é criada no desfecho "realizada" (85% menos a taxa do cartão).`,
     );
   } else if (rep) {
     efeito = "desconto_se_reembolso";
@@ -1705,7 +1757,7 @@ export async function carregarEstadoCorrecao(c: ClienteLeitura, consultaId: stri
         orderBy: { em: "asc" },
       },
       pagamento: {
-        select: { id: true, status: true, reembolsos: { select: { id: true, status: true, origem: true, valorCentavos: true } } },
+        select: { id: true, status: true, ...SELECT_SNAPSHOT_COMISSAO, reembolsos: { select: { id: true, status: true, origem: true, valorCentavos: true } } },
       },
       repasseItens: {
         where: { tipo: "consulta" },
@@ -1793,7 +1845,7 @@ export function textosNotificacaoCorrecao(
       : `A administração registrou a ${consulta} como ${ROTULO_DESFECHO_MEDICO[plano.novo]}.`;
     const efeito =
       d.efeito === "entra_no_proximo_repasse"
-        ? `Os ${valor} desta consulta serão transferidos à sua conta Stripe (90% menos a taxa do cartão).`
+        ? `Os ${valor} desta consulta serão transferidos à sua conta Stripe (85% menos a taxa do cartão).`
         : d.efeito === "sai_do_repasse"
           ? `Os ${valor} desta consulta não serão mais transferidos: a transferência pendente é removida.`
           : `O repasse de ${diaBr(d.repasse?.competencia ?? "")} não muda. Se o paciente escolher o reembolso integral, ${valor} serão descontados do seu próximo repasse.`;

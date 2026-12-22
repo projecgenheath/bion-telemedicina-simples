@@ -116,15 +116,15 @@ async function main() {
   await db.reembolso.create({ data: { pagamentoId: pCanc.id, valorCentavos: 10000, multaCentavos: 10000, motivo: "pedido_paciente", status: "aprovado", solicitadoPor: pac.id, criadoEm: sp(D, "12:00") } });
 
   const previa = await previaDoDia(med.id, sp(D, "23:30"));
-  verifica(previa.itens.length === 3 && previa.totais.liquidoCentavos === 18000 + 5000 + 5000,
-    "prévia às 23:30: consulta (180) + multa de remarcação (50) + multa de cancelamento (50)", previa.totais);
+  verifica(previa.itens.length === 3 && previa.totais.liquidoCentavos === 17000 + 5000 + 5000,
+    "prévia às 23:30: consulta (170) + multa de remarcação (50) + multa de cancelamento (50)", previa.totais);
 
   const cron = await fecharRepasse(D, { agora: sp(D, "23:30") });
   const r = cron.resultados.find((x) => x.medicoId === med.id)!;
-  verifica(r.situacao === "fechado" && "itens" in r && r.itens === 3 && r.liquidoCentavos === 28000, "cron das 23:30 fecha o dia 10 com 3 itens", r);
+  verifica(r.situacao === "fechado" && "itens" in r && r.itens === 3 && r.liquidoCentavos === 27000, "cron das 23:30 fecha o dia 10 com 3 itens", r);
   verifica(cron.resultados.find((x) => x.medicoId === med2.id)?.situacao === "sem_itens", "médico sem nada: não cria repasse");
   const rep10 = await db.repasse.findUnique({ where: { medicoId_competencia: { medicoId: med.id, competencia: D } }, include: { itens: true } });
-  verifica(rep10?.comissaoCentavos === 2000 && rep10?.brutoCentavos === 20000 && rep10.multasCentavos === 10000, "totais do repasse batem com a fórmula", rep10);
+  verifica(rep10?.comissaoCentavos === 3000 && rep10?.brutoCentavos === 20000 && rep10.multasCentavos === 10000, "totais do repasse batem com a fórmula", rep10);
   verifica(!rep10?.itens.some((i) => i.consultaId === semPag.id), "consulta pago=true sem Pagamento confirmado não entra");
   verifica(rep10?.itens.every((i) => i.criadoEm.getTime() === sp(D, "23:30").getTime()), "itens gravados com criadoEm = corte");
   verifica(!rep10?.itens.some((i) => i.consultaId === c00.id), "consulta das 00:00 do dia 11 não entra no dia 10");
@@ -150,19 +150,19 @@ async function main() {
   await db.reembolso.create({
     data: { pagamentoId: pc1!.id, valorCentavos: 20000, motivo: "falta_paciente", status: "aprovado", origem: "manual", justificativa: "Tive um imprevisto.", solicitadoPor: pac.id, criadoEm: sp("2030-03-12", "08:00"), decididoEm: sp("2030-03-12", "09:00"), decididoPor: adm.id },
   });
-  // dia 12: só uma consulta de 100 (líquido 90) → desconto de 180 aplica 90 e sobram 90
+  // dia 12: só uma consulta de 100 (líquido 85) → desconto de 180 aplica 85 e sobram 95
   await consultaPaga(med.id, pac.id, sp("2030-03-12", "11:00"), 100);
   const previa12 = await previaDoDia(med.id, sp("2030-03-12", "23:30"));
-  verifica(previa12.totais.ajustesCentavos === 9000 && previa12.totais.liquidoCentavos === 0 && previa12.ajustesPendentesRestantesCentavos === 9000,
-    "prévia do dia 12 já desconta 90 e mostra os 90 que sobram", { t: previa12.totais, resto: previa12.ajustesPendentesRestantesCentavos });
+  verifica(previa12.totais.ajustesCentavos === 8500 && previa12.totais.liquidoCentavos === 0 && previa12.ajustesPendentesRestantesCentavos === 8500,
+    "prévia do dia 12 já desconta 85 e mostra os 85 que sobram", { t: previa12.totais, resto: previa12.ajustesPendentesRestantesCentavos });
   const f12 = await fecharRepasseDoMedico(med.id, "2030-03-12", sp("2030-03-12", "23:30"));
   const rep12 = await db.repasse.findUnique({ where: { id: f12.repasseId! } });
   const ajustes = await db.repasseAjuste.findMany({ orderBy: { criadoEm: "asc" } });
   const aj = ajustes.find((a) => a.motivo === "reembolso");
   const saldo = ajustes.find((a) => a.motivo === "saldo_anterior");
-  verifica(aj?.valorCentavos === 18000 && aj.valorAplicadoCentavos === 9000 && aj.repasseId === rep12?.id, "reembolso integral vira desconto de 180 (90%), 90 aplicados", aj);
-  verifica(saldo?.valorCentavos === 9000 && saldo.repasseId === null && saldo.consultaId === c1.id, "sobra de 90 fica pendente para o próximo repasse", saldo);
-  verifica(rep12?.liquidoCentavos === 0 && rep12.ajustesCentavos === 9000, "repasse do dia 12 fecha em 0", rep12);
+  verifica(aj?.valorCentavos === 17000 && aj.valorAplicadoCentavos === 8500 && aj.repasseId === rep12?.id, "reembolso integral vira desconto de 170 (85%), 85 aplicados", aj);
+  verifica(saldo?.valorCentavos === 8500 && saldo.repasseId === null && saldo.consultaId === c1.id, "sobra de 85 fica pendente para o próximo repasse", saldo);
+  verifica(rep12?.liquidoCentavos === 0 && rep12.ajustesCentavos === 8500, "repasse do dia 12 fecha em 0", rep12);
   const f12b = await fecharRepasseDoMedico(med.id, "2030-03-13", sp("2030-03-13", "23:30"));
   verifica(f12b.situacao === "sem_itens" && (await db.repasseAjuste.count({ where: { motivo: "reembolso" } })) === 1,
     "sem itens no dia 13: nada fecha e o reembolso não vira desconto de novo");
@@ -183,11 +183,11 @@ async function main() {
   });
   const f15 = await fecharRepasseDoMedico(med2.id, "2030-03-15", sp("2030-03-15", "23:30"));
   const it15 = await db.repasseItem.findFirst({ where: { repasseId: f15.repasseId! } });
-  verifica(it15?.reembolsosCentavos === 0 && it15.liquidoCentavos === 9000, "reembolso decidido depois do corte não entra no item", it15);
+  verifica(it15?.reembolsosCentavos === 0 && it15.liquidoCentavos === 8500, "reembolso decidido depois do corte não entra no item", it15);
   await consultaPaga(med2.id, pac.id, sp("2030-03-16", "10:00"), 100);
   const f16 = await fecharRepasseDoMedico(med2.id, "2030-03-16", sp("2030-03-16", "23:30"));
   const aj15 = await db.repasseAjuste.findMany({ where: { medicoId: med2.id, motivo: "reembolso" } });
-  verifica(aj15.length === 1 && aj15[0].valorCentavos === 4500 && aj15[0].repasseId === f16.repasseId, "esse reembolso vira um único ajuste de 45 no dia seguinte", aj15);
+  verifica(aj15.length === 1 && aj15[0].valorCentavos === 4250 && aj15[0].repasseId === f16.repasseId, "esse reembolso vira um único ajuste de 42,50 no dia seguinte", aj15);
 
   /* ---------- Desfecho: consulta sem desfecho fica fora do fechamento ---------- */
   // Médico novo, dias 2030-04-0x. "Sem desfecho" = status confirmada/em_espera/
@@ -218,7 +218,7 @@ async function main() {
     "listarConsultasSemDesfecho: confirmada, em_espera, falta corrigida e remarcada depois de falha antiga", semD.map((x) => x.id));
   const statusAntes = await db.consulta.findMany({ where: { medicoId: med3.id }, select: { id: true, status: true }, orderBy: { id: "asc" } });
   const fD = await fecharRepasseDoMedico(med3.id, DD, sp(DD, "23:30"));
-  verifica(fD.situacao === "fechado" && fD.itens === 2 && fD.liquidoCentavos === 18000, "fechamento das 23:30 leva só as 2 com desfecho (2 × 90)", fD);
+  verifica(fD.situacao === "fechado" && fD.itens === 2 && fD.liquidoCentavos === 17000, "fechamento das 23:30 leva só as 2 com desfecho (2 × 85)", fD);
   const statusDepois = await db.consulta.findMany({ where: { medicoId: med3.id }, select: { id: true, status: true }, orderBy: { id: "asc" } });
   verifica(JSON.stringify(statusAntes) === JSON.stringify(statusDepois), "o fechamento não muda o status de nenhuma consulta");
   verifica((await db.eventoConsulta.count({ where: { consulta: { medicoId: med3.id } } })) === 4, "o fechamento não grava evento (não roda presença)");
