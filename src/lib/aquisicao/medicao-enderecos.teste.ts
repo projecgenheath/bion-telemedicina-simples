@@ -4,7 +4,7 @@
  * fora da URL de /entrar antes do pixel.
  * Rodar: bun test ./src/lib/aquisicao/medicao-enderecos.teste.ts
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { ROTAS_SEM_MEDICAO, rotaDeCaptacao } from "./rotas-medidas";
 import { urlSemParametros } from "./google-logica";
 import { CHAVE_PERFIL, CHAVE_VOLTAR, SCRIPT_PARAMETROS_ENTRADA } from "./parametros-entrada";
@@ -28,6 +28,32 @@ for (const r of ["/p/demomedico000000000000001", "/p/demomedico000000000000001/a
 igual("/p esta na lista sem medicao", (ROTAS_SEM_MEDICAO as readonly string[]).includes("/p"), true);
 for (const r of ["/", "/consulta-video", "/entrar", "/entrar/completar"]) igual(`${r} mede`, rotaDeCaptacao(r), true);
 igual("rota parecida /paciente nao mede", rotaDeCaptacao("/paciente"), false);
+
+// 1b. /c/* (paciente sem conta, dado de saúde): zero pixel e zero analytics
+for (const r of ["/c", "/c/abc", "/c/abc?pagamento=sucesso", "/c/abc?fbclid=1&gclid=2", "/c/abc/"]) {
+  igual(r + " nao mede", rotaDeCaptacao(r), false);
+}
+igual("/c esta na lista sem medicao", (ROTAS_SEM_MEDICAO as readonly string[]).includes("/c"), true);
+const rastreamento = ler("src/components/bion/rastreamento/Rastreamento.tsx");
+igual("Rastreamento so monta em rota de captacao", rastreamento.includes("rotaDeCaptacao("), true);
+const arquivosLink = [
+  "src/app/c/[token]/page.tsx",
+  ...readdirSync("src/components/bion/acesso-paciente").map((f) => "src/components/bion/acesso-paciente/" + f),
+];
+for (const f of arquivosLink) {
+  igual(f + " sem rastreamento", /fbq|gtag|dataLayer|googletagmanager|facebook|rastreamento|aquisicao|analytics/i.test(ler(f)), false);
+}
+const { default: configNext } = await import("../../../next.config");
+const regras = (await configNext.headers?.()) ?? [];
+for (const origem of ["/c/:path*", "/api/c/:path*"]) {
+  const i = regras.findIndex((x) => x.source === origem);
+  const h = new Map((regras[i]?.headers ?? []).map((x) => [x.key, x.value]));
+  igual(origem + " vem depois da regra geral", i > 0, true);
+  igual(origem + " no-store", h.get("Cache-Control"), "no-store");
+  igual(origem + " no-referrer", h.get("Referrer-Policy"), "no-referrer");
+  igual(origem + " noindex", h.get("X-Robots-Tag"), "noindex, nofollow");
+  igual(origem + " CSP sem rastreador", /facebook|google|doubleclick|stripe/i.test(h.get("Content-Security-Policy") ?? "facebook"), false);
+}
 
 // 2. Google sem parâmetros
 igual("url sem query", urlSemParametros("https://bion.app/entrar?cadastro=1&voltar=%2Fp%2Fabc%2Fagendar"), "https://bion.app/entrar");

@@ -50,6 +50,35 @@ const cabecalhosSeguranca = [
   },
 ];
 
+/**
+ * /c/* (paciente sem conta): dado de saúde aberto por link. CSP própria, sem
+ * Meta, Google, analytics nem Stripe: mesmo que um pixel fosse montado por
+ * engano, o navegador bloquearia. Só entra o Turnstile da Cloudflare.
+ */
+const cabecalhosAcessoPaciente = [
+  { key: "Cache-Control", value: "no-store" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  {
+    key: "Content-Security-Policy",
+    value: [
+      "default-src 'self'",
+      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"} https://challenges.cloudflare.com`,
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "media-src 'self' blob:",
+      "font-src 'self' data:",
+      "connect-src 'self' https://challenges.cloudflare.com",
+      "frame-src https://challenges.cloudflare.com",
+      "worker-src 'self' blob:",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "object-src 'none'",
+    ].join("; "),
+  },
+];
+
 const nextConfig: NextConfig = {
   output: "standalone",
   async headers() {
@@ -67,6 +96,9 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "public, max-age=3600" },
         ],
       },
+      // Depois da regra geral: para a mesma chave, vale a última.
+      { source: "/c/:path*", headers: cabecalhosAcessoPaciente },
+      { source: "/api/c/:path*", headers: cabecalhosAcessoPaciente },
       // Verificação pública de documentos: fora de buscadores.
       {
         source: "/verificar/:path*",

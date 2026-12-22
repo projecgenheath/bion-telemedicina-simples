@@ -1,5 +1,5 @@
 import "server-only";
-import { cifrarIdentificacao, hashCpf } from "@/lib/server/cofre";
+import { cifrarIdentificacao, decifrarIdentificacao, hashCpf } from "@/lib/server/cofre";
 
 /**
  * Captadores (PR 4) — proteção do CPF do paciente sem conta (PacienteSemConta).
@@ -30,4 +30,13 @@ export function protegerCpfPacienteSemConta(dados: {
     dataNascimento: dados.dataNascimento,
   });
   return { cpfCifrado, cpfHash, cpfUltimos4: dados.cpfDigitos.slice(-4) };
+}
+
+/** CPF do paciente sem conta, só para a via impressa da receita/atestado dele. null se não der para ler. */
+export function cpfDoPacienteSemConta(cpfCifrado: string): string | null {
+  try {
+    return decifrarIdentificacao(AAD_PACIENTE_SEM_CONTA, cpfCifrado).cpf || null;
+  } catch {
+    return null;
+  }
 }

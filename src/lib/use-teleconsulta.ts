@@ -26,8 +26,11 @@ export type { Qualidade, ForaDaJanela } from "@/lib/teleconsulta-logica";
  * responde 401/402/403 — o polling PAROU e a tela deve mostrar a orientação.
  * `conexaoInstavel`: 3+ falhas seguidas do polling (5xx/rede); a tela avisa
  * e a classe segue tentando (a próxima resposta boa limpa o aviso).
+ *
+ * `baseApi`: prefixo de /sala e /ice (padrão /api/telemedicina/<id>); o
+ * paciente do link usa /api/c/<token>.
  */
-export function useTeleconsulta(consultaId: string | undefined) {
+export function useTeleconsulta(consultaId: string | undefined, baseApi?: string) {
   const [estado, setEstado] = useState<EstadoChamada>(ESTADO_INICIAL);
   const streamLocalRef = useRef<MediaStream | null>(null);
   const streamRemotoRef = useRef<MediaStream | null>(null);
@@ -35,7 +38,7 @@ export function useTeleconsulta(consultaId: string | undefined) {
 
   useEffect(() => {
     if (!consultaId) return;
-    const chamada = new ChamadaTeleconsulta(consultaId, streamLocalRef, streamRemotoRef, setEstado);
+    const chamada = new ChamadaTeleconsulta(consultaId, streamLocalRef, streamRemotoRef, setEstado, baseApi);
     chamadaRef.current = chamada;
     // O primeiro aviso da instância nova já traz o estado completo (ESTADO_INICIAL + mudanças).
     chamada.iniciar();
@@ -43,7 +46,7 @@ export function useTeleconsulta(consultaId: string | undefined) {
       chamada.destruir();
       if (chamadaRef.current === chamada) chamadaRef.current = null;
     };
-  }, [consultaId]);
+  }, [consultaId, baseApi]);
 
   const toggleMic = useCallback(() => chamadaRef.current?.toggleMic(), []);
   const toggleCam = useCallback(() => chamadaRef.current?.toggleCam(), []);
