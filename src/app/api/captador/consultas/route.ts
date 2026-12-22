@@ -331,7 +331,8 @@ export async function POST(req: NextRequest) {
           especialidade: perfilMedico.especialidade,
           dataInicio,
           valor: perfilMedico.valor,
-          origem: "captador",
+          // Sem `origem`: o CHECK "Consulta_origem_check" só aceita b2c/clinica.
+          // A consulta do captador é identificada por captadorId.
           cobranca: "stripe",
           agendadoPorUserId: usuario.id,
           status: "em_espera",
