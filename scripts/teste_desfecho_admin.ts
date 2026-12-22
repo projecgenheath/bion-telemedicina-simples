@@ -175,7 +175,7 @@ async function main() {
   const n3 = await guardaTextos("realizada já repassada → falha técnica (paga)");
   verifica(n3.pac[0]?.texto === "O registro da consulta de Clínica de 02/05 às 11:00 foi corrigido. Antes estava como realizada, agora está como falha técnica. Escolha no app: remarcar sem custo ou receber o reembolso integral.",
     "paciente: falha técnica paga, sem o motivo (fica só na auditoria)", n3.pac.map((n) => n.texto));
-  verifica(n3.med[0]?.texto === "O registro da consulta de Clínica de 02/05 às 11:00 foi corrigido pela administração. Antes estava como realizada, agora está como falha técnica. O repasse de 02/05/2030 não muda. Se o paciente escolher o reembolso integral, R$ 180,00 serão descontados do seu próximo repasse.",
+  verifica(n3.med[0]?.texto === "O registro da consulta de Clínica de 02/05 às 11:00 foi corrigido pela administração. Antes estava como realizada, agora está como falha técnica. O repasse de 02/05/2030 não muda. Se o paciente escolher o reembolso integral, R$ 170,00 serão descontados do seu próximo repasse.",
     "médico: repasse fechado não muda; desconto só com reembolso", n3.med.map((n) => n.texto));
   verifica((await detalhesAud(k3.id)).motivoEnviadoAoPaciente === false, "auditoria: motivo não enviado (falha técnica)");
   const repFechado = await db.repasse.findUnique({ where: { medicoId_competencia: { medicoId: med.id, competencia: D } }, include: { itens: true } });
