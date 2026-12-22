@@ -57,7 +57,7 @@ export function CadastroEmAnalise({ status, nome }: { status: string; nome: stri
             type="button"
             onClick={async () => {
               await sair();
-              router.replace("/entrar");
+              router.replace("/entrar?acesso=conta");
             }}
           >
             Sair da conta

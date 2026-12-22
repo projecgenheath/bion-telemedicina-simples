@@ -50,6 +50,12 @@
 .bac-titulo b { font-weight: 500; }
 .bac-sub { font-size: 14px; line-height: 1.5; color: var(--bp2-texto-2); }
 
+/* abas do login */
+.bac-abas { display: grid; grid-template-columns: 1fr 1.35fr; gap: 0.25rem; padding-inline: 0.25rem; padding-block: 0.25rem; border-radius: 1.1rem; background: var(--bac-etapa); }
+.bac-aba { min-height: 2.75rem; padding-inline: 0.5rem; border-radius: 0.9rem; font-size: 13px; font-weight: 500; line-height: 1.25; color: var(--bp2-texto-2); }
+.bac-aba[aria-pressed="true"] { background: var(--bp2-cartao); color: var(--bp2-texto); box-shadow: var(--bp2-sombra); }
+.bac-aba:focus-visible { outline: 2px solid var(--bac-campo-foco); outline-offset: 2px; }
+
 /* cartão */
 .bac-cartao { background: var(--bp2-cartao); border-radius: 1.5rem; box-shadow: var(--bp2-sombra); border: 1px solid var(--bp2-borda); padding-inline: 1.1rem; padding-block: 1.25rem; }
 

@@ -34,10 +34,21 @@ for (const r of ["/c", "/c/abc", "/c/abc?pagamento=sucesso", "/c/abc?fbclid=1&gc
   igual(r + " nao mede", rotaDeCaptacao(r), false);
 }
 igual("/c esta na lista sem medicao", (ROTAS_SEM_MEDICAO as readonly string[]).includes("/c"), true);
+// 1c. /meu-acesso (portal do paciente por CPF): idem
+for (const r of ["/meu-acesso", "/meu-acesso/", "/meu-acesso?pagamento=sucesso&consulta=c1", "/meu-acesso?gclid=1"]) {
+  igual(r + " nao mede", rotaDeCaptacao(r), false);
+}
+igual("/meu-acesso esta na lista sem medicao", (ROTAS_SEM_MEDICAO as readonly string[]).includes("/meu-acesso"), true);
+// Sair de /entrar por navegação interna levaria o pixel já carregado para o portal.
+const aba = ler("src/components/bion/acesso/AbaPaciente.tsx");
+igual("login do paciente abre pagina inteira", /window\.location\.assign\(ROTA_PORTAL\)/.test(aba) && /window\.location\.replace\(ROTA_PORTAL\)/.test(aba), true);
+igual("login do paciente sem navegacao interna nem evento", /useRouter|next\/link|dispararMeta|dispararGoogle|aquisicao/.test(aba), false);
+
 const rastreamento = ler("src/components/bion/rastreamento/Rastreamento.tsx");
 igual("Rastreamento so monta em rota de captacao", rastreamento.includes("rotaDeCaptacao("), true);
 const arquivosLink = [
   "src/app/c/[token]/page.tsx",
+  "src/app/meu-acesso/page.tsx",
   ...readdirSync("src/components/bion/acesso-paciente").map((f) => "src/components/bion/acesso-paciente/" + f),
 ];
 for (const f of arquivosLink) {
@@ -45,7 +56,7 @@ for (const f of arquivosLink) {
 }
 const { default: configNext } = await import("../../../next.config");
 const regras = (await configNext.headers?.()) ?? [];
-for (const origem of ["/c/:path*", "/api/c/:path*"]) {
+for (const origem of ["/c/:path*", "/api/c/:path*", "/meu-acesso/:path*", "/api/paciente-cpf/:path*"]) {
   const i = regras.findIndex((x) => x.source === origem);
   const h = new Map((regras[i]?.headers ?? []).map((x) => [x.key, x.value]));
   igual(origem + " vem depois da regra geral", i > 0, true);
