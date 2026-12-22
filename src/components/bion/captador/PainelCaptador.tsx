@@ -10,10 +10,10 @@ import {
   LogOut,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { useBion } from "@/lib/bion-store";
 import { Logo, TelaCarregando } from "@/components/bion/brand";
+import { AgendaCaptador } from "@/components/bion/captador/AgendaCaptador";
 import {
   ehTipoChavePixCaptador,
   ROTULOS_TIPO_PIX_CAPTADOR,
@@ -96,7 +96,7 @@ export function PainelCaptador() {
   return (
     <div className="min-h-svh bg-background flex flex-col">
       <header className="sticky top-0 z-20 border-b border-border bg-card/85 backdrop-blur">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <Logo />
             <span className="hidden sm:inline-flex items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
@@ -125,7 +125,7 @@ export function PainelCaptador() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 space-y-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 space-y-6">
         {erro && !perfil ? (
           <div
             role="alert"
@@ -289,21 +289,8 @@ export function PainelCaptador() {
               </div>
             </section>
 
-            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-sm flex items-start gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <Sparkles className="h-5 w-5" aria-hidden />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-base font-bold">
-                  Agendamento de pacientes e comissões em breve
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Seu cadastro já está aprovado e pronto. O módulo exclusivo de agendamento de
-                  pacientes, carteira de 12 meses e acompanhamento de comissões entra na próxima
-                  atualização da plataforma.
-                </p>
-              </div>
-            </section>
+            {/* PR 4: painel completo (novo agendamento + meus agendamentos) do captador aprovado */}
+            <AgendaCaptador />
           </div>
         ) : null}
       </main>

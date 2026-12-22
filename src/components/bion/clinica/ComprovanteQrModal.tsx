@@ -21,9 +21,12 @@ function formatarValidade(iso: string): string {
 export function ComprovanteQrModal({
   comprovante,
   onFechar,
+  emissorRevogacao = "clínica",
 }: {
   comprovante: ComprovanteConsultaDTO;
   onFechar: () => void;
+  /** Texto de quem pode revogar o acesso (padrão "clínica"; o captador passa o seu). */
+  emissorRevogacao?: string;
 }) {
   const [formato, setFormato] = useState<FormatoPapel>("A5");
   const [copiado, setCopiado] = useState(false);
@@ -178,7 +181,7 @@ export function ComprovanteQrModal({
                   Validade do acesso
                 </dt>
                 <dd className="font-medium text-neutral-700 tabular-nums">
-                  Válido até {formatarValidade(comprovante.expiraEm)} (sujeito a revogação pela clínica)
+                  Válido até {formatarValidade(comprovante.expiraEm)} (sujeito a revogação pela {emissorRevogacao})
                 </dd>
               </div>
             </dl>
