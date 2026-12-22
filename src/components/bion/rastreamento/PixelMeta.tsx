@@ -4,9 +4,9 @@
  * Pixel da Meta (navegador).
  *
  * - Só carrega com NEXT_PUBLIC_META_PIXEL_ID válido E consentimento aceito.
- * - PageView a cada troca de página pública (landing/perfil/entrar).
- * - Eventos do funil chegam por `dispararMeta` (Lead, CompleteRegistration,
- *   InitiateCheckout, Purchase) e nunca levam dado de saúde.
+ * - PageView a cada troca de página pública (início e consulta por vídeo).
+ * - Eventos do funil chegam por `dispararMeta` e nunca levam dado de saúde.
+ *   Login e cadastro (/entrar) não disparam nada.
  * - O Purchase do navegador usa o mesmo event_id do servidor; a Meta conta
  *   uma vez só.
  */

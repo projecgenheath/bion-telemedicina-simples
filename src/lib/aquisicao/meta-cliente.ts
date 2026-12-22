@@ -17,15 +17,6 @@ export type DetalheEventoMeta = {
   eventId?: string;
 };
 
-/** Id estável o suficiente para casar navegador e servidor no mesmo evento. */
-export function idEventoMeta(prefixo: string): string {
-  const aleatorio =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
-      : Math.random().toString(36).slice(2, 12);
-  return `${prefixo}_${Date.now()}_${aleatorio}`.slice(0, 80);
-}
-
 export function dispararMeta(nome: NomeEventoMeta, dados?: Record<string, unknown>, eventId?: string): void {
   if (typeof window === "undefined") return;
   const detalhe: DetalheEventoMeta = { nome, ...(dados ? { dados } : {}), ...(eventId ? { eventId } : {}) };

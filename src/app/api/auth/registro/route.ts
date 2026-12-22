@@ -25,18 +25,16 @@ import { cpfEmUsoPorOutroPaciente } from "@/lib/server/cpf-paciente";
 import { validarAceiteTermos } from "@/lib/aceite-termos";
 import { auditarAceiteCadastro, type LinhasAceite } from "@/lib/server/aceite-termos";
 import { lerOrigemDoCorpo, registrarOrigemAquisicao } from "@/lib/server/aquisicao";
-import { enviarCadastroMeta } from "@/lib/server/meta-conversoes";
 
 /**
- * Guarda a origem (só com consentimento) e avisa a Meta pelo servidor.
+ * Guarda a origem (só com consentimento), só no nosso banco. O cadastro é
+ * feito em /entrar, que não tem medição: nada é enviado à Meta aqui.
  * Qualquer falha aqui é registro de anúncio: nunca derruba o cadastro.
  */
 async function registrarRastreamentoDoCadastro(
-  usuario: { id: string; nome: string; email: string },
-  telefone: string | null,
+  usuario: { id: string },
   origem: ReturnType<typeof lerOrigemDoCorpo>,
-  consentimento: { aceito: boolean; versao: string | null | undefined; eventoId: string | null | undefined },
-  req: NextRequest,
+  consentimento: { aceito: boolean; versao: string | null | undefined },
 ): Promise<void> {
   if (!consentimento.aceito || !origem) return;
   try {
@@ -48,17 +46,6 @@ async function registrarRastreamentoDoCadastro(
   } catch (erro) {
     console.warn("[aquisicao] origem não gravada:", erro instanceof Error ? erro.message : erro);
   }
-  await enviarCadastroMeta({
-    usuarioId: usuario.id,
-    nome: usuario.nome,
-    email: usuario.email,
-    telefone,
-    eventId: consentimento.eventoId || null,
-    ip: obterIp(req),
-    userAgent: req.headers.get("user-agent"),
-    fbclid: origem.primeiro.fbclid,
-    fbclidEm: origem.primeiro.em,
-  });
 }
 
 export async function POST(req: NextRequest) {
@@ -78,7 +65,6 @@ export async function POST(req: NextRequest) {
       origem: bruto.origem,
       consentimentoMarketing: bruto.consentimentoMarketing === true,
       consentimentoVersao: textoDoCorpo(bruto.consentimentoVersao),
-      metaEventId: textoDoCorpo(bruto.metaEventId),
     };
     const origem = lerOrigemDoCorpo(body.origem);
 
@@ -212,14 +198,11 @@ export async function POST(req: NextRequest) {
       });
       await registrarRastreamentoDoCadastro(
         usuario,
-        dados.telefone ?? null,
         origem,
         {
           aceito: body.consentimentoMarketing,
           versao: body.consentimentoVersao ?? null,
-          eventoId: body.metaEventId ?? null,
         },
-        req,
       );
 
       // Se o projeto exige confirmação de e-mail, pode não haver sessão ainda
@@ -259,14 +242,11 @@ export async function POST(req: NextRequest) {
     });
     await registrarRastreamentoDoCadastro(
       usuario,
-      dados.telefone ?? null,
       origem,
       {
         aceito: body.consentimentoMarketing,
         versao: body.consentimentoVersao ?? null,
-        eventoId: body.metaEventId ?? null,
       },
-      req,
     );
     return ok(await carregarDados(usuario));
   } catch (erro) {

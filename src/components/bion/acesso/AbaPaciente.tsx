@@ -14,8 +14,7 @@ const INDISPONIVEL = "Acesso temporariamente indisponível. Tente novamente mais
  * Entrada do paciente: só CPF + data de nascimento. Sem e-mail, senha ou conta.
  *
  * A ida para o portal é sempre com carregamento de página inteira (nunca
- * router.push): /entrar é página de captação e pode ter medição de anúncios; o
- * portal tem de abrir num documento novo, sem nada dela e com a CSP própria.
+ * router.push): ele abre num documento novo, com a CSP própria.
  */
 export function AbaPaciente({ onUsarConta, onCadastro }: { onUsarConta: () => void; onCadastro: () => void }) {
   const [config, setConfig] = useState<Config | null>(null);

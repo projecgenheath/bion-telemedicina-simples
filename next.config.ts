@@ -80,6 +80,21 @@ const cabecalhosAcessoPaciente = [
   },
 ];
 
+/**
+ * /entrar (CPF e data de nascimento): a política geral sem Meta nem Google. O
+ * resto fica, porque o app abre a partir daqui sem trocar de documento.
+ */
+const RASTREADORES = /facebook|google|doubleclick/;
+const cabecalhosEntrar = cabecalhosSeguranca
+  .filter((h) => h.key === "Content-Security-Policy")
+  .map((h) => ({
+    key: h.key,
+    value: h.value
+      .split(";")
+      .map((diretiva) => diretiva.trim().split(/\s+/).filter((v) => !RASTREADORES.test(v)).join(" "))
+      .join("; "),
+  }));
+
 const nextConfig: NextConfig = {
   output: "standalone",
   async headers() {
@@ -102,6 +117,7 @@ const nextConfig: NextConfig = {
       { source: "/api/c/:path*", headers: cabecalhosAcessoPaciente },
       { source: "/meu-acesso/:path*", headers: cabecalhosAcessoPaciente },
       { source: "/api/paciente-cpf/:path*", headers: cabecalhosAcessoPaciente },
+      { source: "/entrar/:path*", headers: cabecalhosEntrar },
       // Verificação pública de documentos: fora de buscadores.
       {
         source: "/verificar/:path*",

@@ -3,8 +3,8 @@
  *
  * Por que existe uma fila: depois do Stripe (checkout embutido) o paciente vê a
  * confirmação em `/pagamento/sucesso`, que fica na área logada. Lá a Google tag
- * NÃO é montada (regra das páginas permitidas: só `/`, `/consulta-video` e
- * `/entrar`). Então a tela de sucesso só ANOTA a consulta paga, e a conversão
+ * NÃO é montada (regra das páginas permitidas: só `/` e `/consulta-video`).
+ * Então a tela de sucesso só ANOTA a consulta paga, e a conversão
  * sai na próxima página pública medida, com a tag já carregada depois do aceite.
  *
  * Regras do Jurídico (15/12/2026): a conversão leva SOMENTE `send_to` e

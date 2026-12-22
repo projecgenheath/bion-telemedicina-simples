@@ -217,7 +217,7 @@ export function TelaLogin({
   }
 
   return (
-    <MolduraAcesso onVoltar={noApp ? null : () => router.push("/")} rotuloVoltar="Voltar para a página inicial">
+    <MolduraAcesso onVoltar={noApp ? null : () => window.location.assign("/")} rotuloVoltar="Voltar para a página inicial">
       <div className="mt-2 flex flex-1 flex-col gap-5">
         <div className="bac-abas" role="group" aria-label="Como você quer entrar">
           {(
