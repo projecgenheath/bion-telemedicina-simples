@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CalendarClock, CheckCircle2, Download, FileText, Loader2, Video } from "lucide-react";
-import { aceiteTermosPayload, URL_POLITICA_PRIVACIDADE, URL_TERMOS_PACIENTE } from "@/lib/aceite-termos";
+import { aceiteTermosPayload, TEXTO_ACEITE_TERMOS, URL_POLITICA_PRIVACIDADE, URL_TERMOS_PACIENTE } from "@/lib/aceite-termos";
 import { JANELA_DOCUMENTOS_RECENTES_DIAS, TEXTO_ACEITE_TELECONSULTA, VERSAO_TELECONSULTA_LINK } from "@/lib/acesso-paciente-link";
 import type { Documento } from "@/lib/bion-store";
 import { BOTAO, chamarApi } from "./comum";
@@ -128,12 +128,35 @@ export function PainelConsulta({
   );
 }
 
+const PAGINAS: Record<string, string> = {
+  "Termos de Uso": URL_TERMOS_PACIENTE,
+  "Política de Privacidade": URL_POLITICA_PRIVACIDADE,
+};
+
+/** O texto do aceite sem mudar uma palavra, com os documentos abrindo em nova aba. */
+export function comLinks(texto: string): ReactNode[] {
+  return texto.split(/(Termos de Uso|Política de Privacidade)/).map((parte, i) =>
+    PAGINAS[parte] ? (
+      <a
+        key={i}
+        className="font-medium text-primary underline underline-offset-2"
+        href={PAGINAS[parte]}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {parte}
+      </a>
+    ) : (
+      parte
+    ),
+  );
+}
+
 function Aceite({ base, onAceitou }: { base: string; onAceitou: () => Promise<void> }) {
   const [termos, setTermos] = useState(false);
   const [video, setVideo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const link = "font-medium text-primary underline underline-offset-2";
   const caixa = "mt-0.5 size-5 shrink-0 accent-[var(--primary)]";
 
   async function aceitar() {
@@ -152,21 +175,11 @@ function Aceite({ base, onAceitou }: { base: string; onAceitou: () => Promise<vo
     <Cartao titulo="Antes de continuar">
       <label className="flex gap-3 text-sm text-foreground">
         <input type="checkbox" className={caixa} checked={termos} onChange={(e) => setTermos(e.target.checked)} />
-        <span>
-          Li e aceito os{" "}
-          <a className={link} href={URL_TERMOS_PACIENTE} target="_blank" rel="noopener noreferrer">
-            Termos de Uso
-          </a>{" "}
-          e a{" "}
-          <a className={link} href={URL_POLITICA_PRIVACIDADE} target="_blank" rel="noopener noreferrer">
-            Política de Privacidade
-          </a>
-          .
-        </span>
+        <span>{comLinks(`${TEXTO_ACEITE_TERMOS}.`)}</span>
       </label>
       <label className="flex gap-3 text-sm text-foreground">
         <input type="checkbox" className={caixa} checked={video} onChange={(e) => setVideo(e.target.checked)} />
-        <span>{TEXTO_ACEITE_TELECONSULTA}</span>
+        <span>{comLinks(TEXTO_ACEITE_TELECONSULTA)}</span>
       </label>
       <Erro>{erro}</Erro>
       <button type="button" className={BOTAO} disabled={!termos || !video || enviando} onClick={() => void aceitar()}>
@@ -179,7 +192,11 @@ function Aceite({ base, onAceitou }: { base: string; onAceitou: () => Promise<vo
 function Pagamento({ base, dados, retorno }: { base: string; dados: EstadoAcesso; retorno: string | null }) {
   const [erro, setErro] = useState<string | null>(null);
   const [abrindo, setAbrindo] = useState(false);
-  const prazo = dados.consulta.reservaExpiraEm;
+  const prazo = dados.consulta.reservaExpiraEm ? new Date(dados.consulta.reservaExpiraEm) : null;
+  const hoje = new Date(dados.agoraServidor);
+  const prazoTexto = prazo
+    ? `${fmtData.format(prazo) === fmtData.format(hoje) ? "" : `${fmtData.format(prazo)}, `}${fmtHora.format(prazo)}`
+    : "";
 
   async function pagar() {
     setAbrindo(true);
@@ -202,6 +219,15 @@ function Pagamento({ base, dados, retorno }: { base: string; dados: EstadoAcesso
       </Cartao>
     );
   }
+  if (prazo && prazo.getTime() <= hoje.getTime()) {
+    return (
+      <Cartao titulo="Prazo encerrado">
+        <p className="text-sm text-muted-foreground">
+          O prazo para pagar terminou. Peça um novo agendamento a quem marcou a sua consulta.
+        </p>
+      </Cartao>
+    );
+  }
   return (
     <Cartao titulo="Pagamento">
       {retorno === "cancelado" ? (
@@ -209,7 +235,7 @@ function Pagamento({ base, dados, retorno }: { base: string; dados: EstadoAcesso
       ) : null}
       <p className="text-sm text-muted-foreground">
         O pagamento é feito com cartão, na página segura do Stripe.
-        {prazo ? ` Pague até ${fmtHora.format(new Date(prazo))} para manter o seu horário.` : ""}
+        {prazo ? ` Pague até ${prazoTexto} (horário de Brasília) para manter a sua consulta.` : ""}
       </p>
       <Erro>{erro}</Erro>
       <button type="button" className={BOTAO} disabled={abrindo} onClick={() => void pagar()}>

@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { finalidadeTeleconsultaLink, VERSAO_TELECONSULTA_LINK } from "@/lib/acesso-paciente-link";
+import { ACAO_ACEITE_TELECONSULTA_LINK, finalidadeTeleconsultaLink, VERSAO_TELECONSULTA_LINK } from "@/lib/acesso-paciente-link";
 import { validarAceiteTermos } from "@/lib/aceite-termos";
 import { aceitePendenteDoLink, exigirSessaoDoLink, rotaDoLink } from "@/lib/server/acesso-paciente-link";
 import { gravarAceiteAtualizacao } from "@/lib/server/aceite-termos";
 import { usuarioSemNome } from "@/lib/server/audit-sem-nome";
-import { registrarAudit } from "@/lib/server/auth";
 import { corpoObjeto, lerCorpoJson } from "@/lib/server/http";
+import { obterIp } from "@/lib/server/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -25,23 +25,32 @@ export const POST = rotaDoLink<NextRequest>(async (req, { token }) => {
   }
   await gravarAceiteAtualizacao(s.usuario, "PACIENTE", v.valor);
   if (await aceitePendenteDoLink(s)) {
-    const linha = await db.consentimento.create({
-      data: {
-        pacienteId: s.usuario.id,
-        quem: s.usuario.id,
-        perfil: "PACIENTE",
-        finalidade: finalidadeTeleconsultaLink(s.consulta.id),
-        documentos: 0,
-        aceito: true,
-      },
-      select: { id: true },
-    });
-    await registrarAudit(usuarioSemNome(s.usuario), {
-      acao: "CONSENTIMENTO_TELECONSULTA_LINK",
-      categoria: "consentimento",
-      entidade: "consulta",
-      entidadeId: s.consulta.id,
-      detalhes: `Aceite de teleconsulta pelo link: ${VERSAO_TELECONSULTA_LINK} (${linha.id})`,
+    const usuario = usuarioSemNome(s.usuario);
+    // Juntos: a prova do aceite (versão, data/hora e IP) não pode existir pela metade.
+    await db.$transaction(async (tx) => {
+      const linha = await tx.consentimento.create({
+        data: {
+          pacienteId: usuario.id,
+          quem: usuario.id,
+          perfil: "PACIENTE",
+          finalidade: finalidadeTeleconsultaLink(s.consulta.id),
+          documentos: 0,
+          aceito: true,
+        },
+        select: { id: true, createdAt: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          acao: ACAO_ACEITE_TELECONSULTA_LINK,
+          categoria: "consentimento",
+          usuarioId: usuario.id,
+          usuarioNome: usuario.nome,
+          role: usuario.role,
+          entidade: "consulta",
+          entidadeId: s.consulta.id,
+          detalhes: `Aceite de teleconsulta pelo link: ${VERSAO_TELECONSULTA_LINK} (${linha.id}) em ${linha.createdAt.toISOString()} IP ${obterIp(req)}`,
+        },
+      });
     });
   }
   return NextResponse.json({ ok: true });

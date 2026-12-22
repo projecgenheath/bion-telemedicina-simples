@@ -76,6 +76,7 @@ let tentativas: Linha[] = [];
 let sessoes: Linha[] = [];
 let consentimentos: Linha[] = [];
 let documentos: Linha[] = [];
+let auditoria: Linha[] = [];
 
 const num = (v: unknown) => (v instanceof Date ? v.getTime() : (v as number));
 function casa(linha: Linha, where: Linha): boolean {
@@ -107,7 +108,7 @@ const tabela = (ler: () => Linha[], ligar: (l: Linha) => Linha = (l) => l) => ({
   findMany: async ({ where }: { where: Linha }) => ler().filter((x) => casa(x, where)).map(ligar),
   count: async ({ where }: { where: Linha }) => ler().filter((x) => casa(x, where)).length,
   create: async ({ data }: { data: Linha }) => {
-    const l = { id: crypto.randomUUID(), ...data };
+    const l = { id: crypto.randomUUID(), createdAt: new Date(), ...data };
     ler().push(l);
     return l;
   },
@@ -127,6 +128,7 @@ const fakeDb: Linha = {
   tentativaAcessoPaciente: tabela(() => tentativas),
   sessaoPacienteCpf: tabela(() => sessoes, (s) => ({ ...s, consulta: consultaCompleta(s.consultaId) })),
   consentimento: tabela(() => consentimentos),
+  auditLog: tabela(() => auditoria),
   documento: tabela(() => documentos),
   pagamento: { update: async ({ data }: { data: Linha }) => Object.assign(pagamento, data) },
   $executeRaw: async () => 0,
@@ -176,6 +178,7 @@ function semear() {
     valor: 150,
     tipoAtendimento: "consulta",
     createdAt: new Date(),
+    captadorId: "cap1",
     medico: { nome: "Dra. Ana", perfilMedico: { crm: "123", stripeAccountId: null } },
     pagamento: null,
     pacienteSemConta: paciente,
@@ -213,6 +216,7 @@ beforeEach(() => {
   sessoes = [];
   documentos = [];
   consentimentos = [];
+  auditoria = [];
   audits.length = salas.length = criadas.length = 0;
   sessaoAntiga = null;
   Object.assign(pagamento, { status: "pendente", stripeCheckoutSessionId: null });
@@ -450,6 +454,39 @@ describe("aceite, pagamento e sala", () => {
     expect((await aceite.POST(req("POST", corpo), ctx())).status).toBe(200);
     expect(consentimentos[0]).toMatchObject({ aceito: true, finalidade: L.finalidadeTeleconsultaLink("c1") });
     expect((await checkout.POST(req("POST"), ctx())).status).toBe(200);
+  });
+  test("aceite: texto exato do Jurídico, versão v1, data/hora e IP na auditoria", async () => {
+    expect(L.TEXTO_ACEITE_TELECONSULTA).toBe(
+      "Concordo em ser atendido(a) por vídeo (teleconsulta), ciente das limitações do atendimento remoto (sem exame físico presencial e não indicado para urgências), autorizo a transmissão de áudio, imagem e dados de saúde para este atendimento e li os Termos de Uso e a Política de Privacidade.",
+    );
+    await entrar();
+    const corpo = { ...aceiteTermosPayload("PACIENTE"), versaoTeleconsulta: "teleconsulta-link-v0-2026-12-22" };
+    expect((await aceite.POST(req("POST", corpo), ctx())).status).toBe(400); // texto antigo
+    corpo.versaoTeleconsulta = "teleconsulta-link-v1-2026-12-22";
+    expect((await aceite.POST(req("POST", corpo, "203.0.113.9"), ctx())).status).toBe(200);
+    expect(consentimentos.length).toBe(1);
+    expect(auditoria.length).toBe(1);
+    expect(auditoria[0]).toMatchObject({ acao: "CONSENTIMENTO_TELECONSULTA_LINK", entidadeId: "c1" });
+    expect(auditoria[0].detalhes).toMatch(/teleconsulta-link-v1-2026-12-22 .* em \d{4}-\d\d-\d\dT.*Z IP 203\.0\.113\.9$/);
+  });
+  test("prazo do captador: 2 h, ou 15 min antes da consulta; vencido não abre cobrança", async () => {
+    await entrar();
+    aceitar();
+    const lido = async () => new Date((await (await estado.GET(req(), ctx())).json()).consulta.reservaExpiraEm).getTime();
+    const agora = Date.now();
+    const criar = (criadaHa: number, faltam: number) =>
+      Object.assign(consultas[0], { createdAt: new Date(agora - criadaHa * MIN), dataInicio: new Date(agora + faltam * MIN) });
+    criar(0, 24 * 60);
+    expect(await lido()).toBe(agora + 120 * MIN);
+    criar(0, 60);
+    expect(await lido()).toBe(agora + 45 * MIN);
+    criar(100, 24 * 60); // com a regra antiga já teria vencido
+    expect((await checkout.POST(req("POST"), ctx())).status).toBe(200);
+    criar(121, 24 * 60);
+    const r = await checkout.POST(req("POST"), ctx());
+    expect(r.status).toBe(409);
+    expect((await r.json()).codigo).toBe("prazo_encerrado");
+    expect(criadas.length).toBe(1);
   });
   test("checkout usa o valor do banco, sem e-mail técnico, e volta para o link", async () => {
     await entrar();

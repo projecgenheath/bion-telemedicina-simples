@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { aceitePendenteDoLink, exigirSessaoDoLink, rotaDoLink } from "@/lib/server/acesso-paciente-link";
 import { estadoJanelaSala, janelaSala } from "@/lib/janela-sala";
-import { RESERVA_CONSULTA_MIN } from "@/lib/stripe-checkout-logica";
+import { prazoPagamento } from "@/lib/reserva-consulta-logica";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export const GET = rotaDoLink(async (_req, { token }) => {
       pago: c.pago,
       reservaExpiraEm:
         !c.pago && c.status === "em_espera"
-          ? new Date(c.createdAt.getTime() + RESERVA_CONSULTA_MIN * 60_000).toISOString()
+          ? prazoPagamento(c).toISOString()
           : null,
     },
     sala: {

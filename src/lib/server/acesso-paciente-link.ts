@@ -280,6 +280,7 @@ const SELECT_SESSAO = {
       valor: true,
       tipoAtendimento: true,
       createdAt: true,
+      captadorId: true,
       medico: { select: { nome: true, perfilMedico: { select: { crm: true, stripeAccountId: true } } } },
       pagamento: { select: { id: true, status: true, gatewayRef: true, stripeCheckoutSessionId: true, stripeContaMedico: true } },
       pacienteSemConta: { select: { nomeCompleto: true, cpfHash: true, cpfCifrado: true, dataNascimento: true } },

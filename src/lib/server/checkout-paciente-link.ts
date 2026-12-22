@@ -10,6 +10,7 @@ import { contaMedicoDaCobranca, gravarContaMedicoDaCobranca } from "@/lib/server
 import { criarCobranca } from "@/lib/server/pagamentos";
 import { modoCobrancaStripe, stripeConnectAtivo } from "@/lib/server/stripe";
 import { contaStripeDoMedico, medicoPodeSerCobrado } from "@/lib/medico-cobravel";
+import { prazoPagamento } from "@/lib/reserva-consulta-logica";
 import { conferirChavesStripe } from "@/lib/stripe-modo";
 import {
   avaliarElegibilidade,
@@ -32,6 +33,7 @@ import {
  * NUNCA marca nada como pago: só o webhook confirma, pela sessão gravada em
  * Pagamento.stripeCheckoutSessionId (igual ao app).
  */
+const ERRO_PRAZO_PAGAMENTO = "O prazo para pagar terminou. Peça um novo agendamento a quem marcou a sua consulta.";
 const indisponivel = () =>
   Response.json({ erro: ERRO_PAGAMENTO_INDISPONIVEL, codigo: "pagamento_indisponivel" }, { status: 503 });
 const emProcessamento = () =>
@@ -45,6 +47,10 @@ export async function abrirCheckoutDoLink(req: NextRequest, token: string, s: Se
   if (!stripeAtivo()) return indisponivel();
   const eleg = avaliarElegibilidade(c, s.usuario.id);
   if (!eleg.ok) return Response.json({ erro: eleg.erro }, { status: eleg.status });
+  // Depois do prazo o job cancela em até 2 min: não abre cobrança nesse intervalo.
+  if (prazoPagamento(c).getTime() <= Date.now()) {
+    return Response.json({ erro: ERRO_PRAZO_PAGAMENTO, codigo: "prazo_encerrado" }, { status: 409 });
+  }
 
   const chaves = conferirChavesStripe();
   if (chaves.bloqueios.length) {

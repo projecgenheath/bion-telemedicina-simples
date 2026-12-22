@@ -27,10 +27,13 @@ export const ERRO_ACESSO_BLOQUEADO =
   "Muitas tentativas. Por segurança, aguarde 30 minutos e tente novamente.";
 export const ERRO_SESSAO_PACIENTE = "Sua sessão terminou. Confirme seus dados novamente.";
 
-/** Versão do aceite de teleconsulta feito pelo link. Mudou o texto: troque a versão. */
-export const VERSAO_TELECONSULTA_LINK = "teleconsulta-link-v0-2026-12-22";
+/** Texto do Jurídico (22/12/2026; Res. CFM 2.314/2022, art. 15, e LGPD): não editar sem ele.
+ * Versão do aceite de teleconsulta feito pelo link. Mudou o texto: troque a versão. */
+export const VERSAO_TELECONSULTA_LINK = "teleconsulta-link-v1-2026-12-22";
 export const TEXTO_ACEITE_TELECONSULTA =
-  "Concordo em ser atendido(a) por vídeo (teleconsulta) e com o uso dos meus dados de saúde para este atendimento.";
+  "Concordo em ser atendido(a) por vídeo (teleconsulta), ciente das limitações do atendimento remoto (sem exame físico presencial e não indicado para urgências), autorizo a transmissão de áudio, imagem e dados de saúde para este atendimento e li os Termos de Uso e a Política de Privacidade.";
+
+export const ACAO_ACEITE_TELECONSULTA_LINK = "CONSENTIMENTO_TELECONSULTA_LINK";
 
 export function finalidadeTeleconsultaLink(consultaId: string): string {
   return `Aceite de teleconsulta pelo link (${VERSAO_TELECONSULTA_LINK}) - consulta ${consultaId}`;
