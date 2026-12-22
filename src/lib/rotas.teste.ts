@@ -161,5 +161,21 @@ igual("paciente bloqueado em /admin-clinicas", destinoGuardaPapel("paciente", "/
 igual("destinoDepoisDeEntrar clinica", destinoDepoisDeEntrar("clinica", null), "/clinica");
 igual("destinoDepoisDeEntrar clinica ignora voltar", destinoDepoisDeEntrar("clinica", "/p/abc/agendar"), "/clinica");
 
+
+// ── Papel CAPTADOR (Captadores PR 2) ─────────────────────────────────
+import { captadorPodeVer } from "./rotas";
+
+igual("captadorPodeVer /captador", captadorPodeVer("/captador"), true);
+igual("captadorPodeVer /captador/pacientes", captadorPodeVer("/captador/pacientes"), true);
+igual("captadorPodeVer /painel", captadorPodeVer("/painel"), false);
+igual("captador fica em /captador", destinoGuardaPapel("captador", "/captador"), null);
+igual("captador redireciona de /painel", destinoGuardaPapel("captador", "/painel"), "/captador");
+igual("captador redireciona de /clinica", destinoGuardaPapel("captador", "/clinica"), "/captador");
+igual("captador redireciona de /paciente", destinoGuardaPapel("captador", "/paciente"), "/captador");
+igual("captador redireciona de /admin-clinicas", destinoGuardaPapel("captador", "/admin-clinicas"), "/captador");
+igual("clinica redireciona de /captador", destinoGuardaPapel("clinica", "/captador"), "/clinica");
+igual("depois de entrar: captador vai para /captador", destinoDepoisDeEntrar("captador", null), "/captador");
+igual("depois de entrar: clinica continua /clinica", destinoDepoisDeEntrar("clinica", null), "/clinica");
+
 console.log(`rotas (guarda pagamento): ${ok} ok, ${falhas} falha(s)`);
 if (falhas > 0) process.exit(1);

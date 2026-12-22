@@ -43,6 +43,7 @@ export function destinoDepoisDeEntrar(role: string | undefined, voltar: string |
   if (role === "paciente") return "/paciente";
   if (role === "medico") return "/medico";
   if (role === "clinica") return "/clinica";
+  if (role === "captador") return "/captador";
   return "/painel";
 }
 

@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
       id: row.id,
       nome: row.nome,
       email: row.email,
-      role: row.role as "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA",
+      role: row.role as "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA" | "CAPTADOR",
       precisaTrocarSenha: row.precisaTrocarSenha,
     },
     {

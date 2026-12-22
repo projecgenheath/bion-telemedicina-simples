@@ -68,6 +68,9 @@ export default function LayoutAutenticado({ children }: { children: React.ReactN
   // Clínica parceira (B2B): casca própria em /clinica (troca de senha já passou acima).
   if (sessao.role === "clinica") return <>{children}</>;
 
+  // Captador (PR 2): sem a casca do paciente/médico; a página exclusiva vem em PR futuro.
+  if (sessao.role === "captador") return <>{children}</>;
+
   // Paciente: nunca monta o AppShell antigo (sidebar/abas) — nem por um frame.
   if (destinoPaciente || rotaTelaCheia) {
     if (telaPermitidaPaciente || rotaTelaCheia) {

@@ -1,7 +1,7 @@
 // Fonte única de verdade das rotas do BION (Fase 3).
 // Cada "view" legada virou uma URL real do App Router.
 
-export type Role = "paciente" | "medico" | "admin" | "clinica";
+export type Role = "paciente" | "medico" | "admin" | "clinica" | "captador";
 
 export type View =
   | "landing"
@@ -174,9 +174,17 @@ export function clinicaPodeVer(path: string): boolean {
   return p === "/clinica" || p.startsWith("/clinica/");
 }
 
+/** Rotas em que a conta do captador pode permanecer (página exclusiva — PR futuro). */
+export function captadorPodeVer(path: string): boolean {
+  const p = pathLimpo(path);
+  return p === "/captador" || p.startsWith("/captador/");
+}
+
 export function destinoGuardaPapel(role: Role, path: string): string | null {
   const p = pathLimpo(path);
   const view = viewDoPath(p);
+
+  if (role === "captador") return captadorPodeVer(p) ? null : "/captador";
 
   if (role === "clinica") return clinicaPodeVer(p) ? null : "/clinica";
   if (role === "paciente" && !pacientePodeVer(p)) return "/paciente";

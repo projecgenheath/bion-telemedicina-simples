@@ -12,7 +12,7 @@
  */
 import { validarGrade, type ParametrosGrade } from "@/components/bion/medico/metricas";
 
-export type PapelConta = "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA";
+export type PapelConta = "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA" | "CAPTADOR";
 
 export type PreferenciasConta = {
   tema?: "claro" | "escuro";

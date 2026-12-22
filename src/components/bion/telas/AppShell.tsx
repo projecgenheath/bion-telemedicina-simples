@@ -93,6 +93,7 @@ function Shell({
       { icon: Shield, label: "Privacidade & LGPD", view: "privacidade" },
     ],
     clinica: [],
+    captador: [],
   };
 
   const menu = menus[role];
@@ -105,12 +106,13 @@ function Shell({
     medico: ["dashboard", "consultas", "medico-pacientes", "prontuario"],
     admin: ["dashboard", "usuarios", "admin-agendamentos", "auditoria"],
     clinica: [],
+    captador: [],
   };
   const barraMobile = destaquesMobile[role]
     .map((v) => menu.find((m) => m.view === v))
     .filter((m): m is (typeof menu)[number] => Boolean(m));
 
-  const rotuloPerfil = { paciente: "Paciente", medico: "Médico", admin: "Administrador", clinica: "Clínica" }[role];
+  const rotuloPerfil = { paciente: "Paciente", medico: "Médico", admin: "Administrador", clinica: "Clínica", captador: "Captador" }[role];
 
   const rotuloView =
     menu.find((m) => m.view === view)?.label ??
@@ -243,7 +245,7 @@ function Shell({
         </div>
       </main>
 
-      {role !== "clinica" ? <TourGuiado role={role} /> : null}
+      {role !== "clinica" && role !== "captador" ? <TourGuiado role={role} /> : null}
 
       {/* Navegação Mobile Inferior: 4 destaque + "Mais" (menu completo) */}
       <nav

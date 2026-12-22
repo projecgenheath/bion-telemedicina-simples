@@ -528,7 +528,9 @@ export function perfilPacienteWire(p: PerfilPacienteComUser) {
 export async function carregarDados(usuario: UsuarioSessao) {
   // B2B Clínicas (PR 1): conta CLINICA não acessa dados B2C/clínicos/admin via bootstrap;
   // os dados da própria clínica vêm de /api/clinica/me.
-  if (usuario.role === "CLINICA") {
+  // Captadores (PR 2): conta CAPTADOR também não acessa dados B2C/clínicos/admin
+  // via bootstrap (papel desconhecido cairia no escopo sem filtro de consultas).
+  if (usuario.role === "CLINICA" || usuario.role === "CAPTADOR") {
     return {
       usuario: {
         id: usuario.id,
