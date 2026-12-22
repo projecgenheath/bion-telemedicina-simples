@@ -41,6 +41,14 @@ const MEDICO: Record<"ativo" | "pendente" | "suspenso", Estado> = {
 };
 export const estadoMedico = (s: string | null | undefined) => buscar(MEDICO, s);
 
+const CAPTADOR: Record<"pendente" | "aprovado" | "rejeitado" | "suspenso", Estado> = {
+  pendente: { rotulo: "Pendente", tom: "atencao" },
+  aprovado: { rotulo: "Aprovado", tom: "ok" },
+  rejeitado: { rotulo: "Rejeitado", tom: "critico" },
+  suspenso: { rotulo: "Suspenso", tom: "critico" },
+};
+export const estadoCaptador = (s: string | null | undefined) => buscar(CAPTADOR, s);
+
 const CHAMADO: Record<"aberto" | "em_andamento" | "resolvido", Estado> = {
   aberto: { rotulo: "Aberto", tom: "atencao" },
   em_andamento: { rotulo: "Em atendimento", tom: "sinal" },

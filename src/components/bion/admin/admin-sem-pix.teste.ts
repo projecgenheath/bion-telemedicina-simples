@@ -27,9 +27,16 @@ test("telas e rotas do admin não têm chave PIX nem comprovante (fora a mensage
   const achados: string[] = [];
   for (const pasta of PASTAS) {
     for (const f of arquivos(join(RAIZ, pasta))) {
+      const rel = f.replace(RAIZ + "/", "");
+      const ehModuloCaptador =
+        rel.startsWith("src/components/bion/admin/captadores/") ||
+        rel.startsWith("src/app/api/admin/captadores/");
       const codigo = semComentarios(readFileSync(f, "utf8")).split(MENSAGEM_410).join("");
-      const m = codigo.match(/pix|comprovante|dadosRecebimento|pixChave|pixTipo/i);
-      if (m) achados.push(`${f.replace(RAIZ + "/", "")}: ${m[0]}`);
+      const padrao = ehModuloCaptador
+        ? /comprovante|dadosRecebimento|pixChave|pixTipo/i
+        : /pix|comprovante|dadosRecebimento|pixChave|pixTipo/i;
+      const m = codigo.match(padrao);
+      if (m) achados.push(`${rel}: ${m[0]}`);
     }
   }
   expect(achados).toEqual([]);

@@ -18,6 +18,7 @@ import {
   MessageSquare,
   Shield,
   Stethoscope,
+  UserCheck,
   Wallet,
 } from "lucide-react";
 import { useBion } from "@/lib/bion-store";
@@ -40,6 +41,7 @@ const MODULOS: Partial<Record<View, { rotulo: string; icone: Icone }>> = {
   "admin-medicos": { rotulo: "Médicos", icone: Stethoscope },
   "admin-pacientes": { rotulo: "Pacientes", icone: HeartPulse },
   "admin-clinicas": { rotulo: "Clínicas", icone: Building2 },
+  "admin-captadores": { rotulo: "Captadores", icone: UserCheck },
   usuarios: { rotulo: "Médicos", icone: Stethoscope },
   "admin-repasses": { rotulo: "Repasses", icone: Wallet },
   relatorios: { rotulo: "Relatórios", icone: FileChartColumn },
@@ -85,6 +87,7 @@ function TorreInterna({ children }: { children: ReactNode }) {
     view === "admin-medicos" ||
     view === "admin-pacientes" ||
     view === "admin-clinicas" ||
+    view === "admin-captadores" ||
     view === "usuarios" ||
     view === "auditoria" ||
     view === "llm-monitor" ||
@@ -115,6 +118,7 @@ function TorreInterna({ children }: { children: ReactNode }) {
         { id: "admin-medicos", rotulo: "Médicos", icone: Stethoscope, selo: contagem.validacao || undefined, palavras: "crm validacao aprovar suspender" },
         { id: "admin-pacientes", rotulo: "Pacientes", icone: HeartPulse, palavras: "cpf cadastro senha" },
         { id: "admin-clinicas", rotulo: "Clínicas", icone: Building2, palavras: "clinica cnpj b2b parceira gestor" },
+        { id: "admin-captadores", rotulo: "Captadores", icone: UserCheck, palavras: "captador parceiro indicacao comissao aprovar slug" },
       ],
     },
     {

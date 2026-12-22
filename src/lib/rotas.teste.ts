@@ -177,5 +177,15 @@ igual("clinica redireciona de /captador", destinoGuardaPapel("clinica", "/captad
 igual("depois de entrar: captador vai para /captador", destinoDepoisDeEntrar("captador", null), "/captador");
 igual("depois de entrar: clinica continua /clinica", destinoDepoisDeEntrar("clinica", null), "/clinica");
 
+// ── Captadores PR 3: /admin-captadores e guarda de /captador ─────────
+igual("admin entra em /admin-captadores", destinoGuardaPapel("admin", "/admin-captadores"), null);
+igual("admin bloqueado em /captador", destinoGuardaPapel("admin", "/captador"), "/painel");
+igual("medico bloqueado em /admin-captadores", destinoGuardaPapel("medico", "/admin-captadores"), "/painel");
+igual("medico bloqueado em /captador", destinoGuardaPapel("medico", "/captador"), "/painel");
+igual("paciente bloqueado em /admin-captadores", destinoGuardaPapel("paciente", "/admin-captadores"), "/paciente");
+igual("paciente bloqueado em /captador", destinoGuardaPapel("paciente", "/captador"), "/paciente");
+igual("clinica bloqueada em /admin-captadores", destinoGuardaPapel("clinica", "/admin-captadores"), "/clinica");
+igual("captador bloqueado em /admin-captadores", destinoGuardaPapel("captador", "/admin-captadores"), "/captador");
+
 console.log(`rotas (guarda pagamento): ${ok} ok, ${falhas} falha(s)`);
 if (falhas > 0) process.exit(1);
