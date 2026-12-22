@@ -7,6 +7,7 @@ const PUBLICOS: readonly string[] = [
   "/api/auth/login",
   "/api/auth/registro",
   "/api/auth/registro-medico", // cadastro público do médico (nasce "pendente")
+  "/api/captador/cadastro", // cadastro público do captador (nasce "pendente"); /api/captador/me continua exigindo sessão
   "/api/auth/provedores", // só diz se o login com Google está ligado
   "/api/auth/redefinir-senha", // pedido público de link; o /confirmar exige sessão + cookie de recuperação na própria rota
   "/api/cep", // busca de CEP do cadastro (ViaCEP), com limite por IP
