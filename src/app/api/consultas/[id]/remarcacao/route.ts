@@ -6,6 +6,7 @@ import { quandoClinica } from "@/lib/server/fuso";
 import { modoGateway } from "@/lib/server/pagamentos";
 import { decisaoCobranca, respostaIndisponivel, stripeAtivo } from "@/lib/stripe-checkout-logica";
 import { OPCOES_TX_TRAVA } from "@/lib/server/bloqueio-agenda";
+import { consultaDoPaciente } from "@/lib/server/sessao-paciente-cpf";
 import {
   RESERVA_REMARCACAO_MIN,
   aprovarMultaRemarcacao,
@@ -39,7 +40,7 @@ async function carregar(id: string) {
   const usuario = await exigirSessao();
   const consulta = await db.consulta.findUnique({ where: { id } });
   if (!consulta) return { erro: Response.json({ erro: "Consulta não encontrada." }, { status: 404 }) } as const;
-  const permitido = consulta.pacienteId === usuario.id || usuario.role === "ADMIN";
+  const permitido = consultaDoPaciente(usuario, consulta) || usuario.role === "ADMIN";
   if (!permitido) return { erro: Response.json({ erro: "Acesso negado." }, { status: 403 }) } as const;
   return { usuario, consulta } as const;
 }

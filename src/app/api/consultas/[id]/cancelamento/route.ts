@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { exigirSessao } from "@/lib/server/auth";
 import { ok, falha } from "@/lib/server/http";
+import { consultaDoPaciente } from "@/lib/server/sessao-paciente-cpf";
 import { MULTA_JANELA_HORAS, MULTA_PCT, calcularMulta, type PorEvento } from "@/lib/server/financeiro";
 
 /**
@@ -19,13 +20,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
     const consulta = await db.consulta.findUnique({
       where: { id },
-      select: { id: true, pacienteId: true, medicoId: true, status: true, dataInicio: true, valor: true, pago: true },
+      select: { id: true, pacienteId: true, pacienteSemContaId: true, medicoId: true, status: true, dataInicio: true, valor: true, pago: true },
     });
     if (!consulta) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });
 
     const ehAdmin = usuario.role === "ADMIN";
     const ehDonoMedico = consulta.medicoId === usuario.id;
-    const ehDonoPaciente = consulta.pacienteId === usuario.id;
+    const ehDonoPaciente = consultaDoPaciente(usuario, consulta);
     if (!ehDonoPaciente && !ehDonoMedico && !ehAdmin) {
       return Response.json({ erro: "Acesso negado." }, { status: 403 });
     }

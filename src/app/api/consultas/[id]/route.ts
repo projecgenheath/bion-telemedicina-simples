@@ -34,6 +34,7 @@ import { desfechoExistente, lerPresencas } from "@/lib/server/presenca-consulta"
 import { agendarPushNotificacoes } from "@/lib/server/push-notificacao";
 import { pacienteEsteveNaSala } from "@/components/bion/medico/metricas";
 import { consultaJaRepassada, ERRO_CONSULTA_REPASSADA } from "@/lib/server/repasse";
+import { consultaDoPaciente } from "@/lib/server/sessao-paciente-cpf";
 import {
   calcularMulta,
   cancelarReservasDoDia,
@@ -163,7 +164,7 @@ export async function PATCH(
       return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });
     }
 
-    const ehDonoPaciente = consulta.pacienteId === usuario.id;
+    const ehDonoPaciente = consultaDoPaciente(usuario, consulta);
     const ehDonoMedico = consulta.medicoId === usuario.id;
     const ehAdmin = usuario.role === "ADMIN";
 

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { consultaDoPaciente, idPacienteNaConsulta } from "@/lib/server/sessao-paciente-cpf";
 import { db } from "@/lib/db";
 import { exigirSessao, registrarAudit } from "@/lib/server/auth";
 import { aceiteVigentePendente } from "@/lib/server/aceite-termos";
@@ -51,6 +52,7 @@ const ERRO_ACEITE = "Para pedir uma nova consulta ou renovação, aceite os term
 const selecaoConsulta = {
   id: true,
   pacienteId: true,
+  pacienteSemContaId: true,
   status: true,
   pago: true,
   valor: true,
@@ -70,7 +72,7 @@ export async function GET(req: NextRequest) {
     if (!consultaId) return Response.json({ ativo });
     const usuario = await exigirSessao();
     const c = await db.consulta.findUnique({ where: { id: consultaId }, select: { pacienteId: true, status: true, pago: true, pagamento: { select: { id: true, valor: true } } } });
-    if (!c || c.pacienteId !== usuario.id) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });
+    if (!c || !consultaDoPaciente(usuario, c)) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });
     return Response.json({
       ativo,
       status: c.status,
@@ -111,8 +113,10 @@ export async function POST(req: NextRequest) {
     const consultaId = typeof body.consultaId === "string" ? body.consultaId : "";
     const c = await db.consulta.findUnique({ where: { id: consultaId }, select: selecaoConsulta });
     // Consulta nova da espera do médico: paga a diferença pelo Pagamento dela.
-    if (c?.pagamento?.gatewayRef?.startsWith("espera:")) return await checkoutAvulso(usuario, c.pagamento.id, base);
-    const eleg = avaliarElegibilidade(c, usuario.id);
+    if (c?.pagamento?.gatewayRef?.startsWith("espera:")) {
+      return await checkoutAvulso(consultaDoPaciente(usuario, c) ? { ...usuario, id: idPacienteNaConsulta(usuario, c) } : usuario, c.pagamento.id, base);
+    }
+    const eleg = avaliarElegibilidade(c, c ? idPacienteNaConsulta(usuario, c) : usuario.id);
     if (!eleg.ok) return Response.json({ erro: eleg.erro }, { status: eleg.status });
     const consulta = c!;
 

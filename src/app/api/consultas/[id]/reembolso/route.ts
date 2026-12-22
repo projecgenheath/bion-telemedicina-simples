@@ -4,6 +4,7 @@ import { exigirSessao, registrarAudit } from "@/lib/server/auth";
 import { limitarAsync, resposta429 } from "@/lib/server/rate-limit";
 import { ok, falha } from "@/lib/server/http";
 import { quandoClinica } from "@/lib/server/fuso";
+import { consultaDoPaciente, usuarioDoPacienteNaConsulta } from "@/lib/server/sessao-paciente-cpf";
 import { pedirReembolsoManual, prazoReembolsoManual, reembolsoManualWire } from "@/lib/server/financeiro";
 
 /**
@@ -33,6 +34,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       where: { id },
       select: {
         pacienteId: true,
+        pacienteSemContaId: true,
         dataInicio: true,
         // M2: só a falta VIGENTE conta, como o POST (pedirReembolsoManual)
         // exige — corrigidoEm: null aqui e, abaixo, o evento precisa ser da
@@ -49,7 +51,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       },
     });
     if (!consulta) return Response.json({ erro: "Consulta não encontrada." }, { status: 404 });
-    if (consulta.pacienteId !== usuario.id && usuario.role !== "ADMIN") {
+    if (!consultaDoPaciente(usuario, consulta) && usuario.role !== "ADMIN") {
       return Response.json({ erro: "Acesso negado." }, { status: 403 });
     }
     const r = consulta.pagamento?.reembolsos[0];
@@ -79,7 +81,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const body = (await req.json().catch(() => ({}))) as { justificativa?: unknown };
     const res = await pedirReembolsoManual({
       consultaId: id,
-      pacienteId: usuario.id,
+      pacienteId: (await usuarioDoPacienteNaConsulta(usuario, id)).id,
       justificativa: typeof body.justificativa === "string" ? body.justificativa : "",
     });
     if (!res.ok) {

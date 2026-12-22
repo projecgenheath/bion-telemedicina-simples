@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { whereConsultaDoPaciente } from "@/lib/server/sessao-paciente-cpf";
 import { quandoClinica } from "@/lib/server/fuso";
 import { db } from "@/lib/db";
 import { exigirConsentimentoIa } from "@/lib/server/consentimento-ia";
@@ -464,7 +465,7 @@ export async function POST(req: NextRequest) {
     }
 
     const consulta = await db.consulta.findFirst({
-      where: { id: body.consultaId, pacienteId: usuario.id },
+      where: whereConsultaDoPaciente(usuario, body.consultaId),
       include: { medico: { select: { nome: true } }, anamnese: true },
     });
     if (!consulta) {
@@ -827,7 +828,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const consulta = await db.consulta.findFirst({
-      where: { id: body.consultaId, pacienteId: usuario.id },
+      where: whereConsultaDoPaciente(usuario, body.consultaId),
       include: { medico: { select: { id: true, nome: true } }, anamnese: true },
     });
     if (!consulta || !consulta.anamnese) {

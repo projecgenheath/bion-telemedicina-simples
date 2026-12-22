@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { chamarApi } from "@/components/bion/acesso-paciente/comum";
 import { Turnstile } from "@/components/bion/acesso-paciente/Turnstile";
-import { API_PORTAL, ROTA_PORTAL } from "@/lib/acesso-paciente-portal";
+import { API_PORTAL, ROTA_PAINEL_PACIENTE } from "@/lib/acesso-paciente-portal";
 import { mascararCpfDigitacao } from "@/lib/cpf";
 import { AvisoErro, BotaoPrincipal, Campo, propsCampo } from "./ui";
 
@@ -14,7 +14,7 @@ const INDISPONIVEL = "Acesso temporariamente indisponível. Tente novamente mais
  * Entrada do paciente: só CPF + data de nascimento. Sem e-mail, senha ou conta.
  *
  * A ida para o portal é sempre com carregamento de página inteira (nunca
- * router.push): ele abre num documento novo, com a CSP própria.
+ * router.push): ele abre num documento novo, o painel completo do paciente (/paciente).
  */
 export function AbaPaciente({ onUsarConta, onCadastro }: { onUsarConta: () => void; onCadastro: () => void }) {
   const [config, setConfig] = useState<Config | null>(null);
@@ -29,7 +29,7 @@ export function AbaPaciente({ onUsarConta, onCadastro }: { onUsarConta: () => vo
     let vivo = true;
     void chamarApi<Config>(`${API_PORTAL}/entrar`).then((r) => {
       if (!vivo) return;
-      if (r.ok && r.dados.autenticado) return window.location.replace(ROTA_PORTAL);
+      if (r.ok && r.dados.autenticado) return window.location.replace(ROTA_PAINEL_PACIENTE);
       if (r.ok) setConfig(r.dados);
       else setErro(r.erro);
     });
@@ -49,7 +49,7 @@ export function AbaPaciente({ onUsarConta, onCadastro }: { onUsarConta: () => vo
       method: "POST",
       corpo: { cpf, dataNascimento: nascimento, turnstileToken: robo },
     });
-    if (r.ok) return window.location.assign(ROTA_PORTAL); // o botão segue travado até a página abrir
+    if (r.ok) return window.location.assign(ROTA_PAINEL_PACIENTE); // o botão segue travado até a página abrir
     setEnviando(false);
     setErro(r.erro);
     setRobo(""); // o token do Turnstile só vale uma vez

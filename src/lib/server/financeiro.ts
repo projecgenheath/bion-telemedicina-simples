@@ -1493,7 +1493,14 @@ export async function travarDias(tx: Prisma.TransactionClient, alvos: { medicoId
  */
 export async function conferirHorarioNaTransacao(
   tx: Prisma.TransactionClient,
-  p: { consultaId: string; medicoId: string; dataInicio: Date; pacienteId?: string },
+  p: {
+    consultaId: string;
+    medicoId: string;
+    dataInicio: Date;
+    pacienteId?: string;
+    /** Sessão por CPF: cadastro sem conta (captador) da mesma pessoa, conferido junto. */
+    pacienteSemContaId?: string | null;
+  },
 ): Promise<string | null> {
   const erroMedico = await conferirMedicoAtivoNaTransacao(tx, p.medicoId);
   if (erroMedico) return erroMedico;
@@ -1522,7 +1529,14 @@ export async function conferirHorarioNaTransacao(
   if (choqueMedico || (await horarioReservado(p.medicoId, p.dataInicio, p.consultaId, tx))) return ERRO_HORARIO_OCUPADO;
   if (p.pacienteId) {
     const choquePaciente = await tx.consulta.findFirst({
-      where: { id: { not: p.consultaId }, pacienteId: p.pacienteId, dataInicio: { gt: janela.gt, lt: janela.lt }, status: { notIn: STATUS_LIBERAM_HORARIO } },
+      where: {
+        id: { not: p.consultaId },
+        ...(p.pacienteSemContaId
+          ? { OR: [{ pacienteId: p.pacienteId }, { pacienteSemContaId: p.pacienteSemContaId }] }
+          : { pacienteId: p.pacienteId }),
+        dataInicio: { gt: janela.gt, lt: janela.lt },
+        status: { notIn: STATUS_LIBERAM_HORARIO },
+      },
       select: { id: true },
     });
     if (choquePaciente) return ERRO_PACIENTE_OCUPADO;

@@ -6,6 +6,9 @@
  */
 import { corteDocumentosRecentes, JANELA_DOCUMENTOS_RECENTES_DIAS, TIPOS_DOCUMENTO_LINK } from "./acesso-paciente-link";
 
+/** Depois de entrar com CPF + nascimento, o paciente vai para o painel completo. */
+export const ROTA_PAINEL_PACIENTE = "/paciente";
+/** Tela antiga do portal: hoje só redireciona para /paciente (links antigos e volta do Stripe). */
 export const ROTA_PORTAL = "/meu-acesso";
 export const API_PORTAL = "/api/paciente-cpf";
 /** Cookie httpOnly do portal. Separado do cookie do link: um acesso não derruba o outro. */

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { whereConsultaDoPaciente } from "@/lib/server/sessao-paciente-cpf";
 import { db } from "@/lib/db";
 import { exigirPapel } from "@/lib/server/auth";
 import { aplicarSideEffects, avaliacaoWire, medicoWire } from "@/lib/server/dados";
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
     let consultaVinculada: { id: string; medicoId: string } | null = null;
     if (body.consultaId) {
       const c = await db.consulta.findFirst({
-        where: { id: body.consultaId, pacienteId: usuario.id, status: "concluida" },
+        where: { ...whereConsultaDoPaciente(usuario, body.consultaId), status: "concluida" },
         select: { id: true, medicoId: true },
       });
       if (!c) {
