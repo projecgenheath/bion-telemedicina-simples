@@ -55,7 +55,7 @@ export function TelaRedefinirSenha() {
         router.replace(destinoDepoisDeEntrar((login.role ?? j?.role ?? "PACIENTE").toLowerCase(), null));
       } else {
         toast.success("Senha definida. Entre com a nova senha.");
-        router.replace("/entrar");
+        router.replace("/entrar?acesso=conta");
       }
     } catch {
       setErro("Sem conexão agora. Tente de novo em instantes.");
@@ -65,7 +65,7 @@ export function TelaRedefinirSenha() {
   };
 
   return (
-    <MolduraAcesso onVoltar={() => router.push("/entrar")} rotuloVoltar="Voltar para o login">
+    <MolduraAcesso onVoltar={() => router.push("/entrar?acesso=conta")} rotuloVoltar="Voltar para o login">
       <div className="mt-2 flex flex-1 flex-col gap-5">
         <div className="space-y-3">
           <Etiqueta>Recuperação de conta</Etiqueta>

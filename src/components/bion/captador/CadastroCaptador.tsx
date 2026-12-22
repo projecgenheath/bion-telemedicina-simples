@@ -179,7 +179,7 @@ export function CadastroCaptador() {
             </p>
           </div>
           <Link
-            href="/entrar"
+            href="/entrar?acesso=conta"
             className="inline-flex w-full items-center justify-center rounded-2xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground hover:opacity-95 transition"
           >
             Ir para entrar
@@ -448,7 +448,7 @@ export function CadastroCaptador() {
 
           <p className="text-center text-sm text-muted-foreground">
             Já possui uma conta?{" "}
-            <Link href="/entrar" className="font-semibold text-primary hover:underline">
+            <Link href="/entrar?acesso=conta" className="font-semibold text-primary hover:underline">
               Entrar
             </Link>
           </p>

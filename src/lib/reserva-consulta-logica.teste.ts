@@ -3,7 +3,7 @@
  * Rodar: bun test ./src/lib/reserva-consulta-logica.teste.ts
  */
 import { RESERVA_CONSULTA_MIN, expiracaoReservaSeg } from "./stripe-checkout-logica";
-import { FOLGA_RESERVA_MIN, corteReserva, reservaVencida } from "./reserva-consulta-logica";
+import { FOLGA_RESERVA_MIN, corteReserva, filtroReservaVencida, prazoPagamento, reservaVencida } from "./reserva-consulta-logica";
 
 let ok = 0;
 let falhas = 0;
@@ -39,6 +39,43 @@ igual(
   expiracaoReservaSeg(criada) * 1000 < criada + (RESERVA_CONSULTA_MIN + FOLGA_RESERVA_MIN) * 60_000,
   true,
 );
+
+// Prazo de pagamento: minutos depois do agendamento.
+const prazo = (inicioEmMin: number, captadorId: string | null) => {
+  const c = { createdAt: AGORA, dataInicio: new Date(AGORA.getTime() + inicioEmMin * 60_000), captadorId };
+  return (prazoPagamento(c).getTime() - AGORA.getTime()) / 60_000;
+};
+const DIA_SEGUINTE = 24 * 60;
+igual("normal, dia seguinte: 30 min", prazo(DIA_SEGUINTE, null), 30);
+igual("normal, daqui a 1 h: 30 min", prazo(60, null), 30);
+igual("captador, dia seguinte: 2 h", prazo(DIA_SEGUINTE, "cap"), 120);
+igual("captador, daqui a 1 h: 45 min (15 antes da consulta)", prazo(60, "cap"), 45);
+igual("captador, daqui a 2h15: os dois limites empatam em 2 h", prazo(135, "cap"), 120);
+igual("captador, daqui a 2 h: 1h45", prazo(120, "cap"), 105);
+igual("captador, daqui a 45 min: 30 min", prazo(45, "cap"), 30);
+igual("captador, daqui a 35 min: mantém o mínimo de 30 min", prazo(35, "cap"), 30);
+igual("captador, daqui a 10 min: nunca passa do início", prazo(10, "cap"), 10);
+
+// O filtro do job e a conta mostrada ao paciente não podem divergir.
+type Filtro = ReturnType<typeof filtroReservaVencida>;
+const passa = (f: Filtro, c: { createdAt: Date; dataInicio: Date; captadorId: string | null }) =>
+  c.createdAt <= f.createdAt.lte &&
+  f.OR.some((o) => {
+    if ("captadorId" in o) return c.captadorId === null;
+    if ("createdAt" in o && o.createdAt) return c.createdAt <= o.createdAt.lte;
+    return "dataInicio" in o && !!o.dataInicio && c.dataInicio <= o.dataInicio.lte;
+  });
+let divergencias = 0;
+for (const captadorId of [null, "cap"]) {
+  for (let criadaHa = 0; criadaHa <= 200; criadaHa++) {
+    for (let faltam = 1; faltam <= 200; faltam++) {
+      const c = { createdAt: min(criadaHa), dataInicio: min(-faltam), captadorId };
+      const venceu = prazoPagamento(c).getTime() + FOLGA_RESERVA_MIN * 60_000 <= AGORA.getTime();
+      if (venceu !== passa(filtroReservaVencida(AGORA), c)) divergencias++;
+    }
+  }
+}
+igual("filtro do job = prazo + folga", divergencias, 0);
 
 console.log(`${ok} ok, ${falhas} falha(s)`);
 if (falhas > 0) process.exit(1);

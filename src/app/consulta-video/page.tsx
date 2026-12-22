@@ -22,6 +22,7 @@ import "./consulta-video.css";
    privacidade, contato, identificação do mantenedor e selo da Stripe).
    ==================================================================== */
 
+// Links em <a> (página inteira): /entrar não pode herdar o pixel carregado aqui.
 const CAMINHO_ENTRAR = "/entrar";
 const CAMINHO_CADASTRO = "/entrar?cadastro=1";
 const EMAIL_CONTATO = "oxygenbiomedical@gmail.com";
@@ -100,10 +101,10 @@ function Seta() {
 
 function BotaoCadastro() {
   return (
-    <Link href={CAMINHO_CADASTRO} className="cv-botao cv-botao-azul">
+    <a href={CAMINHO_CADASTRO} className="cv-botao cv-botao-azul">
       Criar minha conta
       <Seta />
-    </Link>
+    </a>
   );
 }
 
@@ -119,9 +120,9 @@ export default function PaginaConsultaVideo() {
               <span className="flex items-center gap-3">
                 <Logo size="sm" />
               </span>
-              <Link href={CAMINHO_ENTRAR} className="cv-botao cv-botao-borda cv-botao-pequeno">
+              <a href={CAMINHO_ENTRAR} className="cv-botao cv-botao-borda cv-botao-pequeno">
                 Entrar
-              </Link>
+              </a>
             </div>
           </header>
 
@@ -141,9 +142,9 @@ export default function PaginaConsultaVideo() {
               </p>
               <div className="cv-acoes">
                 <BotaoCadastro />
-                <Link href={CAMINHO_ENTRAR} className="cv-link-secundario">
+                <a href={CAMINHO_ENTRAR} className="cv-link-secundario">
                   Já tenho conta
-                </Link>
+                </a>
               </div>
               <p className="cv-apoio">
                 Pagamento com cartão, processado pela Stripe · Médicos com CRM conferido pela BION ·
@@ -267,9 +268,9 @@ export default function PaginaConsultaVideo() {
                 <p className="cv-texto">Crie sua conta, escolha o médico e o horário.</p>
                 <div className="cv-acoes">
                   <BotaoCadastro />
-                  <Link href={CAMINHO_ENTRAR} className="cv-link-secundario">
+                  <a href={CAMINHO_ENTRAR} className="cv-link-secundario">
                     Já tenho conta
-                  </Link>
+                  </a>
                 </div>
               </div>
             </section>

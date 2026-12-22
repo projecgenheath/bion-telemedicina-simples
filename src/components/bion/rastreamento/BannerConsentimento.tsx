@@ -3,7 +3,7 @@
 /**
  * Banner de consentimento de medição de anúncios (LGPD).
  *
- * Aparece só nas páginas públicas (landing, perfil do médico, entrar), com
+ * Aparece só nas páginas públicas medidas (início e consulta por vídeo), com
  * "Recusar" tão fácil quanto "Aceitar". A escolha fica no aparelho e pode ser
  * mudada em Privacidade. Nada de pixel é carregado antes do "sim".
  */

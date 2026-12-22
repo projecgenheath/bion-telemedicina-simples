@@ -25,6 +25,10 @@ const PUBLICOS: readonly string[] = [
   "/api/cron/reembolsos-stripe", // idem (cron da Vercel, diário 05:00 em SP; protegido pelo Bearer CRON_SECRET)
   "/api/cron/emails", // lembrete 24 h do médico e aviso 30 min da consulta; Bearer CRON_SECRET
   "/api/publico", // perfil público compartilhável /p/[id] — dados já públicos de médicos ativos
+  "/c", // página do paciente sem conta pelo link/QR Code /c/<token> (a página não expõe nada sem validar)
+  "/api/c", // idem: só /validar é aberta; o resto exige o cookie httpOnly da SessaoPacienteCpf na própria rota
+  "/meu-acesso", // portal do paciente por CPF (a página não expõe nada sem o cookie da sessão)
+  "/api/paciente-cpf", // idem: só /entrar é aberta; o resto exige o cookie httpOnly do portal na própria rota
   "/api/visitas", // contador de visita da landing: público de propósito, porque quem chega do anúncio ainda não tem sessão
 ];
 
@@ -44,6 +48,10 @@ const PUBLICOS_SEM_SESSAO: readonly string[] = [
   "/api/stripe/webhook-connect",
   "/api/cep",
   "/api/publico",
+  "/c",
+  "/api/c",
+  "/meu-acesso",
+  "/api/paciente-cpf",
   "/api/visitas",
 ];
 

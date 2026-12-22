@@ -4,7 +4,8 @@
  * Rastreamento de aquisição, só nas páginas públicas.
  *
  * Nunca monta em tela de saúde (consulta, triagem, prontuário, exames,
- * receitas, BION IA, lembretes, mensagens) nem dentro do app nativo. Nessas
+ * receitas, BION IA, lembretes, mensagens), no login/cadastro (/entrar) nem
+ * dentro do app nativo. Nessas
  * telas nenhum pixel é carregado e nenhuma origem é gravada.
  */
 
@@ -13,7 +14,7 @@ import { usePathname } from "next/navigation";
 import { useAppNativo } from "@/lib/useAppNativo";
 import { capturarOrigem } from "@/lib/aquisicao/atribuicao";
 import { assinarConsentimento, instantaneoConsentimento } from "@/lib/aquisicao/consentimento";
-import { rotaDeCaptacao } from "@/lib/aquisicao/rotas-medidas";
+import { rotaDeAcesso, rotaDeCaptacao } from "@/lib/aquisicao/rotas-medidas";
 import { CHAVE_CONSULTA_PAGA_PENDENTE } from "@/lib/aquisicao/consulta-paga-ads";
 import { BannerConsentimento } from "./BannerConsentimento";
 import { GoogleTag } from "./GoogleTag";
@@ -35,6 +36,12 @@ export function Rastreamento() {
     if (!publica || nativo || !aceito) return;
     capturarOrigem(window.location.href, document.referrer);
   }, [pathname, publica, nativo, aceito]);
+
+  // Desmontar não descarrega um pixel já baixado. Se alguém chega a /entrar por
+  // navegação interna vindo de página medida, recarrega: o documento novo não tem nada.
+  useEffect(() => {
+    if (rotaDeAcesso(pathname) && (window.fbq || window.gtag)) window.location.reload();
+  }, [pathname]);
 
   // Recusou a medição: a consulta paga anotada para o Google Ads é descartada.
   useEffect(() => {

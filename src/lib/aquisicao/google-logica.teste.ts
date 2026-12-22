@@ -128,7 +128,7 @@ igual("compra sem gclid nao inventa campo", Object.keys(semGclid.events[0].param
 
 // Onde a medição pode existir: captação sim, tela de saúde nunca
 igual("home mede", rotaDeCaptacao("/"), true);
-igual("entrar mede", rotaDeCaptacao("/entrar"), true);
+igual("entrar NAO mede (CPF e data de nascimento)", rotaDeCaptacao("/entrar"), false);
 igual("perfil publico NAO mede", rotaDeCaptacao("/p/medico-1"), false);
 igual("agenda do perfil NAO mede", rotaDeCaptacao("/p/medico-1/agendar"), false);
 igual("consulta por video (anuncio) mede", rotaDeCaptacao("/consulta-video"), true);

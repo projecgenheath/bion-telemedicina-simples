@@ -243,7 +243,8 @@ export function Landing() {
 
   // Cadastros que já existem no app: /entrar?cadastro=1 abre o cadastro de
   // paciente e /entrar?cadastro=medico o de médico (verificação de CRM).
-  // Os CTAs abaixo são links de verdade (`<Link>`): se o JavaScript da página
+  // Os CTAs abaixo são `<a>` (página inteira), não `<Link>`: /entrar não tem
+  // medição de anúncios e não pode herdar o pixel carregado aqui. E, se o JavaScript da página
   // não hidratar (aparelho antigo, aba aberta antes de um deploy), o toque
   // ainda navega, em vez de não fazer nada.
   const CAMINHO_ENTRAR = "/entrar";
@@ -289,14 +290,14 @@ export function Landing() {
                 </a>
               </nav>
 
-              <Link
+              <a
                 href={CAMINHO_ENTRAR}
                 className="bl-botao bl-botao-azul bl-botao-pequeno"
               >
                 <span className="hidden sm:inline">Acessar plataforma</span>
                 <span className="sm:hidden">Entrar</span>
                 <Seta />
-              </Link>
+              </a>
             </div>
           </header>
 
@@ -325,14 +326,14 @@ export function Landing() {
                   </p>
 
                   <div className="bl-hero-acoes bl-entra bl-entra-2 mt-7 flex flex-wrap items-center gap-3">
-                    <Link
+                    <a
                       href={CAMINHO_CADASTRO_PACIENTE}
                       className="bl-botao bl-botao-azul"
                     >
                       Agendar uma consulta agora
                       <Seta />
-                    </Link>
-                    <Link
+                    </a>
+                    <a
                       href={CAMINHO_CADASTRO_MEDICO}
                       className="bl-botao bl-botao-borda"
                     >
@@ -341,7 +342,7 @@ export function Landing() {
                         aria-hidden
                       />
                       Sou médico
-                    </Link>
+                    </a>
                   </div>
 
                   {/* números (mesmo bloco do Início do paciente) */}
@@ -486,7 +487,7 @@ export function Landing() {
                         {p.n}
                       </span>
                       <span className="bp2-recorte">
-                        <Link
+                        <a
                           href={CAMINHO_CADASTRO_PACIENTE}
                           aria-label={`${p.titulo}: começar agora`}
                           title="Começar agora"
@@ -496,7 +497,7 @@ export function Landing() {
                             className="h-[1.05rem] w-[1.05rem]"
                             aria-hidden
                           />
-                        </Link>
+                        </a>
                       </span>
                     </section>
                   ))}
@@ -553,13 +554,13 @@ export function Landing() {
                       </div>
                     ))}
                     <div className="pt-2">
-                      <Link
+                      <a
                         href={CAMINHO_CADASTRO_PACIENTE}
                         className="bl-botao bl-botao-azul"
                       >
                         Criar conta
                         <Seta />
-                      </Link>
+                      </a>
                     </div>
                   </div>
 
@@ -639,13 +640,13 @@ export function Landing() {
                     ))}
                   </ul>
                   <div className="mt-7 flex flex-wrap items-center gap-4">
-                    <Link
+                    <a
                       href={CAMINHO_CADASTRO_MEDICO}
                       className="bl-botao bl-botao-azul"
                     >
                       Quero atender na BION
                       <Seta />
-                    </Link>
+                    </a>
                     <Link
                       href="/termos-medico"
                       className="bl-texto-2 text-[14px] underline decoration-[var(--bl-sublinhado)] underline-offset-4 hover:text-[var(--bl-azul-icone)]"
@@ -756,20 +757,20 @@ export function Landing() {
                     marcar; como médico, atende de qualquer lugar.
                   </p>
                   <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                    <Link
+                    <a
                       href={CAMINHO_CADASTRO_PACIENTE}
                       className="bl-botao bl-botao-escuro"
                     >
                       Sou paciente
                       <Seta />
-                    </Link>
-                    <Link
+                    </a>
+                    <a
                       href={CAMINHO_CADASTRO_MEDICO}
                       className="bl-botao bl-botao-contorno"
                     >
                       <Stethoscope className="h-[18px] w-[18px]" aria-hidden />
                       Sou médico
-                    </Link>
+                    </a>
                   </div>
                 </div>
               </div>
@@ -846,13 +847,13 @@ export function Landing() {
                 </a>
               </li>
               <li>
-                <Link
+                <a
                   href={CAMINHO_CADASTRO_PACIENTE}
                   aria-label="Começar agora"
                   className="bp2-barra-mais"
                 >
                   <Plus className="bp2-barra-mais-icone" aria-hidden />
-                </Link>
+                </a>
               </li>
               <li>
                 <a

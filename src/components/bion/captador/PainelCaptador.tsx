@@ -84,7 +84,7 @@ export function PainelCaptador() {
 
   const aoSair = async () => {
     await sair();
-    router.replace("/entrar");
+    router.replace("/entrar?acesso=conta");
   };
 
   const perfil = dados?.perfil;

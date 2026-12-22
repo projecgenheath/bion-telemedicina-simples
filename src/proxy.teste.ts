@@ -92,3 +92,38 @@ test("outras rotas /api/captador continuam exigindo sessão", async () => {
     expect(r.status).toBe(401);
   }
 });
+
+test("link do paciente (/c/<token>) e /api/c/* passam sem sessão e sem chamar o Supabase Auth", async () => {
+  for (const rota of ["/c/abc", "/api/c/abc", "/api/c/abc/validar", "/api/c/abc/documentos/doc1", "/api/c/abc/sair"]) {
+    const r = await middleware(new NextRequest(`https://bion.test${rota}`, { method: "POST" }));
+    expect(r.status).not.toBe(401);
+  }
+});
+
+test("rotas que só começam com /api/c continuam privadas", async () => {
+  for (const rota of ["/api/consultas", "/api/captador/consultas", "/api/clinica", "/api/cxyz", "/api/telemedicina/c1/sala", "/api/telemedicina/c1/ice"]) {
+    const r = await middleware(new NextRequest(`https://bion.test${rota}`));
+    expect(r.status).toBe(401);
+  }
+});
+
+test("portal do paciente (/meu-acesso) e /api/paciente-cpf/* passam sem sessão do Supabase", async () => {
+  for (const rota of [
+    "/meu-acesso",
+    "/api/paciente-cpf/entrar",
+    "/api/paciente-cpf/me",
+    "/api/paciente-cpf/sair",
+    "/api/paciente-cpf/consultas/c1/sala",
+    "/api/paciente-cpf/documentos/d1",
+  ]) {
+    const r = await middleware(new NextRequest(`https://bion.test${rota}`, { method: "POST" }));
+    expect(r.status).not.toBe(401);
+  }
+});
+
+test("rotas parecidas com /api/paciente-cpf continuam privadas", async () => {
+  for (const rota of ["/api/paciente", "/api/paciente/conta", "/api/paciente-cpf-falso", "/api/pacientes"]) {
+    const r = await middleware(new NextRequest(`https://bion.test${rota}`));
+    expect(r.status).toBe(401);
+  }
+});

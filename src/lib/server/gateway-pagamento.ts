@@ -2,6 +2,7 @@ import "server-only";
 import type Stripe from "stripe";
 import { stripe } from "@/lib/server/stripe";
 import { opcoesRequisicao, parametrosSessao, type EntradaSessao, type TipoCobranca } from "@/lib/stripe-checkout-logica";
+import { parametrosSessaoHospedada, type VoltasCheckout } from "@/lib/stripe-checkout-hospedado";
 import { taxaPlataformaConnectCentavos } from "@/lib/server/financeiro";
 
 /* ------------------------------------------------------------------ */
@@ -14,7 +15,7 @@ import { taxaPlataformaConnectCentavos } from "@/lib/server/financeiro";
 
 export type SessaoCheckout = {
   id: string;
-  /** Página externa. O paciente não é mandado para ela. */
+  /** Página do Stripe. Só o paciente sem conta (/c/<token>) é mandado para ela; no app é sempre null. */
   url: string | null;
   /** Segredo do formulário embutido na tela da BION. Não é a chave da API. */
   clientSecret: string | null;
@@ -26,6 +27,8 @@ export type SessaoCheckout = {
 export interface GatewayCheckout {
   nome: "stripe";
   criarSessao(e: EntradaSessao, chaveIdempotencia: string): Promise<SessaoCheckout>;
+  /** Página do Stripe com volta para `voltas` (paciente sem conta, /c/<token>). */
+  criarSessaoHospedada(e: EntradaSessao, voltas: VoltasCheckout, chaveIdempotencia: string): Promise<SessaoCheckout>;
   /** `conta` = acct_ do médico na cobrança direta (Connect); senão omitir. */
   lerSessao(id: string, conta?: string | null): Promise<SessaoCheckout | null>;
   /** Expira uma sessão ainda aberta (defesa extra). Nunca lança: false em erro. */
@@ -53,6 +56,12 @@ export const gatewayStripe: GatewayCheckout = {
     // Sem cast: parametrosSessao usa `satisfies` com os tipos do SDK, então um
     // parâmetro removido pelo Stripe (ex.: payment_method_types) quebra o tsc.
     const params: Stripe.Checkout.SessionCreateParams = parametrosSessao(e);
+    return paraSessao(
+      await stripe().checkout.sessions.create(params, { idempotencyKey: chave, ...opcoesRequisicao(e) }),
+    );
+  },
+  async criarSessaoHospedada(e, voltas, chave) {
+    const params: Stripe.Checkout.SessionCreateParams = parametrosSessaoHospedada(e, voltas);
     return paraSessao(
       await stripe().checkout.sessions.create(params, { idempotencyKey: chave, ...opcoesRequisicao(e) }),
     );
