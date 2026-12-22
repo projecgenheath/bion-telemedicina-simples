@@ -1,6 +1,6 @@
 /**
  * Regra ÚNICA de "o médico pode ser cobrado" (decisão do Alisson 03/11 12:13:
- * cobrança direta na conta conectada do médico, 10% de application fee).
+ * cobrança direta na conta conectada do médico, 15% de application fee).
  *
  * Usada pelo checkout Stripe (api/pagamentos/stripe/checkout) e pela
  * disponibilidade do médico (medico-livre.ts "livres agora" e

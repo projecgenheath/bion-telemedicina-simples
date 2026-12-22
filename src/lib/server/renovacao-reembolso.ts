@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { criarReembolsoPorPagamento } from "@/lib/server/financeiro";
 
 /**
- * Reembolso INTEGRAL (sem a taxa de 10%) do pedido de renovação recusado pelo
+ * Reembolso INTEGRAL (sem a taxa de 15%) do pedido de renovação recusado pelo
  * médico. Sem pagamentoId (pedido antigo, sem cobrança): no-op. Idempotente
  * (criarReembolsoPorPagamento devolve o reembolso ativo, se já existir).
  * Chamar na mesma transação que grava "recusada".

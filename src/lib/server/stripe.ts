@@ -9,7 +9,7 @@ import { conferirChavesStripe, type ConferenciaChaves } from "@/lib/stripe-modo"
  *
  * - Cliente lazy via STRIPE_SECRET_KEY (nada é criado no import).
  * - STRIPE_CONNECT (padrão off): só com "1"/"true" a cobrança usa conta
- *   conectada do médico (PerfilMedico.stripeAccountId). O cálculo dos 10%
+ *   conectada do médico (PerfilMedico.stripeAccountId). O cálculo dos 15%
  *   (application_fee_amount) fica no financeiro.ts (Médicos).
  * - Idempotência do webhook: StripeEvento (id = event.id).
  * - Reembolso: o CHECK "Reembolso_status_check" não tem 'enviado'. Por isso
@@ -86,7 +86,7 @@ export type ModoCobranca = "plataforma" | "direta" | "destino";
  * STRIPE_MODO_COBRANCA (só vale com STRIPE_CONNECT ligado): 'plataforma'
  * (PADRÃO do modelo de 21/11/2026: cobrança na conta da BION e transferência
  * ao médico só depois da consulta realizada) | 'direta' (LEGADO: cobrança na
- * conta do médico com 10% de application fee) | 'destino' (LEGADO).
+ * conta do médico com 15% de application fee) | 'destino' (LEGADO).
  */
 export function modoCobrancaStripe(valor = process.env.STRIPE_MODO_COBRANCA): ModoCobranca {
   const v = (valor ?? "").trim().toLowerCase();

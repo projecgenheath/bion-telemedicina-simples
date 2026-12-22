@@ -1,6 +1,7 @@
 import "server-only";
 import {
   COMISSAO_APP_PCT,
+  comissaoPctDoPagamento,
   MULTA_PARTE_MEDICO_PCT,
   STATUS_FORA_DO_FATURAMENTO,
   divisaoDaMulta,
@@ -40,7 +41,7 @@ export function totalReembolsadoCentavos(reembolsos: ReembolsoMin[] | null | und
  * Regra do dono (01/10/2026): consulta cujo pagamento tem reembolso INTEGRAL
  * efetivo (aprovado/processado, valor ≥ valor da consulta) não entra na
  * receita — cobre o reembolso manual por falta do paciente (o médico devolve
- * a parte dele e o app os 10%). Reembolso em análise/solicitado/negado/falhou
+ * a parte dele e o app os 15%). Reembolso em análise/solicitado/negado/falhou
  * não exclui. O reembolso manual (origem "manual") é sempre do valor integral.
  */
 export function consultaReembolsadaIntegral(brutoCentavos: number, reembolsos: ReembolsoMin[] | null | undefined): boolean {
@@ -83,6 +84,9 @@ export type ConsultaReceita = {
     reembolsos: ReembolsoMin[];
     /** Taxa REAL do gateway em centavos (Stripe balance_transaction.fee → Pagamento.stripeTaxaCentavos). null/ausente = 0. */
     taxaGatewayCentavos?: number | null;
+    /** Snapshot da comissão da BION no pagamento (10% antes da virada de 22/12/2026, 15% depois). */
+    comissaoBionPct?: number | null;
+    comissaoBionCentavos?: number | null;
   } | null;
   /** Falta/falha (vigentes ou não). Sem isso, status aberto = sem desfecho. */
   eventos?: EventoDesfechoReceita[] | null;
@@ -131,7 +135,7 @@ export type MultaRemarcacao = {
  *  - o horário já começou (dataInicio ≤ agora): consulta paga futura ainda
  *    não foi realizada, então ainda não é receita;
  *  - não tem reembolso integral efetivo (consultaReembolsadaIntegral).
- * Reembolso parcial efetivo NÃO exclui: desconta a parte do médico (90%)
+ * Reembolso parcial efetivo NÃO exclui: desconta a parte do médico (85%)
  * no líquido (ver calcularReceita), igual ao itemDaConsulta do repasse.
  * O dia é o da CONSULTA em São Paulo (mesma competência do repasse).
  */
@@ -207,7 +211,7 @@ const zero = (): Omit<ReceitaDia, "dia"> => ({
  * em que foram cobradas (cancelamento: `em` do evento; remarcação: aprovação
  * do pagamento). Multas entram SEPARADAS do líquido da consulta, só a parte
  * do médico (divisaoDaMulta). Reembolso parcial efetivo reduz o líquido da
- * consulta (parte do médico = 90% do reembolsado). Taxa do gateway = a
+ * consulta (parte do médico = 85% do reembolsado). Taxa do gateway = a
  * REAL gravada pelo webhook do Stripe (stripeTaxaCentavos); 0 quando o
  * pagamento não tem taxa registrada (M-1: agora igual ao repasse).
  */
@@ -223,14 +227,15 @@ export function calcularReceita(params: {
   const agora = params.agora ?? new Date();
   const mapa = new Map<string, ReceitaDia>(params.dias.map((dia) => [dia, { dia, ...zero() }]));
 
-  // Parte do médico na consulta = 100 − comissão do app (mesma do repasse).
-  const parteMedicoPct = 100 - COMISSAO_APP_PCT;
   for (const c of params.consultas) {
     if (!consultaEntraNaReceita(c, agora)) continue;
     const d = mapa.get(dataIsoClinica(c.dataInicio));
     if (!d) continue;
-    const l = liquidoDaConsulta(reaisParaCentavos(c.valor), taxaGatewayValida(c.pagamento?.taxaGatewayCentavos, reaisParaCentavos(c.valor)));
-    // Reembolso parcial: desconta a parte do médico (90% do reembolsado),
+    const l = liquidoDaConsulta(reaisParaCentavos(c.valor), taxaGatewayValida(c.pagamento?.taxaGatewayCentavos, reaisParaCentavos(c.valor)), c.pagamento);
+    // Parte do médico na consulta = 100 − comissão do app (mesma do repasse),
+    // pelo snapshot do pagamento (10% antes da virada, 15% depois).
+    const parteMedicoPct = 100 - comissaoPctDoPagamento(c.pagamento);
+    // Reembolso parcial: desconta a parte do médico (85% do reembolsado),
     // espelhando itemDaConsulta em repasse.ts.
     const antes = l.brutoCentavos - l.comissaoCentavos - l.taxaCentavos;
     const reembolsos = Math.min(

@@ -9,7 +9,7 @@ import { calcularReceita, intervaloReceita, paraReceita } from "@/components/bio
  * GET /api/medico/receita?de=AAAA-MM-DD&ate=AAAA-MM-DD — SOMENTE LEITURA.
  *
  * Receita LÍQUIDA do médico da sessão por dia (São Paulo): valor da consulta
- * − comissão de 10% − taxa do gateway (0 até o Pagamento guardar a taxa),
+ * − comissão de 15% − taxa do gateway (0 até o Pagamento guardar a taxa),
  * mais, separada, a parte do médico (50%) nas multas pagas pelo paciente.
  * Regras de inclusão em receita-servidor.ts (consultaEntraNaReceita).
  * Padrão: últimos 30 dias até hoje. Intervalo máximo: 366 dias.
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
           // Taxa REAL do Stripe (balance_transaction.fee) — mesma regra do
           // repasse (M-1 da auditoria: antes a receita exibia líquido sem a
           // taxa, sempre maior do que o médico efetivamente recebe).
-          pagamento: { select: { status: true, stripeTaxaCentavos: true, reembolsos: { select: { status: true, valorCentavos: true, origem: true } } } },
+          pagamento: { select: { status: true, stripeTaxaCentavos: true, comissaoBionPct: true, comissaoBionCentavos: true, reembolsos: { select: { status: true, valorCentavos: true, origem: true } } } },
           eventos: {
             where: { tipo: { in: ["falta_paciente", "falha_tecnica"] } },
             select: { tipo: true, dataAnterior: true, corrigidoEm: true },

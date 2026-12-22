@@ -16,9 +16,9 @@
 export const TEXTO_COBRANCA_RETIDA =
   "O cartão do paciente é cobrado na marcação e o valor fica na conta da plataforma até a consulta terminar.";
 
-/** Regra 2: transferência só depois da consulta realizada (90% menos a taxa). */
+/** Regra 2: transferência só depois da consulta realizada (85% menos a taxa). */
 export const TEXTO_TRANSFERENCIA =
-  "Depois da consulta realizada, o repasse vai para a sua conta Stripe: 90% do valor menos a taxa do cartão. A BION fica com 10%.";
+  "Depois da consulta realizada, o repasse vai para a sua conta Stripe: 85% do valor menos a taxa do cartão. A BION fica com 15%.";
 
 /** Regra 3: falta/atraso do médico e remarcação com outro médico. */
 export const TEXTO_FALTA_MEDICO =
@@ -38,11 +38,11 @@ export const TEXTO_PRAZO_BANCO =
 
 /** Aviso do bloco "Retido na plataforma" (GET /api/medico/repasses). */
 export const AVISO_RETIDO_PLATAFORMA =
-  "Valor pago pelo paciente que fica na conta da plataforma até a consulta terminar. Depois da consulta realizada, 90% menos a taxa do cartão vai para a sua conta Stripe; o depósito no banco segue o calendário da Stripe.";
+  "Valor pago pelo paciente que fica na conta da plataforma até a consulta terminar. Depois da consulta realizada, 85% menos a taxa do cartão vai para a sua conta Stripe; o depósito no banco segue o calendário da Stripe.";
 
 /** Aviso geral da resposta do modelo novo (contrato, seção 2). */
 export const AVISO_GERAL_RECEBIMENTO =
-  "A BION fica com 10%. A taxa do cartão sai do médico, inclusive no reembolso. O depósito no banco segue o calendário da Stripe.";
+  "A BION fica com 15%. A taxa do cartão sai do médico, inclusive no reembolso. O depósito no banco segue o calendário da Stripe.";
 
 /**
  * Falta do paciente no modelo plataforma: o médico NÃO recebe (regra 5 de
@@ -80,7 +80,7 @@ export type ItemRetidoWire = {
   dataInicio: string;
   /** Valor ainda retido: bruto − reembolsos efetivos. */
   valorCentavos: number;
-  /** 10% da BION (Math.round, como financeiro.ts). */
+  /** 15% da BION (Math.round, como financeiro.ts). */
   comissaoCentavos: number;
   /** Taxa real do Stripe; `null` até o webhook informar. */
   taxaCentavos: number | null;
@@ -197,7 +197,7 @@ export function itemRetidoDaConsulta(
   valorCentavos: number,
   taxaCentavos: number | null,
   desfecho: DesfechoWire,
-  comissaoPct = 10,
+  comissaoPct = 15,
 ): ItemRetidoWire {
   const previsto = transferenciaAposConsulta(valorCentavos, taxaCentavos, comissaoPct);
   return {
@@ -214,16 +214,16 @@ export function itemRetidoDaConsulta(
 /**
  * Transferência PREVISTA ao médico após a consulta realizada (exibição).
  * Espelha `liquidoDaConsulta` de financeiro.ts: comissão com Math.round,
- * taxa real do gateway limitada aos 90% do médico, líquido nunca negativo.
+ * taxa real do gateway limitada aos 85% do médico, líquido nunca negativo.
  * Não cobra nem transfere nada.
  */
 export function transferenciaAposConsulta(
   valorCentavos: number,
   taxaGatewayCentavos: number | null = 0,
-  comissaoPct = 10,
+  comissaoPct = 15,
 ) {
   const brutoCentavos = Math.max(0, Math.round(Number.isFinite(valorCentavos) ? valorCentavos : 0));
-  const pct = Number.isFinite(comissaoPct) ? Math.min(100, Math.max(0, Math.round(comissaoPct))) : 10;
+  const pct = Number.isFinite(comissaoPct) ? Math.min(100, Math.max(0, Math.round(comissaoPct))) : 15;
   const comissaoCentavos = Math.round((brutoCentavos * pct) / 100);
   const taxaBruta =
     typeof taxaGatewayCentavos === "number" && Number.isFinite(taxaGatewayCentavos) && taxaGatewayCentavos > 0

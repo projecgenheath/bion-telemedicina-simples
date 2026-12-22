@@ -98,7 +98,7 @@ export function gatewayCheckout(): GatewayCheckout {
 
 /**
  * Comissão da plataforma no Connect (modos destino/direta) = `application_fee_amount`.
- * Consulta, renovação e diferença da sala de espera: 10% do valor.
+ * Consulta, renovação e diferença da sala de espera: 15% do valor.
  * Multa de remarcação: `divisaoDaMulta().appCentavos` (50%).
  * A taxa do cartão NÃO entra aqui: na cobrança direta o Stripe a debita da
  * conta do médico, ou seja, ela sai da parte do médico.

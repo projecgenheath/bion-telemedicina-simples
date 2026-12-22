@@ -33,7 +33,7 @@ function contem(nome: string, texto: string, trecho: string) {
 igual("fmtCentavosCsv milhar", fmtCentavosCsv(123456), "1.234,56");
 igual("fmtCentavosCsv zero", fmtCentavosCsv(0), "0,00");
 igual("fmtCentavosCsv negativo", fmtCentavosCsv(-5000), "-50,00");
-igual("pctComissao 10%", pctComissaoCsv(20000, 2000), "10,0");
+igual("pctComissao 10% (histórico)", pctComissaoCsv(20000, 2000), "10,0");
 igual("pctComissao sem bruto", pctComissaoCsv(0, 0), "");
 igual("escape virgula", csvLinhaRepasse(["a,b", "c"]), '"a,b",c');
 igual("escape aspas", csvLinhaRepasse(['a"b']), '"a""b"');

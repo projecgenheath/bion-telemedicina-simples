@@ -20,7 +20,7 @@ import { registrarAudit } from "@/lib/server/auth";
  * Por que só a dispute fee (e NÃO a taxa do cartão):
  * - A taxa do cartão já sai do líquido do médico no repasse normal
  *   (financeiro.ts: TAXA_GATEWAY_NO_LIQUIDO e liquidoDaConsulta, "a taxa REAL
- *   do gateway sai dos 90% do médico"). Descontá-la de novo seria em dobro.
+ *   do gateway sai dos 85% do médico"). Descontá-la de novo seria em dobro.
  * - A exceção seria o reembolso integral (liquidoComReembolso zera a taxa do
  *   médico: a BION absorve). Mas uma cobrança em chargeback não foi
  *   reembolsada pelo app (o Stripe recusa refund de charge disputada e o
@@ -365,7 +365,7 @@ export async function registrarDisputaStripe(evento: EventoDisputa, d: DbDisputa
         ultimoEventoEm: em,
         ...(taxa !== null ? { taxaDisputaCentavos: taxa } : {}),
         ...(creditoPendente ? { creditoPendente: true } : {}),
-        // Cobrança direta perdida: marca a devolução dos 10% (decisão 03/11 12:33)
+        // Cobrança direta perdida: marca a devolução dos 15% (decisão 03/11 12:33)
         // como pendente na mesma transação travada; devolverFeeChargeback executa.
         ...(disputa.status === "lost" && atual.stripeConta && !atual.feeRefundStatus ? { feeRefundStatus: "pendente" } : {}),
         // Modo plataforma: disputa ganha cancela a dívida de taxas ainda não
@@ -474,7 +474,7 @@ export function validarMotivo(body: unknown): { ok: true; motivo: string } | { o
  * Idempotência: (1) linha travada (FOR UPDATE) e status 'pendente' gravado
  * antes do Stripe; (2) transfer_group `chargeback_<id>` consultado antes de
  * criar (a Idempotency-Key do Stripe expira em 24h); (3) Idempotency-Key
- * `chargeback-falha-bion-<id>`. Os 10% de application fee são devolvidos à
+ * `chargeback-falha-bion-<id>`. Os 15% de application fee são devolvidos à
  * parte, em devolverFeeChargeback (decisão do Alisson 03/11 12:33).
  */
 export const chaveIdempotenciaFalhaBion = (chargebackId: string) => `chargeback-falha-bion-${chargebackId}`;
@@ -580,11 +580,11 @@ export async function transferirFalhaBion(
   return { enviado: true, transferId: transfer.id, valorCentavos: valor };
 }
 
-// ------------------------------------------------------------ cobrança direta: devolução dos 10% na disputa perdida
+// ------------------------------------------------------------ cobrança direta: devolução dos 15% na disputa perdida
 
 /**
  * Decisão do Alisson (03/11 12:33): no chargeback PERDIDO da cobrança direta,
- * a BION devolve ao médico os 10% de application fee, por reembolso da
+ * a BION devolve ao médico os 15% de application fee, por reembolso da
  * application fee (applicationFees.createRefund) — não por transferência.
  * Independente da "falha da BION" (as duas podem acontecer). Ganha: nada.
  *

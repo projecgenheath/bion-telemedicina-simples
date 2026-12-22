@@ -11,6 +11,7 @@ import {
   type ClienteBanco,
 } from "@/lib/server/bloqueio-agenda";
 import {
+  snapshotComissaoVigente,
   cancelarReservasPendentes,
   criarReembolsoSeDevido,
   modeloPlataformaAtivo,
@@ -565,7 +566,7 @@ export async function remarcarPorEspera(params: {
     // Modelo de 21/11 (regras 3 e 3.3): troca NA MESMA consulta. Mesmo
     // Pagamento, mesmo valor original, sem consulta nova, sem cobrança, sem
     // reembolso e sem diferença. O bruto original segue intacto para o
-    // repasse ao médico novo no desfecho `realizada` (90% menos a taxa do
+    // repasse ao médico novo no desfecho `realizada` (85% menos a taxa do
     // cartão, uma só vez). A espera RENASCE "aguardando" com nova janela de
     // 10 min para o médico novo (decisão 3.3 do Presidente, 27/11): se ele
     // também faltar, o paciente pode cancelar ou trocar de novo, e cada nova
@@ -668,7 +669,7 @@ export async function remarcarPorEspera(params: {
       pagamentoNovoId = p.id;
     } else {
       const p = await tx.pagamento.create({
-        data: { consultaId: nova.id, valor: 0, metodo: "credito", status: "confirmado", via: "espera_medico", gatewayRef: `espera:${espera.id}`, confirmadoEm: agora },
+        data: { consultaId: nova.id, valor: 0, metodo: "credito", status: "confirmado", via: "espera_medico", gatewayRef: `espera:${espera.id}`, confirmadoEm: agora, ...snapshotComissaoVigente(0) },
       });
       pagamentoNovoId = p.id;
       if (dif.acao === "devolver") {

@@ -18,7 +18,7 @@ const cons = (o: Record<string, unknown>) => ({
 const run = (renovacoes: CandidatoRenovacao[], consultas: CandidatoConsulta[] = [], extra = {}) =>
   itensElegiveis({ corte, consultas, multasCancelamento: [], multasRemarcacao: [], renovacoes, ...extra });
 
-igual("renovada entra 90%", run([ped({})]).map((i) => [i.chave, i.brutoCentavos, i.liquidoCentavos]), [["renovacao:p1", 10000, 9000]]);
+igual("renovada entra 85%", run([ped({})]).map((i) => [i.chave, i.brutoCentavos, i.liquidoCentavos]), [["renovacao:p1", 10000, 8500]]);
 igual("chamada_marcada entra", run([ped({ status: "chamada_marcada" })]).length, 1);
 for (const st of ["recusada", "cancelado", "pendente", "aguardando_pagamento"]) igual(`${st} fora`, run([ped({ status: st })]).length, 0);
 igual("sem pagamentoId fora", run([ped({ pagamentoId: null })]).length, 0);

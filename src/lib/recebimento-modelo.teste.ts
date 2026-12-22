@@ -36,20 +36,20 @@ function contem(nome: string, texto: string, trecho: string) {
 
 /* ---------- transferência prevista (regra 2) ---------- */
 igual(
-  "R$ 150 com taxa de R$ 6,45: médico 90% − taxa",
+  "R$ 150 com taxa de R$ 6,45: médico 85% − taxa",
   transferenciaAposConsulta(15000, 645),
-  { brutoCentavos: 15000, comissaoCentavos: 1500, taxaCentavos: 645, medicoCentavos: 12855, bionCentavos: 1500, comissaoPct: 10, parteMedicoPct: 90 },
+  { brutoCentavos: 15000, comissaoCentavos: 2250, taxaCentavos: 645, medicoCentavos: 12105, bionCentavos: 2250, comissaoPct: 15, parteMedicoPct: 85 },
 );
-igual("sem taxa informada: médico fica com 90% inteiro", transferenciaAposConsulta(15000, null).medicoCentavos, 13500);
+igual("sem taxa informada: médico fica com 85% inteiro", transferenciaAposConsulta(15000, null).medicoCentavos, 12750);
 igual("taxa zero", transferenciaAposConsulta(15000, 0).taxaCentavos, 0);
-igual("taxa maior que os 90%: limitada, líquido nunca negativo", transferenciaAposConsulta(15000, 99999), {
+igual("taxa maior que os 85%: limitada, líquido nunca negativo", transferenciaAposConsulta(15000, 99999), {
   brutoCentavos: 15000,
-  comissaoCentavos: 1500,
-  taxaCentavos: 13500,
+  comissaoCentavos: 2250,
+  taxaCentavos: 12750,
   medicoCentavos: 0,
-  bionCentavos: 1500,
-  comissaoPct: 10,
-  parteMedicoPct: 90,
+  bionCentavos: 2250,
+  comissaoPct: 15,
+  parteMedicoPct: 85,
 });
 igual("taxa negativa vira zero", transferenciaAposConsulta(15000, -5).taxaCentavos, 0);
 igual("valor zero", transferenciaAposConsulta(0, 645), {
@@ -58,11 +58,11 @@ igual("valor zero", transferenciaAposConsulta(0, 645), {
   taxaCentavos: 0,
   medicoCentavos: 0,
   bionCentavos: 0,
-  comissaoPct: 10,
-  parteMedicoPct: 90,
+  comissaoPct: 15,
+  parteMedicoPct: 85,
 });
 igual("valor negativo vira zero", transferenciaAposConsulta(-100, 10).medicoCentavos, 0);
-igual("arredondamento da comissão (Math.round, como financeiro.ts)", transferenciaAposConsulta(15001, 0).bionCentavos, 1500);
+igual("arredondamento da comissão (Math.round, como financeiro.ts)", transferenciaAposConsulta(15001, 0).bionCentavos, 2250);
 igual("comissão personalizada 20%", transferenciaAposConsulta(15000, 500, 20), {
   brutoCentavos: 15000,
   comissaoCentavos: 3000,
@@ -72,7 +72,7 @@ igual("comissão personalizada 20%", transferenciaAposConsulta(15000, 500, 20), 
   comissaoPct: 20,
   parteMedicoPct: 80,
 });
-igual("comissão inválida cai no padrão 10%", transferenciaAposConsulta(15000, 0, Number.NaN).comissaoPct, 10);
+igual("comissão inválida cai no padrão 15%", transferenciaAposConsulta(15000, 0, Number.NaN).comissaoPct, 15);
 
 /* ---------- item do bloco `retido` (contrato, seção 2) ---------- */
 const DATA_ITEM = new Date("2026-11-28T18:00:00.000Z");
@@ -80,30 +80,30 @@ igual("item retido: 20000 com taxa desconhecida", itemRetidoDaConsulta("c1", DAT
   consultaId: "c1",
   dataInicio: "2026-11-28T18:00:00.000Z",
   valorCentavos: 20000,
-  comissaoCentavos: 2000,
+  comissaoCentavos: 3000,
   taxaCentavos: null,
-  previstoCentavos: 18000,
+  previstoCentavos: 17000,
   desfecho: "sem_desfecho",
 });
 igual("item retido: taxa 700 informada", itemRetidoDaConsulta("c2", DATA_ITEM, 20000, 700, "realizada"), {
   consultaId: "c2",
   dataInicio: "2026-11-28T18:00:00.000Z",
   valorCentavos: 20000,
-  comissaoCentavos: 2000,
+  comissaoCentavos: 3000,
   taxaCentavos: 700,
-  previstoCentavos: 17300,
+  previstoCentavos: 16300,
   desfecho: "realizada",
 });
 igual("item retido: valor negativo vira zero", itemRetidoDaConsulta("c3", DATA_ITEM, -500, null, "sem_desfecho").previstoCentavos, 0);
 igual("totais zero: nada negativo", TOTAIS_ZERO.liquidoCentavos, 0);
-contem("aviso geral: BION 10%", AVISO_GERAL_RECEBIMENTO, "A BION fica com 10%");
+contem("aviso geral: BION 15%", AVISO_GERAL_RECEBIMENTO, "A BION fica com 15%");
 contem("aviso geral: taxa no reembolso", AVISO_GERAL_RECEBIMENTO, "inclusive no reembolso");
 
 /* ---------- textos das regras 1 a 8 ---------- */
 contem("regra 1: cobrado na marcação", TEXTO_COBRANCA_RETIDA, "cobrado na marcação");
 contem("regra 1: fica na plataforma", TEXTO_COBRANCA_RETIDA, "fica na conta da plataforma até a consulta terminar");
-contem("regra 2: 90% menos a taxa", TEXTO_TRANSFERENCIA, "90% do valor menos a taxa do cartão");
-contem("regra 2: BION 10%", TEXTO_TRANSFERENCIA, "A BION fica com 10%");
+contem("regra 2: 85% menos a taxa", TEXTO_TRANSFERENCIA, "85% do valor menos a taxa do cartão");
+contem("regra 2: BION 15%", TEXTO_TRANSFERENCIA, "A BION fica com 15%");
 contem("regra 2: só depois da consulta realizada", TEXTO_TRANSFERENCIA, "Depois da consulta realizada");
 contem("regra 3: não entra em 10 minutos", TEXTO_FALTA_MEDICO, "não entrar em até 10 minutos");
 contem("regra 3: primeiro médico não recebe", TEXTO_FALTA_MEDICO, "o primeiro não recebe");
@@ -117,7 +117,7 @@ contem("regra 8: calendário da Stripe", TEXTO_PRAZO_BANCO, "calendário da Stri
 contem("regra 8: cartão brasileiro 30 dias", TEXTO_PRAZO_BANCO, "30 dias corridos");
 contem("regra 8: sem fechamento 23:30 no modelo novo", TEXTO_PRAZO_BANCO, "não há fechamento diário às 23:30");
 contem("aviso do retido: até a consulta terminar", AVISO_RETIDO_PLATAFORMA, "até a consulta terminar");
-contem("aviso do retido: 90% menos a taxa", AVISO_RETIDO_PLATAFORMA, "90% menos a taxa do cartão");
+contem("aviso do retido: 85% menos a taxa", AVISO_RETIDO_PLATAFORMA, "85% menos a taxa do cartão");
 
 /* ---------- o que NÃO pode prometer ---------- */
 const todos = [TEXTO_COBRANCA_RETIDA, TEXTO_TRANSFERENCIA, TEXTO_FALTA_MEDICO, TEXTO_REEMBOLSOS, TEXTO_MULTAS, TEXTO_PRAZO_BANCO, AVISO_RETIDO_PLATAFORMA].join(" ");

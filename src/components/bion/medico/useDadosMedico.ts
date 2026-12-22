@@ -197,7 +197,7 @@ export function useDadosMedico() {
       totais: receitaRecurso.dados?.totais ?? null,
       // B-3: percentual da regra que o servidor devolve — o rótulo da
       // comissão não mente se a regra mudar (antes: "10%" fixo no código).
-      comissaoPct: receitaRecurso.dados?.regra.comissaoPct ?? 10,
+      comissaoPct: receitaRecurso.dados?.regra.comissaoPct ?? 15,
       carregando: receitaRecurso.carregando,
       erro: receitaRecurso.erro,
       recarregar: receitaRecurso.recarregar,
@@ -388,7 +388,7 @@ export type ListaRepasses = {
   repasses?: RepasseResumo[];
   /**
    * Cobrança direta (modelo anterior): valor COBRADO na conta Stripe do
-   * médico (bruto − reembolsos, antes da comissão de 10% e da taxa do
+   * médico (bruto − reembolsos, antes da comissão de 15% e da taxa do
    * Stripe). Não é o valor recebido nem repasse a receber.
    */
   recebidoDiretoStripe?: {

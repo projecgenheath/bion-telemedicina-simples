@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { normalizarCnpj } from "@/components/bion/medico/dados-pessoais";
 import {
   COMISSAO_APP_PCT,
+  comissaoPctDoPagamento,
+  SELECT_SNAPSHOT_COMISSAO,
   desfechoDaConsulta,
   divisaoDaMulta,
   EVENTO_VIGENTE,
@@ -192,6 +194,9 @@ export type CandidatoRenovacao = {
   reembolsos?: ReembolsoMin[] | null;
   /** Cobrado direto na conta Stripe do médico: nunca entra no repasse. */
   cobrancaDireta?: boolean;
+  /** Snapshot da comissão da BION gravado no pagamento (10% antes da virada de 22/12/2026, 15% depois). */
+  comissaoBionPct?: number | null;
+  comissaoBionCentavos?: number | null;
 };
 export const STATUS_RENOVACAO_REPASSE = ["renovada", "chamada_marcada"] as const;
 
@@ -267,9 +272,9 @@ export type ItemCalculado = {
 
 export const chaveDoItem = (tipo: TipoItem, id: string) => `${tipo}:${id}`;
 
-/** Item da consulta realizada. Reembolso parcial efetivo: sai a parte do médico (90%). */
+/** Item da consulta realizada. Reembolso parcial efetivo: sai a parte do médico (85%). */
 export function itemDaConsulta(c: CandidatoConsulta): ItemCalculado {
-  const l = liquidoComReembolso(reaisParaCentavos(c.valor), c.pagamento?.taxaGatewayCentavos ?? 0, totalReembolsadoCentavos(c.pagamento?.reembolsos));
+  const l = liquidoComReembolso(reaisParaCentavos(c.valor), c.pagamento?.taxaGatewayCentavos ?? 0, totalReembolsadoCentavos(c.pagamento?.reembolsos), c.pagamento);
   return {
     tipo: "consulta",
     chave: chaveDoItem("consulta", c.id),
@@ -285,9 +290,9 @@ export function itemDaConsulta(c: CandidatoConsulta): ItemCalculado {
   };
 }
 
-/** Item da renovação paga: mesma divisão da consulta (90% médico), sobre valorCentavos. */
+/** Item da renovação paga: mesma divisão da consulta (85% médico), sobre valorCentavos. */
 export function itemDaRenovacao(r: CandidatoRenovacao & { valorCentavos: number; respondidoEm: Date }): ItemCalculado {
-  const l = liquidoComReembolso(r.valorCentavos, r.taxaGatewayCentavos ?? 0, totalReembolsadoCentavos(r.reembolsos));
+  const l = liquidoComReembolso(r.valorCentavos, r.taxaGatewayCentavos ?? 0, totalReembolsadoCentavos(r.reembolsos), r);
   return {
     tipo: "renovacao",
     chave: chaveDoItem("renovacao", r.id),
@@ -425,6 +430,8 @@ export type ReembolsoParaAjuste = {
   remarcacaoId: string | null;
   /** Reembolso do pagamento de um PedidoRenovacao (item 'renovacao'). */
   pedidoRenovacaoId?: string | null;
+  /** Snapshot da comissão da BION do pagamento reembolsado (parte do médico = 100 − pct). */
+  comissaoBionPct?: number | null;
 };
 
 export type ItemGravado = {
@@ -442,8 +449,8 @@ export type AjusteNovo = { reembolsoId: string; consultaId: string | null; chave
  * Reembolsos efetivados DEPOIS de o item correspondente ter sido gravado
  * num repasse viram desconto (parte do médico), limitado ao que o médico
  * recebeu naquele item menos os descontos já feitos.
- * - consulta: 90% do reembolso (o app devolve os 10% dele);
- * - renovação paga: 90% do reembolso (como a consulta);
+ * - consulta: 85% do reembolso (o app devolve os 15% dele);
+ * - renovação paga: 85% do reembolso (como a consulta);
  * - multa de remarcação: 50% do valor devolvido;
  * - multa de cancelamento: 50% do que o reembolso devolveu ALÉM de
  *   (valor − multa), que é o reembolso automático do cancelamento.
@@ -464,7 +471,7 @@ export function ajustesNovos(params: {
     let parte: number;
     if (r.pedidoRenovacaoId) {
       chave = chaveDoItem("renovacao", r.pedidoRenovacaoId);
-      parte = pct(r.valorCentavos, PARTE_MEDICO_CONSULTA_PCT);
+      parte = pct(r.valorCentavos, 100 - comissaoPctDoPagamento(r));
     } else if (!r.consultaId) {
       continue;
     } else if (r.remarcacaoId) {
@@ -472,7 +479,7 @@ export function ajustesNovos(params: {
       parte = divisaoDaMulta(r.valorCentavos).medicoCentavos;
     } else if (params.itens.has(chaveDoItem("consulta", r.consultaId))) {
       chave = chaveDoItem("consulta", r.consultaId);
-      parte = pct(r.valorCentavos, PARTE_MEDICO_CONSULTA_PCT);
+      parte = pct(r.valorCentavos, 100 - comissaoPctDoPagamento(r));
     } else {
       chave = chaveDoItem("multa_cancelamento", r.consultaId);
       const item = params.itens.get(chave);
@@ -567,7 +574,7 @@ async function carregarCandidatos(c: Cliente, medicoId: string, corte: Date) {
         pago: true,
         tipoAtendimento: true,
         // Taxa real do Stripe (balance_transaction.fee) → pagamento.taxaGatewayCentavos.
-        pagamento: { select: { id: true, status: true, stripeTaxaCentavos: true, stripeContaMedico: true, reembolsos: { select: selReembolso } } },
+        pagamento: { select: { id: true, status: true, stripeTaxaCentavos: true, stripeContaMedico: true, ...SELECT_SNAPSHOT_COMISSAO, reembolsos: { select: selReembolso } } },
         // Modelo 21/11: se já virou TransferenciaMedico, nunca entra no PIX.
         transferencias: { select: { id: true }, take: 1 },
         eventos: { where: { tipo: { in: TIPOS_EVENTO_DESFECHO } }, select: selEventoDesfecho },
@@ -625,7 +632,7 @@ async function carregarCandidatos(c: Cliente, medicoId: string, corte: Date) {
       respondidoEm: true,
       valorCentavos: true,
       pagamentoId: true,
-      pagamento: { select: { status: true, stripeTaxaCentavos: true, stripeContaMedico: true, reembolsos: { select: selReembolso } } },
+      pagamento: { select: { status: true, stripeTaxaCentavos: true, stripeContaMedico: true, ...SELECT_SNAPSHOT_COMISSAO, reembolsos: { select: selReembolso } } },
     },
   });
   // Trava: um pagamento que já entrou num repasse (pela consulta ou pelo
@@ -659,6 +666,8 @@ async function carregarCandidatos(c: Cliente, medicoId: string, corte: Date) {
         pagamentoId: p.pagamentoId,
         pagamentoStatus: p.pagamento?.status ?? null,
         taxaGatewayCentavos: p.pagamento?.stripeTaxaCentavos ?? null,
+        comissaoBionPct: p.pagamento?.comissaoBionPct ?? null,
+        comissaoBionCentavos: p.pagamento?.comissaoBionCentavos ?? null,
         reembolsos: (p.pagamento?.reembolsos ?? []).map(comEfetivo),
         cobrancaDireta: cobradoDiretoNoStripe(p.pagamento),
       }),
@@ -711,7 +720,7 @@ async function calcularAjustesNovos(c: Cliente, medicoId: string, corte: Date): 
       decididoEm: true,
       remarcacaoId: true,
       remarcacao: { select: { consultaId: true } },
-      pagamento: { select: { consultaId: true, pedidoRenovacao: { select: { id: true, medicoId: true } } } },
+      pagamento: { select: { consultaId: true, ...SELECT_SNAPSHOT_COMISSAO, pedidoRenovacao: { select: { id: true, medicoId: true } } } },
     },
   });
   const lista: ReembolsoParaAjuste[] = reembolsos
@@ -721,6 +730,7 @@ async function calcularAjustesNovos(c: Cliente, medicoId: string, corte: Date): 
       efetivoEm: efetivoEm(r),
       consultaId: r.remarcacao?.consultaId ?? r.pagamento?.consultaId ?? "",
       remarcacaoId: r.remarcacaoId,
+      comissaoBionPct: r.pagamento?.comissaoBionPct ?? null,
       // Pagamento de renovação não tem consulta; só conta se o pedido é deste médico.
       pedidoRenovacaoId:
         !r.remarcacaoId && !r.pagamento?.consultaId && r.pagamento?.pedidoRenovacao?.medicoId === medicoId

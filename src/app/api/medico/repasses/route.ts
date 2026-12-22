@@ -79,7 +79,7 @@ async function respostaLegada(medico: Medico) {
       ajustes: previa.ajustes.map((a) => ({ valorCentavos: a.valorCentavos, aplicadoCentavos: a.aplicadoCentavos })),
     },
     recebidoDiretoStripe: {
-      aviso: "Valor cobrado direto na sua conta Stripe, antes da comissão da BION (10%) e da taxa do Stripe. Não entra no repasse da plataforma.",
+      aviso: "Valor cobrado direto na sua conta Stripe, antes da comissão da BION (15%) e da taxa do Stripe. Não entra no repasse da plataforma.",
       totais: totalRecebidoDireto(diretos),
       itens: diretos,
     },
@@ -119,6 +119,8 @@ async function respostaPlataforma(medico: Medico) {
           select: {
             valor: true,
             stripeTaxaCentavos: true,
+            comissaoBionPct: true,
+            comissaoBionCentavos: true,
             // Todas as transferências do pagamento: a consulta define o
             // "retido", e uma transferência de multa também pode ter sido
             // revertida por um reembolso (reembolso que come a multa).
@@ -206,7 +208,7 @@ async function respostaPlataforma(medico: Medico) {
   for (const c of consultas) {
     const bruto = reaisParaCentavos(c.valor);
     const taxa = c.pagamento?.stripeTaxaCentavos ?? null;
-    const v = liquidoDaConsulta(bruto, taxa);
+    const v = liquidoDaConsulta(bruto, taxa, c.pagamento);
     const rs = c.pagamento?.reembolsos ?? [];
     const transfers = c.pagamento?.transferencias ?? [];
     // A transferência da consulta (qualquer status) tira a consulta do
@@ -328,14 +330,14 @@ async function respostaPlataforma(medico: Medico) {
           reembolsos: { none: { status: { in: ["aprovado", "processado"] } } },
         },
       },
-      select: { valor: true, pagamento: { select: { stripeTaxaCentavos: true } } },
+      select: { valor: true, pagamento: { select: { stripeTaxaCentavos: true, comissaoBionPct: true, comissaoBionCentavos: true } } },
     }),
   ]);
   const st = somaTransferencias._sum;
   const reembolsosCentavos = somaReversoes._sum.stripeReversalValorCentavos ?? 0;
   const descontoChargebackCentavos = st.descontoChargebackCentavos ?? 0;
   const retidoTotalCentavos = retidoRows.reduce((acc, c) => {
-    const v = liquidoDaConsulta(reaisParaCentavos(c.valor), c.pagamento?.stripeTaxaCentavos ?? null);
+    const v = liquidoDaConsulta(reaisParaCentavos(c.valor), c.pagamento?.stripeTaxaCentavos ?? null, c.pagamento);
     return acc + (v.brutoCentavos - v.comissaoCentavos - v.taxaCentavos);
   }, 0);
 
@@ -384,7 +386,7 @@ async function respostaPlataforma(medico: Medico) {
       descontoChargebackCentavos,
       liquidoCentavos: (st.liquidoCentavos ?? 0) - reembolsosCentavos - descontoChargebackCentavos,
     },
-    aviso: "A BION fica com 10%. A taxa do cartão sai do médico, inclusive no reembolso. O depósito no banco segue o calendário da Stripe.",
+    aviso: "A BION fica com 15%. A taxa do cartão sai do médico, inclusive no reembolso. O depósito no banco segue o calendário da Stripe.",
   });
 }
 

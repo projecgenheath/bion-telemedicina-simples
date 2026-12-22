@@ -121,14 +121,14 @@ async function main() {
   verifica(!curto.ok && curto.status === 400, "motivo com menos de 10 caracteres: 400", curto);
   const prev1 = await previaCorrecaoDesfecho(k1.id, agora);
   const opR = prev1?.opcoes.find((o) => o.novo === "realizada");
-  verifica(prev1?.atual === "sem_desfecho" && opR?.ok && opR.plano.dinheiro.efeito === "entra_no_proximo_repasse" && opR.plano.dinheiro.liquidoMedicoCentavos === 18000,
-    "prévia: sem desfecho → realizada entra no próximo fechamento (R$ 180)", opR);
+  verifica(prev1?.atual === "sem_desfecho" && opR?.ok && opR.plano.dinheiro.efeito === "entra_no_proximo_repasse" && opR.plano.dinheiro.liquidoMedicoCentavos === 17000,
+    "prévia: sem desfecho → realizada entra no próximo fechamento (R$ 170)", opR);
   const c1 = await corrigirDesfecho({ consultaId: k1.id, novo: "realizada", motivo: MOTIVO, admin, esperado: "sem_desfecho", agora });
   verifica(c1.ok && !c1.jaAplicado && c1.status === "concluida", "grava: status concluída", c1);
   const n1 = await guardaTextos("sem desfecho → realizada (paga)");
   verifica(n1.pac.length === 0, "sem desfecho → realizada: o paciente NÃO é notificado (nada muda na tela dele)", n1.pac.map((n) => n.texto));
   verifica(n1.med.length === 1 && n1.med[0].tipo === "agenda" && n1.med[0].titulo === "Desfecho corrigido pela administração" &&
-    n1.med[0].texto === "A administração registrou a consulta de Clínica de 02/05 às 09:00 como realizada. Os R$ 180,00 desta consulta entram no seu próximo repasse.",
+    n1.med[0].texto === "A administração registrou a consulta de Clínica de 02/05 às 09:00 como realizada. Os R$ 170,00 desta consulta entram no seu próximo repasse.",
     "notifica o médico (passa a receber), texto sem termo interno", n1.med.map((n) => n.texto));
   verifica(c1.ok && c1.plano?.notificarPaciente === false && c1.plano.motivoParaPaciente === false, "plano: não notifica o paciente nem envia o motivo");
   const aud1 = await db.auditLog.findFirst({ where: { entidadeId: k1.id, acao: "CONSULTA_DESFECHO_CORRIGIDO" } });
@@ -185,7 +185,7 @@ async function main() {
   await consulta(sp("2030-05-03", "11:00"), { status: "concluida" });
   await fecharRepasseDoMedico(med.id, "2030-05-03", sp("2030-05-03", "23:30"));
   const aj3 = await db.repasseAjuste.findFirst({ where: { consultaId: k3.id, motivo: "reembolso" } });
-  verifica(aj3?.valorCentavos === 18000, "reembolso depois da correção vira desconto de R$ 180 (mecanismo existente)", aj3);
+  verifica(aj3?.valorCentavos === 17000, "reembolso depois da correção vira desconto de R$ 170 (mecanismo existente)", aj3);
 
   /* ---------- reembolso já aprovado → recusa clara ---------- */
   const r3b = await corrigirDesfecho({ consultaId: k3.id, novo: "realizada", motivo: MOTIVO, admin, agora: agora3 });
@@ -203,7 +203,7 @@ async function main() {
   const n4 = await guardaTextos("falha técnica → falta do paciente (paga, no prazo)");
   verifica(n4.pac[0]?.texto === "O registro da consulta de Clínica de 02/05 às 13:00 foi corrigido. Antes estava como falha técnica, agora está como falta. Se você teve um imprevisto, pode pedir o reembolso pelo app até 09/05 às 13:00. Motivo: Paciente não entrou; queda foi só do lado dele.",
     "paciente: falta com prazo do reembolso em São Paulo e o motivo", n4.pac.map((n) => n.texto));
-  verifica(n4.med[0]?.texto === "O registro da consulta de Clínica de 02/05 às 13:00 foi corrigido pela administração. Antes estava como falha técnica, agora está como falta do paciente. Os R$ 180,00 desta consulta entram no seu próximo repasse.",
+  verifica(n4.med[0]?.texto === "O registro da consulta de Clínica de 02/05 às 13:00 foi corrigido pela administração. Antes estava como falha técnica, agora está como falta do paciente. Os R$ 170,00 desta consulta entram no seu próximo repasse.",
     "médico: falta do paciente, passa a receber", n4.med.map((n) => n.texto));
   verifica((await detalhesAud(k4.id)).motivoEnviadoAoPaciente === true, "auditoria: motivo enviado (novo desfecho é falta)");
   const pedido4 = await pedirReembolsoManual({ consultaId: k4.id, pacienteId: pac.id, justificativa: "Tive um imprevisto sério.", agora });
@@ -239,7 +239,7 @@ async function main() {
   const n12 = await guardaTextos("sem desfecho → falta do paciente (paga, no prazo)");
   verifica(c12.ok && n12.pac[0]?.texto === "A consulta de Clínica de 02/05 às 15:30 foi registrada como falta. Se você teve um imprevisto, pode pedir o reembolso pelo app até 09/05 às 15:30. Motivo: O paciente não entrou em nenhum momento.",
     "sem desfecho → falta: \"foi registrada como falta\", com o motivo", n12.pac.map((n) => n.texto));
-  verifica(n12.med[0]?.texto === "A administração registrou a consulta de Clínica de 02/05 às 15:30 como falta do paciente. Os R$ 180,00 desta consulta entram no seu próximo repasse.",
+  verifica(n12.med[0]?.texto === "A administração registrou a consulta de Clínica de 02/05 às 15:30 como falta do paciente. Os R$ 170,00 desta consulta entram no seu próximo repasse.",
     "médico: registrada como falta do paciente, passa a receber", n12.med.map((n) => n.texto));
 
   /* ---------- sem desfecho → falha técnica (não paga) ---------- */
