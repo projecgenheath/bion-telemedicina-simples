@@ -106,7 +106,7 @@ export {
 
 type EstadoFresco = {
   usuario: {
-    id: string; nome: string; email: string; role: "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA";
+    id: string; nome: string; email: string; role: "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA" | "CAPTADOR";
     precisaTrocarSenha?: boolean; // V4 — troca obrigatória (contas criadas pelo admin)
   };
   medicoes?: {

@@ -70,7 +70,7 @@ function SalaConsulta() {
   // não escolhe mais sozinho: useSalaConsulta.ts). Enquanto o store
   // carrega, mostra carregando — não um falso "não encontrada".
   const pedido = useSearchParams().get("consulta");
-  if (sessao.role === "clinica") return null;
+  if (sessao.role === "clinica" || sessao.role === "captador") return null;
   const consultaId = pedido && ID_VALIDO.test(pedido) ? pedido : undefined;
   if (!consultaId) return <ConsultaNaoEncontrada role={sessao.role} />;
   if (carregando) return <TelaCarregando texto="Preparando sala de consulta…" />;

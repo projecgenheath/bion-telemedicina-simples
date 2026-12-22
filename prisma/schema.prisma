@@ -8,7 +8,7 @@ datasource db {
 }
 
 // Papéis de acesso da plataforma BION
-// PACIENTE | MEDICO | ADMIN | CLINICA (string — SQLite não suporta enum nativo)
+// PACIENTE | MEDICO | ADMIN | CLINICA | CAPTADOR (string — SQLite não suporta enum nativo)
 
 model User {
   id             String   @id @default(cuid())
@@ -17,7 +17,7 @@ model User {
   nome           String
   email          String   @unique
   senhaHash      String
-  role           String   @default("PACIENTE") // PACIENTE | MEDICO | ADMIN | CLINICA
+  role           String   @default("PACIENTE") // PACIENTE | MEDICO | ADMIN | CLINICA | CAPTADOR
   status         String   @default("ativo") // ativo | inativo | suspenso
   // V4: contas criadas pela administração nascem com senha padrão — troca
   // obrigatória no primeiro acesso (liberada após POST /api/auth/senha).
@@ -78,6 +78,11 @@ model User {
   consultasAgendadasPor      Consulta[]         @relation("ConsultaAgendadaPor")
   pagamentosConfirmadosPor   Consulta[]         @relation("ConsultaPagamentoConfirmadoPor")
   acessosConsultaReemitidos  AcessoConsulta[]   @relation("AcessoConsultaReemitidoPor")
+  // Captadores (PR 2)
+  perfilCaptador             PerfilCaptador?    @relation("PerfilCaptadorUsuario")
+  captadoresAprovados        PerfilCaptador[]   @relation("PerfilCaptadorAprovadoPor")
+  repassesCaptadorCriados    RepasseCaptador[]  @relation("RepasseCaptadorCriadoPor")
+  repassesCaptadorPagos      RepasseCaptador[]  @relation("RepasseCaptadorPagoPor")
 }
 
 model Sessao {
@@ -309,10 +314,25 @@ model Consulta {
   pagamentoConfirmadoPor       User?            @relation("ConsultaPagamentoConfirmadoPor", fields: [pagamentoConfirmadoPorUserId], references: [id], onDelete: SetNull)
   acessoConsulta               AcessoConsulta?
 
+  // Captadores (PR 2 — campos aditivos anuláveis; nulos em todas as consultas existentes)
+  captadorId                   String?
+  captador                     PerfilCaptador?          @relation("ConsultaCaptador", fields: [captadorId], references: [id], onDelete: SetNull)
+  pacienteSemContaId           String?
+  pacienteSemConta             PacienteSemConta?        @relation(fields: [pacienteSemContaId], references: [id], onDelete: SetNull)
+  vinculoCaptadorId            String?
+  vinculoCaptador              VinculoCaptadorPaciente? @relation("ConsultaVinculoCaptador", fields: [vinculoCaptadorId], references: [id], onDelete: SetNull)
+
+  vinculosCaptadorOrigem       VinculoCaptadorPaciente[] @relation("VinculoCaptadorConsultaOrigem")
+  comissoesCaptador            ComissaoCaptador[]
+  sessoesPacienteCpf           SessaoPacienteCpf[]
+
   @@unique([id, medicoId]) // alvo das FKs (consultaId, medicoId) do repasse
   @@index([consultaOrigemId])
   @@index([clinicaId])
   @@index([pacienteClinicaId])
+  @@index([captadorId])
+  @@index([pacienteSemContaId])
+  @@index([vinculoCaptadorId])
 }
 
 // Cobrança da consulta. O CLIENTE NUNCA define `pago` — a confirmação vem do
@@ -355,6 +375,9 @@ model Pagamento {
   // B2B Clínicas (PR 1 — Stripe Connect direto da clínica)
   recebedorClinicaId String?
   recebedorClinica   Clinica? @relation("PagamentoRecebedorClinica", fields: [recebedorClinicaId], references: [id], onDelete: SetNull)
+
+  // Captadores (PR 2)
+  comissoesCaptador ComissaoCaptador[]
 
   @@index([recebedorClinicaId])
 }
@@ -1406,4 +1429,193 @@ model SessaoPacienteLink {
 
   @@index([acessoId])
   @@index([expiraEm])
+}
+
+// =====================================================================
+// Captadores (PR 2 — schema + RLS, carteira de 12 meses e sessão por CPF)
+// Migration: prisma/migrations/20261222030000_captadores_base_rls (NÃO aplicada em produção).
+// Todas as tabelas: RLS ligado, sem policies e sem grants para
+// anon/authenticated (acesso exclusivo pelo servidor via Prisma).
+// CPF nunca em texto puro: cpfCifrado = AES-256-GCM (cofre, mesmo formato
+// "v1:iv:tag:ciphertext" de PacienteClinica); cpfHash = HMAC-SHA256 dos 11
+// dígitos (hashCpf do cofre), comparável entre todas as tabelas.
+// Status são strings com CHECK na migration SQL (padrão do projeto).
+// =====================================================================
+
+// Perfil do captador (1 por User com role CAPTADOR). Nasce "pendente" e só
+// agenda pacientes pela página exclusiva depois de aprovado pelo admin.
+model PerfilCaptador {
+  id              String    @id @default(cuid())
+  usuarioId       String    @unique
+  usuario         User      @relation("PerfilCaptadorUsuario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  status          String    @default("pendente") // pendente | aprovado | rejeitado | suspenso
+  slug            String    @unique // identificação da página exclusiva do captador (minúsculas, números e hífen)
+  nomeExibicao    String
+  telefoneContato String?
+  cpfCifrado      String? // AES-256-GCM (cofre)
+  cpfHash         String?   @unique // HMAC-SHA256 dos 11 dígitos
+  tipoChavePix    String? // cpf | cnpj | email | telefone | aleatoria (repasse manual)
+  chavePix        String?
+  aprovadoPorId   String?
+  aprovadoPor     User?     @relation("PerfilCaptadorAprovadoPor", fields: [aprovadoPorId], references: [id], onDelete: SetNull)
+  aprovadoEm      DateTime?
+  rejeitadoEm     DateTime?
+  suspensoEm      DateTime?
+  motivoStatus    String?
+  criadoEm        DateTime  @default(now())
+  atualizadoEm    DateTime  @updatedAt
+
+  consultas       Consulta[]                @relation("ConsultaCaptador")
+  vinculos        VinculoCaptadorPaciente[]
+  comissoes       ComissaoCaptador[]
+  repasses        RepasseCaptador[]
+
+  @@index([status])
+}
+
+// Paciente atendido sem conta de e-mail, identificado por CPF + data de nascimento.
+model PacienteSemConta {
+  id             String   @id @default(cuid())
+  cpfHash        String   @unique // HMAC-SHA256 dos 11 dígitos
+  cpfCifrado     String // AES-256-GCM (cofre)
+  cpfUltimos4    String? // só para exibição mascarada
+  nomeCompleto   String
+  dataNascimento DateTime @db.Date // data civil, para conferência exata com o informado
+  telefone       String?
+  criadoEm       DateTime @default(now())
+  atualizadoEm   DateTime @updatedAt
+
+  consultas Consulta[]
+  vinculos  VinculoCaptadorPaciente[]
+  sessoes   SessaoPacienteCpf[]
+}
+
+// Carteira de 12 meses: reservado no agendamento, ativo no 1º pagamento
+// confirmado (expiraEm = ativadoEm + 12 meses). Só UM vínculo "ativo" por CPF
+// ao mesmo tempo — índice único PARCIAL no SQL da migration (o Prisma não
+// descreve índice parcial; ver prisma/indices-parciais.md):
+//   CREATE UNIQUE INDEX "VinculoCaptadorPaciente_cpfHash_ativo_key"
+//     ON "VinculoCaptadorPaciente"("cpfHash") WHERE "status" = 'ativo';
+model VinculoCaptadorPaciente {
+  id                 String            @id @default(cuid())
+  captadorId         String
+  captador           PerfilCaptador    @relation(fields: [captadorId], references: [id], onDelete: Restrict)
+  pacienteSemContaId String?
+  pacienteSemConta   PacienteSemConta? @relation(fields: [pacienteSemContaId], references: [id], onDelete: SetNull)
+  cpfHash            String // cobre qualquer consulta desse CPF
+  status             String            @default("reservado") // reservado | ativo | expirado | cancelado
+  consultaOrigemId   String?
+  consultaOrigem     Consulta?         @relation("VinculoCaptadorConsultaOrigem", fields: [consultaOrigemId], references: [id], onDelete: SetNull)
+  reservadoEm        DateTime          @default(now())
+  ativadoEm          DateTime?
+  expiraEm           DateTime?
+  canceladoEm        DateTime?
+  motivoCancelamento String?
+  criadoEm           DateTime          @default(now())
+  atualizadoEm       DateTime          @updatedAt
+
+  consultas Consulta[]         @relation("ConsultaVinculoCaptador")
+  comissoes ComissaoCaptador[]
+
+  @@index([captadorId, status])
+  @@index([cpfHash, status])
+  @@index([pacienteSemContaId])
+  @@index([consultaOrigemId])
+  @@index([status, expiraEm])
+}
+
+// Repasse MANUAL ao captador (mesmo modelo manual dos repasses do app).
+model RepasseCaptador {
+  id                  String         @id @default(cuid())
+  captadorId          String
+  captador            PerfilCaptador @relation(fields: [captadorId], references: [id], onDelete: Restrict)
+  valorTotalCentavos  Int            @default(0)
+  quantidadeConsultas Int            @default(0)
+  status              String         @default("aberto") // aberto | pago | cancelado
+  observacao          String?
+  comprovanteRef      String? // referência do comprovante no bucket PRIVADO (nunca URL pública)
+  tipoChavePix        String? // snapshot dos dados PIX usados no pagamento manual
+  chavePix            String?
+  criadoPorId         String?
+  criadoPor           User?          @relation("RepasseCaptadorCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  pagoPorId           String?
+  pagoPor             User?          @relation("RepasseCaptadorPagoPor", fields: [pagoPorId], references: [id], onDelete: SetNull)
+  pagoEm              DateTime?
+  canceladoEm         DateTime?
+  criadoEm            DateTime       @default(now())
+  atualizadoEm        DateTime       @updatedAt
+
+  comissoes ComissaoCaptador[]
+
+  @@index([captadorId, status])
+}
+
+// Comissão do captador por consulta: 50% dos 15% brutos da BION = 7,5% fixo
+// (percentualBps = 750). BION absorve o Stripe. Valores em snapshot, centavos.
+model ComissaoCaptador {
+  id                  String                   @id @default(cuid())
+  captadorId          String
+  captador            PerfilCaptador           @relation(fields: [captadorId], references: [id], onDelete: Restrict)
+  consultaId          String                   @unique // uma comissão por consulta
+  consulta            Consulta                 @relation(fields: [consultaId], references: [id], onDelete: Restrict)
+  pagamentoId         String?
+  pagamento           Pagamento?               @relation(fields: [pagamentoId], references: [id], onDelete: SetNull)
+  vinculoId           String?
+  vinculo             VinculoCaptadorPaciente? @relation(fields: [vinculoId], references: [id], onDelete: SetNull)
+  repasseCaptadorId   String?
+  repasseCaptador     RepasseCaptador?         @relation(fields: [repasseCaptadorId], references: [id], onDelete: SetNull)
+  baseCalculoCentavos Int // valor bruto da consulta, em centavos
+  percentualBps       Int                      @default(750) // pontos-base: 750 = 7,5%
+  valorCentavos       Int // round(baseCalculoCentavos × percentualBps / 10000)
+  status              String                   @default("prevista") // prevista | confirmada | estornada | paga
+  confirmadaEm        DateTime?
+  estornadaEm         DateTime?
+  pagaEm              DateTime?
+  motivoEstorno       String?
+  criadoEm            DateTime                 @default(now())
+  atualizadoEm        DateTime                 @updatedAt
+
+  @@index([captadorId, status])
+  @@index([pagamentoId])
+  @@index([vinculoId])
+  @@index([repasseCaptadorId])
+}
+
+// Sessão curta do paciente autenticado por CPF + data de nascimento
+// (link /c/[token] ou portal /entrar). Só o SHA-256 do token opaco é gravado.
+model SessaoPacienteCpf {
+  id                 String            @id @default(cuid())
+  tokenHash          String            @unique // SHA-256 do token opaco (nunca o token puro)
+  cpfHash            String
+  pacienteSemContaId String?
+  pacienteSemConta   PacienteSemConta? @relation(fields: [pacienteSemContaId], references: [id], onDelete: Cascade)
+  consultaId         String?
+  consulta           Consulta?         @relation(fields: [consultaId], references: [id], onDelete: Cascade)
+  escopo             String            @default("consulta") // consulta | portal
+  expiraEm           DateTime
+  revogadaEm         DateTime?
+  ipHash             String?
+  userAgent          String? // truncado
+  ultimoUsoEm        DateTime?
+  criadoEm           DateTime          @default(now())
+
+  @@index([cpfHash])
+  @@index([pacienteSemContaId])
+  @@index([consultaId])
+  @@index([expiraEm])
+}
+
+// Trava de 5 erros + log de auditoria do acesso por CPF + data de nascimento.
+model TentativaAcessoPaciente {
+  id           String    @id @default(cuid())
+  cpfHash      String?
+  ipHash       String
+  rota         String // link_consulta | portal_cpf
+  sucesso      Boolean   @default(false)
+  motivo       String? // interno, só auditoria (a resposta ao paciente é sempre neutra)
+  bloqueadoAte DateTime?
+  criadoEm     DateTime  @default(now())
+
+  @@index([cpfHash, criadoEm])
+  @@index([ipHash, criadoEm])
 }

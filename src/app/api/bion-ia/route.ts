@@ -211,7 +211,7 @@ export async function POST(req: NextRequest) {
     // código → médico e troca ao montar o card (nome do médico não vai à IA).
     let medicosCodificados: MedicoCodificado[] = [];
     let instrucoes: string;
-    if (usuario.role === "CLINICA") {
+    if (usuario.role === "CLINICA" || usuario.role === "CAPTADOR") {
       return Response.json({ erro: "Acesso negado" }, { status: 403 });
     }
     if (usuario.role === "PACIENTE") {

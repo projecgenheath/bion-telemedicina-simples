@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
 
     await registrarAudit(
       row
-        ? { id: row.id, nome: row.nome, email: row.email, role: row.role as "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA", precisaTrocarSenha: row.precisaTrocarSenha }
+        ? { id: row.id, nome: row.nome, email: row.email, role: row.role as "PACIENTE" | "MEDICO" | "ADMIN" | "CLINICA" | "CAPTADOR", precisaTrocarSenha: row.precisaTrocarSenha }
         : null,
       {
         acao: "SENHA_REDEFINICAO_SOLICITADA",
