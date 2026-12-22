@@ -24,6 +24,8 @@ export async function enviarEmail(opts: {
   texto: string;
   html: string;
 }): Promise<ResultadoEmail> {
+  // Paciente sem conta (link do captador): o endereço técnico não existe.
+  if (opts.para.endsWith("@sem-login.bion.internal")) return { ok: false, motivo: "paciente_sem_email" };
   const cfg = configSmtpDeEnv(process.env);
   if (!cfg) return { ok: false, motivo: "smtp_nao_configurado" };
   try {

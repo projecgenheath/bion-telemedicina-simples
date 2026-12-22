@@ -141,6 +141,9 @@ export function detalheAuditoriaAdmin(acao: string, detalhes: string | null | un
       // O evento grava e-mail e IP crus; no painel/CSV isso é dado pessoal
       // fora do padrão de minimização das outras telas.
       return "Bloqueio por excesso de tentativas de login (e-mail e IP omitidos)";
+    case "CONSENTIMENTO_TELECONSULTA_LINK":
+      // O IP fica no banco como prova do aceite; na tela e no CSV do admin, não.
+      return detalhes.replace(/ IP \S+$/, " (IP omitido)");
     case "LGPD_STORAGE_REMOCAO_PENDENTE": {
       try {
         const j = JSON.parse(detalhes) as { paths?: unknown };

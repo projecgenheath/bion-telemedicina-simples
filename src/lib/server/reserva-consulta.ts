@@ -2,8 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { registrarAudit } from "@/lib/server/auth";
 import { gatewayCheckout } from "@/lib/server/gateway-pagamento";
-import { RESERVA_CONSULTA_MIN } from "@/lib/stripe-checkout-logica";
-import { corteReserva } from "@/lib/reserva-consulta-logica";
+import { filtroReservaVencida, prazoPagamento } from "@/lib/reserva-consulta-logica";
 import { quandoClinica } from "@/lib/server/fuso";
 
 /**
@@ -12,7 +11,7 @@ import { quandoClinica } from "@/lib/server/fuso";
  * Agendar cria a consulta em "em_espera", e esse status ocupa o horário
  * (STATUS_LIBERAM_HORARIO, financeiro.ts). Sem prazo, quem desistia no meio
  * do cartão travava o horário para sempre. Aqui o horário volta a ficar livre
- * depois de RESERVA_CONSULTA_MIN (+ folga para a sessão do Stripe expirar
+ * depois do prazo de prazoPagamento (30 min; captador, até 2 h) (+ folga para a sessão do Stripe expirar
  * antes): o pagamento atrasado nunca cai numa reserva já liberada.
  */
 
@@ -42,14 +41,13 @@ export async function liberarReservasVencidas(
     where: {
       status: "em_espera",
       pago: false,
-      createdAt: { lte: corteReserva(agora) },
       // Consulta que já começou não é reserva: o fluxo de falta cuida dela.
       dataInicio: { gt: agora },
       // Pagamento já confirmado (mesmo com a consulta ainda em_espera por uma
       // fração de segundo) nunca é cancelado por este job.
-      OR: [
-        { pagamento: { is: null } },
-        { pagamento: { is: { status: { not: "confirmado" } } } },
+      AND: [
+        filtroReservaVencida(agora),
+        { OR: [{ pagamento: { is: null } }, { pagamento: { is: { status: { not: "confirmado" } } } }] },
       ],
     },
     select: {
@@ -58,6 +56,8 @@ export async function liberarReservasVencidas(
       medicoId: true,
       especialidade: true,
       dataInicio: true,
+      createdAt: true,
+      captadorId: true,
       medico: { select: { nome: true } },
       pagamento: {
         select: { id: true, status: true, stripeCheckoutSessionId: true, stripeContaMedico: true },
@@ -95,6 +95,7 @@ export async function liberarReservasVencidas(
     });
     if (u.count !== 1) continue;
     r.liberadas++;
+    const minutos = Math.round((prazoPagamento(c).getTime() - c.createdAt.getTime()) / 60_000);
 
     if (c.pagamento?.id) {
       await db.pagamento.updateMany({
@@ -107,7 +108,7 @@ export async function liberarReservasVencidas(
       data: {
         tipo: "agenda",
         titulo: "Reserva expirada",
-        texto: `O horário de ${c.especialidade} com ${c.medico.nome} em ${quandoClinica(c.dataInicio)} foi liberado porque o pagamento não foi concluído em ${RESERVA_CONSULTA_MIN} minutos. Escolha outro horário quando quiser.`,
+        texto: `O horário de ${c.especialidade} com ${c.medico.nome} em ${quandoClinica(c.dataInicio)} foi liberado porque o pagamento não foi concluído em ${minutos} minutos. Escolha outro horário quando quiser.`,
         usuarioId: c.pacienteId,
       },
     });
@@ -124,7 +125,7 @@ export async function liberarReservasVencidas(
       categoria: "consulta",
       entidade: "consulta",
       entidadeId: c.id,
-      detalhes: `Reserva sem pagamento liberada depois de ${RESERVA_CONSULTA_MIN} min (${c.especialidade}, ${c.medico.nome})`,
+      detalhes: `Reserva sem pagamento liberada depois de ${minutos} min (${c.especialidade}, ${c.medico.nome})`,
     });
   }
 

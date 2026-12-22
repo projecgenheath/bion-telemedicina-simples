@@ -22,4 +22,5 @@ export const ROTAS_SEM_MEDICAO = [
   "/travas",
   "/painel",
   "/p",
+  "/c",
 ] as const;

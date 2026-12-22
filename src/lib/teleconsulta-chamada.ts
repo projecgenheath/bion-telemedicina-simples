@@ -294,8 +294,9 @@ export class ChamadaTeleconsulta {
     private readonly streamLocal: { current: MediaStream | null },
     private readonly streamRemoto: { current: MediaStream | null },
     private readonly aoMudar: (e: EstadoChamada) => void,
+    baseApi?: string,
   ) {
-    this.base = `/api/telemedicina/${encodeURIComponent(consultaId)}`;
+    this.base = baseApi ?? `/api/telemedicina/${encodeURIComponent(consultaId)}`;
     this.celular = typeof navigator !== "undefined" && ehCelular(navigator.userAgent, navigator.maxTouchPoints ?? 0);
     // Só fora de produção: permite inspecionar a chamada pelo console / testes automatizados.
     if (process.env.NODE_ENV !== "production" && typeof window !== "undefined") {
