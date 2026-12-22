@@ -32,7 +32,9 @@ export type View =
   | "admin-agendamentos"
   | "admin-repasses"
   | "admin-clinicas"
+  | "admin-captadores"
   | "clinica"
+  | "captador"
   | "travas"
   | "medico-pacientes"
   | "paciente-app";
@@ -66,7 +68,9 @@ export const VIEW_TO_PATH: Record<View, string> = {
   "admin-agendamentos": "/admin-agendamentos",
   "admin-repasses": "/admin-repasses",
   "admin-clinicas": "/admin-clinicas",
+  "admin-captadores": "/admin-captadores",
   clinica: "/clinica",
+  captador: "/captador",
   travas: "/travas",
   "medico-pacientes": "/medico-pacientes",
   "paciente-app": "/paciente",
@@ -97,6 +101,7 @@ export const SO_ADMIN: View[] = [
   "admin-agendamentos",
   "admin-repasses",
   "admin-clinicas",
+  "admin-captadores",
   "auditoria",
   "llm-monitor",
   "relatorios",
@@ -108,6 +113,9 @@ export const SO_MEDICO: View[] = ["medico-pacientes", "medico-perfil", "avaliaco
 
 /** Exclusivas da clínica parceira (B2B). */
 export const SO_CLINICA_PARCEIRA: View[] = ["clinica"];
+
+/** Exclusivas do captador. */
+export const SO_CAPTADOR: View[] = ["captador"];
 
 /** Exclusivas do paciente (histórico clínico é a linha do tempo do PRÓPRIO paciente). */
 export const SO_PACIENTE: View[] = [
@@ -189,6 +197,7 @@ export function destinoGuardaPapel(role: Role, path: string): string | null {
   if (role === "clinica") return clinicaPodeVer(p) ? null : "/clinica";
   if (role === "paciente" && !pacientePodeVer(p)) return "/paciente";
   if (SO_CLINICA_PARCEIRA.includes(view)) return "/painel";
+  if (SO_CAPTADOR.includes(view)) return "/painel";
   if (SO_ADMIN.includes(view) && role !== "admin") return "/painel";
   if (SO_MEDICO.includes(view) && role !== "medico") return "/painel";
   if (SO_PACIENTE.includes(view) && role !== "paciente") return "/painel";
