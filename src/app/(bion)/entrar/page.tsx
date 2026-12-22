@@ -27,7 +27,9 @@ function ConteudoEntrar() {
 
   if (carregando) return <TelaCarregando />;
   if (autenticado) return <TelaCarregando texto="Redirecionando..." />;
-  return <Login cadastro={cadastro} voltar={voltar} />;
+  // Agendar pelo perfil do médico exige conta; erro de login e ?acesso=conta também são da aba com e-mail.
+  const aba = voltar || q.get("erro") || q.get("acesso") === "conta" ? "conta" : "paciente";
+  return <Login cadastro={cadastro} voltar={voltar} abaInicial={aba} />;
 }
 
 export default function PaginaEntrar() {

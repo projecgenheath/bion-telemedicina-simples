@@ -24,7 +24,7 @@ export type EstadoAcesso = {
   };
   sala: { estado: "antes" | "aberta" | "fechada"; abreEm: string; fechaEm: string };
 };
-type DocResumo = { id: string; tipo: string; titulo: string; cancelado: boolean; criadoEm: string };
+export type DocResumo = { id: string; tipo: string; titulo: string; cancelado: boolean; criadoEm: string };
 
 const FUSO = "America/Sao_Paulo";
 const fmtDia = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, weekday: "long", day: "numeric", month: "long" });
@@ -55,12 +55,15 @@ export function PainelConsulta({
   retorno,
   onMudou,
   onEntrarSala,
+  noPortal = false,
 }: {
   base: string;
   dados: EstadoAcesso;
   retorno: string | null;
   onMudou: () => Promise<void>;
   onEntrarSala: () => void;
+  /** No portal por CPF a saudação e os documentos ficam na lista, não em cada consulta. */
+  noPortal?: boolean;
 }) {
   const c = dados.consulta;
   const inicio = new Date(c.dataInicio);
@@ -70,8 +73,8 @@ export function PainelConsulta({
   return (
     <>
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">Olá, {dados.paciente}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Esta é a sua consulta por vídeo.</p>
+        <h1 className="text-2xl font-semibold text-foreground">{noPortal ? "Sua consulta" : `Olá, ${dados.paciente}`}</h1>
+        {noPortal ? null : <p className="mt-1 text-sm text-muted-foreground">Esta é a sua consulta por vídeo.</p>}
       </div>
       <Cartao>
         <div>
@@ -113,7 +116,13 @@ export function PainelConsulta({
         </Cartao>
       ) : concluida ? (
         <Cartao titulo="Consulta concluída">
-          <p className="text-sm text-muted-foreground">Seus documentos desta consulta aparecem abaixo.</p>
+          <p className="text-sm text-muted-foreground">
+            {noPortal ? "Seus documentos aparecem na página inicial do seu acesso." : "Seus documentos desta consulta aparecem abaixo."}
+          </p>
+        </Cartao>
+      ) : !["confirmada", "em_espera"].includes(c.status) ? (
+        <Cartao titulo="Consulta não disponível">
+          <p className="text-sm text-muted-foreground">Fale com quem agendou a sua consulta para saber os próximos passos.</p>
         </Cartao>
       ) : dados.aceitePendente ? (
         <Aceite base={base} onAceitou={onMudou} />
@@ -123,7 +132,7 @@ export function PainelConsulta({
         <Sala dados={dados} onEntrar={onEntrarSala} />
       )}
 
-      <Documentos base={base} />
+      {noPortal ? null : <Documentos base={base} />}
     </>
   );
 }
@@ -260,7 +269,7 @@ function Sala({ dados, onEntrar }: { dados: EstadoAcesso; onEntrar: () => void }
       <p className="text-sm text-muted-foreground">
         {estado === "aberta"
           ? "A sala está aberta. Permita o uso da câmera e do microfone quando o aparelho pedir."
-          : `A sala abre em ${fmtData.format(abre)} às ${fmtHora.format(abre)}. Volte a este link no horário.`}
+          : `A sala abre em ${fmtData.format(abre)} às ${fmtHora.format(abre)}. Volte aqui no horário.`}
       </p>
       <button type="button" className={BOTAO} disabled={estado !== "aberta"} onClick={onEntrar}>
         <Video className="size-5" aria-hidden /> Entrar na consulta
@@ -272,7 +281,6 @@ function Sala({ dados, onEntrar }: { dados: EstadoAcesso; onEntrar: () => void }
 function Documentos({ base }: { base: string }) {
   const [docs, setDocs] = useState<DocResumo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [baixando, setBaixando] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     const r = await chamarApi<{ documentos: DocResumo[] }>(`${base}/documentos`);
@@ -289,6 +297,31 @@ function Documentos({ base }: { base: string }) {
       clearInterval(id);
     };
   }, [carregar]);
+
+  return (
+    <ListaDocumentos
+      base={base}
+      docs={docs}
+      falha={erro}
+      vazio={`Quando o médico emitir uma receita ou um atestado desta consulta, ele aparece aqui (últimos ${JANELA_DOCUMENTOS_RECENTES_DIAS} dias).`}
+    />
+  );
+}
+
+/** Receitas e atestados com o botão de baixar (PDF gerado no aparelho). */
+export function ListaDocumentos({
+  base,
+  docs,
+  vazio,
+  falha = null,
+}: {
+  base: string;
+  docs: DocResumo[] | null;
+  vazio: string;
+  falha?: string | null;
+}) {
+  const [erro, setErro] = useState<string | null>(null);
+  const [baixando, setBaixando] = useState<string | null>(null);
 
   async function baixar(id: string) {
     setBaixando(id);
@@ -333,12 +366,9 @@ function Documentos({ base }: { base: string }) {
           ))}
         </ul>
       ) : docs ? (
-        <p className="text-sm text-muted-foreground">
-          Quando o médico emitir uma receita ou um atestado desta consulta, ele aparece aqui (últimos{" "}
-          {JANELA_DOCUMENTOS_RECENTES_DIAS} dias).
-        </p>
+        <p className="text-sm text-muted-foreground">{vazio}</p>
       ) : null}
-      <Erro>{erro}</Erro>
+      <Erro>{erro ?? falha}</Erro>
     </Cartao>
   );
 }

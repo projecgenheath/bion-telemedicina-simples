@@ -14,7 +14,7 @@ export function TelaLinkRedefinicao({ tokenHash }: { tokenHash: string | null })
 
   if (!tokenHash) {
     return (
-      <MolduraAcesso onVoltar={() => router.push("/entrar")} rotuloVoltar="Voltar para o login">
+      <MolduraAcesso onVoltar={() => router.push("/entrar?acesso=conta")} rotuloVoltar="Voltar para o login">
         <div className="mt-2 flex flex-1 flex-col gap-5">
           <div className="space-y-3">
             <Etiqueta>Recuperação de conta</Etiqueta>
@@ -25,7 +25,7 @@ export function TelaLinkRedefinicao({ tokenHash }: { tokenHash: string | null })
               Este link de redefinição está incompleto. Peça um novo em Entrar → Esqueci minha senha.
             </p>
           </div>
-          <BotaoPrincipal type="button" onClick={() => router.push("/entrar")}>
+          <BotaoPrincipal type="button" onClick={() => router.push("/entrar?acesso=conta")}>
             Ir para Entrar
           </BotaoPrincipal>
         </div>
@@ -34,7 +34,7 @@ export function TelaLinkRedefinicao({ tokenHash }: { tokenHash: string | null })
   }
 
   return (
-    <MolduraAcesso onVoltar={() => router.push("/entrar")} rotuloVoltar="Voltar para o login">
+    <MolduraAcesso onVoltar={() => router.push("/entrar?acesso=conta")} rotuloVoltar="Voltar para o login">
       <div className="mt-2 flex flex-1 flex-col gap-5">
         <div className="space-y-3">
           <Etiqueta>Recuperação de conta</Etiqueta>

@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -9,6 +10,8 @@ import { exigirChaveCofre, hashCpf } from "@/lib/server/cofre";
 import { falha } from "@/lib/server/http";
 import { gerarTokenAcessoOpaco, hashTokenAcesso } from "@/lib/server/acesso-consulta";
 import { classificarStatusAcesso, HEADERS_SEGURANCA_ACESSO } from "@/lib/acesso-consulta";
+import { estadoJanelaSala, janelaSala } from "@/lib/janela-sala";
+import { prazoPagamento } from "@/lib/reserva-consulta-logica";
 import {
   COOKIE_SESSAO_PACIENTE,
   ERRO_SESSAO_PACIENTE,
@@ -49,7 +52,7 @@ export function rotaDoLink<R extends Request, P extends object = object>(
   };
 }
 
-function erro(status: number, mensagem: string): Error {
+export function erroHttp(status: number, mensagem: string): Error {
   return Object.assign(new Error(mensagem), { status });
 }
 
@@ -75,10 +78,75 @@ export type ResultadoAcesso =
   | { tipo: "bloqueado"; ate: Date };
 
 /** Registra na auditoria uma tentativa que nem chegou à conferência (ex.: Turnstile recusado). */
-export async function registrarTentativaRecusada(cpfDigitos: string, ip: string, motivo: string): Promise<void> {
+export async function registrarTentativaRecusada(cpfDigitos: string, ip: string, motivo: string, rota = ROTA): Promise<void> {
   await db.tentativaAcessoPaciente.create({
-    data: { rota: ROTA, cpfHash: hashCpf(cpfDigitos), ipHash: hashIpAcesso(ip), sucesso: false, motivo },
+    data: { rota, cpfHash: hashCpf(cpfDigitos), ipHash: hashIpAcesso(ip), sucesso: false, motivo },
   });
+}
+
+/** Quem está tentando. Sem IP confiável (contaIp false), travar por IP bloquearia todo mundo. */
+export type Tentativa = { rota: string; cpfHash: string; ipHash: string; contaIp: boolean; agora: Date };
+
+/** Põe em fila as tentativas com o mesmo CPF, IP ou link. Ordem fixa: nunca se travam mutuamente. */
+export async function travarTentativas(tx: Prisma.TransactionClient, t: Tentativa, extras: string[] = []): Promise<void> {
+  for (const chave of [`acesso-cpf:${t.cpfHash}`, `acesso-ip:${t.ipHash}`, ...extras].sort()) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${chave}::text))`;
+  }
+}
+
+/** Fim do bloqueio em vigor para este CPF ou IP (link e portal contam juntos), ou null. */
+export async function travaVigente(tx: Prisma.TransactionClient, t: Tentativa): Promise<Date | null> {
+  const trava = await tx.tentativaAcessoPaciente.findFirst({
+    where: {
+      bloqueadoAte: { gt: t.agora },
+      OR: [
+        { cpfHash: t.cpfHash, motivo: { contains: "trava_cpf" } },
+        ...(t.contaIp ? [{ ipHash: t.ipHash, motivo: { contains: "trava_ip" } }] : []),
+      ],
+    },
+    orderBy: { bloqueadoAte: "desc" },
+    select: { bloqueadoAte: true },
+  });
+  return trava?.bloqueadoAte ?? null;
+}
+
+/** Grava o erro e, no 5º do CPF (20º do IP), bloqueia. Devolve o fim do bloqueio, ou null. */
+export async function registrarErroAcesso(
+  tx: Prisma.TransactionClient,
+  t: Tentativa,
+  motivo: string,
+  travasExtras: string[] = [],
+): Promise<Date | null> {
+  const inicioJanela = new Date(t.agora.getTime() - BLOQUEIO_ACESSO_MIN * 60_000);
+  const falhou = { sucesso: false, motivo: { notIn: MOTIVOS_FORA_DA_TRAVA } };
+  const ultimoAcerto = await tx.tentativaAcessoPaciente.findFirst({
+    where: { cpfHash: t.cpfHash, sucesso: true, criadoEm: { gt: inicioJanela } },
+    orderBy: { criadoEm: "desc" },
+    select: { criadoEm: true },
+  });
+  const errosCpf =
+    1 + (await tx.tentativaAcessoPaciente.count({ where: { cpfHash: t.cpfHash, ...falhou, criadoEm: { gt: ultimoAcerto?.criadoEm ?? inicioJanela } } }));
+  const errosIp = t.contaIp
+    ? 1 + (await tx.tentativaAcessoPaciente.count({ where: { ipHash: t.ipHash, ...falhou, criadoEm: { gt: inicioJanela } } }))
+    : 0;
+  const travas = [
+    ...(errosCpf >= MAX_ERROS_ACESSO ? ["trava_cpf"] : []),
+    ...(errosIp >= MAX_ERROS_ACESSO_IP ? ["trava_ip"] : []),
+    ...travasExtras,
+  ];
+  const bloqueadoAte = travas.length ? fimDoBloqueio(t.agora) : null;
+  await tx.tentativaAcessoPaciente.create({
+    data: {
+      rota: t.rota,
+      cpfHash: t.cpfHash,
+      ipHash: t.ipHash,
+      sucesso: false,
+      motivo: [motivo, ...travas].join("+"),
+      bloqueadoAte,
+      criadoEm: t.agora,
+    },
+  });
+  return bloqueadoAte;
 }
 
 /**
@@ -98,15 +166,12 @@ export async function validarAcessoPaciente(e: {
   const agora = e.agora ?? new Date();
   const cpfHash = hashCpf(e.dados.cpfDigitos) ?? "";
   const ipHash = hashIpAcesso(e.ip);
-  const contaIp = e.ip !== "desconhecido"; // sem IP confiável, travar por IP bloquearia todo mundo
+  const quem: Tentativa = { rota: ROTA, cpfHash, ipHash, contaIp: e.ip !== "desconhecido", agora };
   const tokenHash = hashTokenAcesso(e.token);
 
   return db.$transaction(
     async (tx) => {
-      // Ordem fixa: duas tentativas com chaves em comum nunca se travam mutuamente.
-      for (const chave of [`acesso-cpf:${cpfHash}`, `acesso-ip:${ipHash}`, `acesso-link:${tokenHash}`].sort()) {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${chave}::text))`;
-      }
+      await travarTentativas(tx, quem, [`acesso-link:${tokenHash}`]);
 
       const acesso = await tx.acessoConsulta.findUnique({
         where: { tokenHash },
@@ -128,18 +193,7 @@ export async function validarAcessoPaciente(e: {
       });
 
       // 1. Já bloqueado? Nem confere os dados (e não prolonga o bloqueio).
-      const trava = await tx.tentativaAcessoPaciente.findFirst({
-        where: {
-          bloqueadoAte: { gt: agora },
-          OR: [
-            { cpfHash, motivo: { contains: "trava_cpf" } },
-            ...(contaIp ? [{ ipHash, motivo: { contains: "trava_ip" } }] : []),
-          ],
-        },
-        orderBy: { bloqueadoAte: "desc" },
-        select: { bloqueadoAte: true },
-      });
-      const ate = [trava?.bloqueadoAte, acesso?.bloqueadoAte]
+      const ate = [await travaVigente(tx, quem), acesso?.bloqueadoAte]
         .filter((d): d is Date => !!d && d.getTime() > agora.getTime())
         .sort((a, b) => b.getTime() - a.getTime())[0];
       if (ate) {
@@ -185,27 +239,8 @@ export async function validarAcessoPaciente(e: {
       }
 
       // 3. Errou: conta e, no 5º erro, bloqueia.
-      const inicioJanela = new Date(agora.getTime() - BLOQUEIO_ACESSO_MIN * 60_000);
-      const falhou = { sucesso: false, motivo: { notIn: MOTIVOS_FORA_DA_TRAVA } };
-      const ultimoAcerto = await tx.tentativaAcessoPaciente.findFirst({
-        where: { cpfHash, sucesso: true, criadoEm: { gt: inicioJanela } },
-        orderBy: { criadoEm: "desc" },
-        select: { criadoEm: true },
-      });
-      const errosCpf =
-        1 + (await tx.tentativaAcessoPaciente.count({ where: { cpfHash, ...falhou, criadoEm: { gt: ultimoAcerto?.criadoEm ?? inicioJanela } } }));
-      const errosIp = contaIp
-        ? 1 + (await tx.tentativaAcessoPaciente.count({ where: { ipHash, ...falhou, criadoEm: { gt: inicioJanela } } }))
-        : 0;
       // Bloqueio anterior já vencido (senão teria parado no passo 1): recomeça a contagem do link.
       const errosLink = acesso ? (acesso.bloqueadoAte ? 1 : acesso.tentativasFalhas + 1) : 0;
-
-      const travas = [
-        errosCpf >= MAX_ERROS_ACESSO ? "trava_cpf" : null,
-        errosIp >= MAX_ERROS_ACESSO_IP ? "trava_ip" : null,
-        errosLink >= MAX_ERROS_ACESSO ? "trava_link" : null,
-      ].filter((t): t is string => !!t);
-      const bloqueadoAte = travas.length ? fimDoBloqueio(agora) : null;
 
       const motivo = !acesso
         ? "link_inexistente"
@@ -216,9 +251,7 @@ export async function validarAcessoPaciente(e: {
             : !cpfOk
               ? "cpf_divergente"
               : "nascimento_divergente";
-      await tx.tentativaAcessoPaciente.create({
-        data: { rota: ROTA, cpfHash, ipHash, sucesso: false, motivo: [motivo, ...travas].join("+"), bloqueadoAte, criadoEm: agora },
-      });
+      const bloqueadoAte = await registrarErroAcesso(tx, quem, motivo, errosLink >= MAX_ERROS_ACESSO ? ["trava_link"] : []);
       if (acesso) {
         await tx.acessoConsulta.update({
           where: { id: acesso.id },
@@ -233,7 +266,7 @@ export async function validarAcessoPaciente(e: {
 
 /* ------------------------------ cookie ------------------------------ */
 
-const opcoesCookie = () => ({
+export const opcoesCookie = () => ({
   httpOnly: true,
   sameSite: "lax" as const,
   secure: process.env.NODE_ENV === "production",
@@ -289,6 +322,9 @@ const SELECT_SESSAO = {
   },
 } as const;
 
+/** O que as telas do paciente precisam de uma consulta (link e portal por CPF). */
+export const SELECT_CONSULTA_PACIENTE = SELECT_SESSAO.consulta.select;
+
 const buscarSessao = (tokenHash: string) => db.sessaoPacienteCpf.findUnique({ where: { tokenHash }, select: SELECT_SESSAO });
 type LinhaSessao = NonNullable<Awaited<ReturnType<typeof buscarSessao>>>;
 export type SessaoDoLink = {
@@ -298,6 +334,32 @@ export type SessaoDoLink = {
   usuario: UsuarioSessao;
 };
 
+/** Consulta já conferida como desta pessoa, venha do link ou do portal por CPF. */
+export type ContextoConsulta = Pick<SessaoDoLink, "consulta" | "usuario">;
+
+/** Resumo da consulta para a tela do paciente (whitelist; sem CPF nem dado clínico). */
+export function resumoConsultaPaciente(c: SessaoDoLink["consulta"], agora: Date = new Date()) {
+  const { abreEm, fechaEm } = janelaSala(c.dataInicio);
+  return {
+    consulta: {
+      id: c.id,
+      medico: c.medico.nome,
+      crm: c.medico.perfilMedico?.crm ?? null,
+      especialidade: c.especialidade,
+      dataInicio: c.dataInicio.toISOString(),
+      valor: c.valor,
+      status: c.status,
+      pago: c.pago,
+      reservaExpiraEm: !c.pago && c.status === "em_espera" ? prazoPagamento(c).toISOString() : null,
+    },
+    sala: {
+      estado: estadoJanelaSala(c.dataInicio, agora),
+      abreEm: new Date(abreEm).toISOString(),
+      fechaEm: new Date(fechaEm).toISOString(),
+    },
+  };
+}
+
 /**
  * Sessão do cookie, válida SÓ para a consulta do link da URL. Revogar ou
  * reemitir o link derruba a sessão na requisição seguinte. Qualquer
@@ -305,7 +367,7 @@ export type SessaoDoLink = {
  */
 export async function exigirSessaoDoLink(token: string, agora: Date = new Date()): Promise<SessaoDoLink> {
   const valor = (await cookies()).get(COOKIE_SESSAO_PACIENTE)?.value;
-  if (!formatoTokenValido(token) || !formatoTokenValido(valor)) throw erro(401, ERRO_SESSAO_PACIENTE);
+  if (!formatoTokenValido(token) || !formatoTokenValido(valor)) throw erroHttp(401, ERRO_SESSAO_PACIENTE);
   const s = await buscarSessao(hashTokenAcesso(valor));
   const c = s?.consulta;
   const link = c?.acessoConsulta;
@@ -321,7 +383,7 @@ export async function exigirSessaoDoLink(token: string, agora: Date = new Date()
     iguaisEmTempoConstante(link.tokenHash, hashTokenAcesso(token)) &&
     // Erros de terceiros no link não derrubam quem já entrou: aqui só vale vencido/revogado.
     classificarStatusAcesso({ expiraEm: link.expiraEm, revogadoEm: link.revogadoEm }, agora) === "ativo";
-  if (!valida) throw erro(401, ERRO_SESSAO_PACIENTE);
+  if (!valida) throw erroHttp(401, ERRO_SESSAO_PACIENTE);
 
   if (!s.ultimoUsoEm || agora.getTime() - s.ultimoUsoEm.getTime() > 5 * 60_000) {
     await db.sessaoPacienteCpf.updateMany({ where: { id: s.id }, data: { ultimoUsoEm: agora } });
@@ -334,7 +396,7 @@ export async function exigirSessaoDoLink(token: string, agora: Date = new Date()
 }
 
 /** Falta o aceite dos termos/privacidade vigentes ou o de teleconsulta DESTA consulta? */
-export async function aceitePendenteDoLink(s: SessaoDoLink): Promise<boolean> {
+export async function aceitePendenteDoLink(s: ContextoConsulta): Promise<boolean> {
   if (await aceiteVigentePendente(s.usuario.id, "PACIENTE")) return true;
   const linha = await db.consentimento.findFirst({
     where: { quem: s.usuario.id, aceito: true, finalidade: finalidadeTeleconsultaLink(s.consulta.id) },
@@ -343,21 +405,24 @@ export async function aceitePendenteDoLink(s: SessaoDoLink): Promise<boolean> {
   return !linha;
 }
 
-export async function exigirAceiteDoLink(s: SessaoDoLink): Promise<void> {
+export async function exigirAceiteDoLink(s: ContextoConsulta): Promise<void> {
   if (await aceitePendenteDoLink(s)) {
-    throw erro(403, "Para continuar, aceite os termos e o atendimento por vídeo.");
+    throw erroHttp(403, "Para continuar, aceite os termos e o atendimento por vídeo.");
   }
+}
+
+/** Sem pagamento confirmado não há sala nem ICE: 402. */
+export function barrarSala(s: ContextoConsulta): Response | null {
+  if (s.consulta.pago) return null;
+  return NextResponse.json(
+    { erro: "Pagamento pendente: pague a consulta para entrar na sala.", motivo: "pagamento_pendente", acao: "pagar" },
+    { status: 402 },
+  );
 }
 
 /** Sala: além da sessão, exige aceite e pagamento confirmado. */
 export async function exigirSalaDoLink(token: string): Promise<SessaoDoLink | Response> {
   const s = await exigirSessaoDoLink(token);
   await exigirAceiteDoLink(s);
-  if (!s.consulta.pago) {
-    return NextResponse.json(
-      { erro: "Pagamento pendente: pague a consulta para entrar na sala.", motivo: "pagamento_pendente", acao: "pagar" },
-      { status: 402 },
-    );
-  }
-  return s;
+  return barrarSala(s) ?? s;
 }

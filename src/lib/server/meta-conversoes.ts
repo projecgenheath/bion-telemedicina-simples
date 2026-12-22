@@ -4,9 +4,9 @@
  * Só envia se o paciente aceitou a medição de anúncios. O cadastro já grava
  * o consentimento na OrigemAquisicao; a compra consulta esse registro.
  *
- * Os dois eventos usam o MESMO id do navegador:
- * - cadastro: `metaEventId` gerado no formulário e reenviado no corpo;
- * - compra: `compra_<pagamentoId>`, igual ao da tela de sucesso.
+ * Só a compra: usa o MESMO id do navegador, `compra_<pagamentoId>`, igual ao da
+ * tela de sucesso. O cadastro é feito em /entrar, que não tem medição de
+ * anúncios (22/12/2026), e por isso não envia nada à Meta.
  */
 
 import { db } from "@/lib/db";
@@ -15,52 +15,11 @@ import {
   dadosDoUsuarioMeta,
   enviarEventoMeta,
   fbcDeFbclid,
-  idEventoMetaValido,
   metaCapiConfigurada,
 } from "./meta-capi";
 
 function urlDoApp(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || "https://bionsaude.app").replace(/\/+$/, "");
-}
-
-export type EntradaCadastroMeta = {
-  usuarioId: string;
-  nome: string;
-  email: string;
-  telefone: string | null;
-  eventId: string | null;
-  ip: string | null;
-  userAgent: string | null;
-  fbclid: string | null;
-  fbclidEm: number | null;
-};
-
-/** CompleteRegistration do cadastro de paciente. Nunca lança. */
-export async function enviarCadastroMeta(entrada: EntradaCadastroMeta): Promise<void> {
-  try {
-    if (!metaCapiConfigurada()) return;
-    if (ehContaDemo(entrada.usuarioId) || ehContaDemo(entrada.email)) return;
-    const eventId =
-      idEventoMetaValido(entrada.eventId) ??
-      `cadastro_${entrada.usuarioId}`;
-    await enviarEventoMeta({
-      nome: "CompleteRegistration",
-      eventId,
-      conteudo: "Cadastro de paciente",
-      // Só a origem + /entrar, sem parâmetros (que podem revelar o médico procurado).
-      urlOrigem: `${urlDoApp()}/entrar`,
-      usuario: dadosDoUsuarioMeta({
-        email: entrada.email,
-        telefone: entrada.telefone,
-        usuarioId: entrada.usuarioId,
-        ip: entrada.ip,
-        userAgent: entrada.userAgent,
-        fbc: fbcDeFbclid(entrada.fbclid, entrada.fbclidEm),
-      }),
-    });
-  } catch (erro) {
-    console.warn("[meta-capi] cadastro não enviado:", erro instanceof Error ? erro.message : erro);
-  }
 }
 
 type PagamentoParaMeta = {

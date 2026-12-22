@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { registrarAudit } from "@/lib/server/auth";
 import { usuarioSemNome } from "@/lib/server/audit-sem-nome";
-import type { SessaoDoLink } from "@/lib/server/acesso-paciente-link";
+import type { ContextoConsulta, SessaoDoLink } from "@/lib/server/acesso-paciente-link";
 import { hashTokenAcesso } from "@/lib/server/acesso-consulta";
 import { comissaoPlataformaConnect, gatewayCheckout } from "@/lib/server/gateway-pagamento";
 import { contaMedicoDaCobranca, gravarContaMedicoDaCobranca } from "@/lib/server/marca-cobranca-direta";
@@ -11,6 +11,7 @@ import { criarCobranca } from "@/lib/server/pagamentos";
 import { modoCobrancaStripe, stripeConnectAtivo } from "@/lib/server/stripe";
 import { contaStripeDoMedico, medicoPodeSerCobrado } from "@/lib/medico-cobravel";
 import { prazoPagamento } from "@/lib/reserva-consulta-logica";
+import type { VoltasCheckout } from "@/lib/stripe-checkout-hospedado";
 import { conferirChavesStripe } from "@/lib/stripe-modo";
 import {
   avaliarElegibilidade,
@@ -42,7 +43,20 @@ const emProcessamento = () =>
     { status: 409 },
   );
 
-export async function abrirCheckoutDoLink(req: NextRequest, token: string, s: SessaoDoLink): Promise<Response> {
+export function abrirCheckoutDoLink(req: NextRequest, token: string, s: SessaoDoLink): Promise<Response> {
+  return abrirCheckoutHospedado(req, s, {
+    voltas: { sucesso: `/c/${token}?pagamento=sucesso`, cancelado: `/c/${token}?pagamento=cancelado` },
+    chave: `link-${s.consulta.id}-${hashTokenAcesso(token).slice(0, 8)}`,
+    origem: "link do paciente",
+  });
+}
+
+/** Usado pelo link e pelo portal por CPF. `voltas` são caminhos do próprio app; quem chama já conferiu dono e aceite. */
+export async function abrirCheckoutHospedado(
+  req: NextRequest,
+  s: ContextoConsulta,
+  o: { voltas: VoltasCheckout; chave: string; origem: string },
+): Promise<Response> {
   const c = s.consulta;
   if (!stripeAtivo()) return indisponivel();
   const eleg = avaliarElegibilidade(c, s.usuario.id);
@@ -87,7 +101,6 @@ export async function abrirCheckoutDoLink(req: NextRequest, token: string, s: Se
   }
 
   const base = (process.env.NEXT_PUBLIC_APP_URL?.trim() || req.nextUrl.origin).replace(/\/+$/, "");
-  const volta = `${base}/c/${token}`;
   const sessao = await gateway.criarSessaoHospedada(
     {
       consultaId: c.id,
@@ -106,8 +119,8 @@ export async function abrirCheckoutDoLink(req: NextRequest, token: string, s: Se
       connect,
       descritorSufixo: descritorSufixo(),
     },
-    { sucesso: `${volta}?pagamento=sucesso`, cancelado: `${volta}?pagamento=cancelado` },
-    chaveIdempotencia(`link-${c.id}-${hashTokenAcesso(token).slice(0, 8)}`, eleg.valorCentavos, anterior),
+    { sucesso: `${base}${o.voltas.sucesso}`, cancelado: `${base}${o.voltas.cancelado}` },
+    chaveIdempotencia(o.chave, eleg.valorCentavos, anterior),
   );
   if (!sessao.url) return indisponivel();
 
@@ -121,7 +134,7 @@ export async function abrirCheckoutDoLink(req: NextRequest, token: string, s: Se
     categoria: "pagamento",
     entidade: "consulta",
     entidadeId: c.id,
-    detalhes: `Checkout aberto pelo link do paciente (${eleg.valorCentavos} centavos)`,
+    detalhes: `Checkout aberto pelo ${o.origem} (${eleg.valorCentavos} centavos)`,
   });
   return Response.json({ url: sessao.url });
 }
