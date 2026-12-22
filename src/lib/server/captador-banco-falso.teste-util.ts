@@ -6,7 +6,7 @@ type Linha = Record<string, unknown>;
 type Where = Record<string, unknown> | undefined;
 
 const PADROES: Record<string, () => Linha> = {
-  consulta: () => ({ status: "confirmada", pago: false, clinicaId: null, captadorId: null, vinculoCaptadorId: null, pacienteSemContaId: null, consultaOrigemId: null, origem: null, reembolsoAutomaticoEm: null }),
+  consulta: () => ({ status: "confirmada", pago: false, clinicaId: null, captadorId: null, vinculoCaptadorId: null, pacienteSemContaId: null, consultaOrigemId: null, agendadoPorUserId: null, reembolsoAutomaticoEm: null }),
   pagamento: () => ({ gatewayRef: null, comissaoBionPct: null, confirmadoEm: null }),
   vinculoCaptadorPaciente: () => ({ consultaOrigemId: null, reservadoEm: new Date(), ativadoEm: null, expiraEm: null }),
   comissaoCaptador: () => ({ repasseCaptadorId: null, pagaEm: null, estornadaEm: null, motivoEstorno: null }),

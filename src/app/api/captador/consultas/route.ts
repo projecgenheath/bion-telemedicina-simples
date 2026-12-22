@@ -55,14 +55,17 @@ function falhaSemCache(erro: unknown) {
 
 /**
  * GET /api/captador/consultas — lista SOMENTE as consultas criadas pelo captador
- * logado (captadorId === perfil.id e origem "captador"; as que o paciente marcou
+ * logado (captadorId === perfil.id e agendadas por ele; as que o paciente marcou
  * direto entram só em /api/captador/comissoes, sem identificação), com filtros opcionais (busca por nome do
  * paciente, data, status, medicoId). Whitelist LGPD estrita.
  * Inclui o resumo rápido do painel (agendamentos, carteira, previsão de comissão).
  */
 export async function GET(req: NextRequest) {
   try {
-    const { perfil } = await exigirCaptadorAprovado();
+    const { usuario, perfil } = await exigirCaptadorAprovado();
+    // Pela carteira (PR 7), a consulta que o paciente marcou direto também recebe
+    // captadorId; quem agendou é o que separa as duas.
+    const agendadasPorMim = { captadorId: perfil.id, agendadoPorUserId: usuario.id };
     const sp = req.nextUrl.searchParams;
     const busca = (sp.get("busca") ?? "").trim().slice(0, 80);
     const dataParam = (sp.get("data") ?? "").trim();
@@ -82,8 +85,7 @@ export async function GET(req: NextRequest) {
     const [linhas, totalAgendamentos, vinculosAtivos, vinculosReservados, comissoes] = await Promise.all([
       db.consulta.findMany({
         where: {
-          captadorId: perfil.id,
-          origem: "captador",
+          ...agendadasPorMim,
           ...(filtroData ? { dataInicio: filtroData } : {}),
           ...(statusParam ? { status: statusParam } : {}),
           ...(medicoIdParam ? { medicoId: medicoIdParam } : {}),
@@ -93,7 +95,7 @@ export async function GET(req: NextRequest) {
         take: 200,
         select: SELECT_CONSULTA_CAPTADOR,
       }),
-      db.consulta.count({ where: { captadorId: perfil.id, origem: "captador" } }),
+      db.consulta.count({ where: agendadasPorMim }),
       db.vinculoCaptadorPaciente.count({
         where: { captadorId: perfil.id, status: "ativo", expiraEm: { gt: agora } },
       }),
@@ -111,7 +113,7 @@ export async function GET(req: NextRequest) {
     // Os valores reais (confirmada, paga, estornada) vêm de ComissaoCaptador.
     const somaStatus = (s: string) => comissoes.find((c) => c.status === s)?._sum.valorCentavos ?? 0;
     const semComissao = await db.consulta.findMany({
-      where: { captadorId: perfil.id, origem: "captador", pago: false, status: { not: "cancelada" }, comissoesCaptador: { none: {} } },
+      where: { ...agendadasPorMim, pago: false, status: { not: "cancelada" }, comissoesCaptador: { none: {} } },
       select: { valor: true },
       take: 1000,
     });

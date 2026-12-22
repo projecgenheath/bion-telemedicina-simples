@@ -12,7 +12,7 @@ import type { StatusComissaoCaptador, StatusRepasseCaptador } from "@/lib/captad
  */
 export async function GET() {
   try {
-    const { perfil } = await exigirCaptadorAprovado();
+    const { usuario, perfil } = await exigirCaptadorAprovado();
     const dono = { captadorId: perfil.id };
     const [carteiraAtivos, carteiraReservados, somas, comissoes, repasses] = await Promise.all([
       db.vinculoCaptadorPaciente.count({ where: { ...dono, status: "ativo", expiraEm: { gt: new Date() } } }),
@@ -30,7 +30,7 @@ export async function GET() {
           confirmadaEm: true,
           pagaEm: true,
           estornadaEm: true,
-          consulta: { select: { origem: true, captadorId: true, pacienteSemConta: { select: { nomeCompleto: true } } } },
+          consulta: { select: { agendadoPorUserId: true, captadorId: true, pacienteSemConta: { select: { nomeCompleto: true } } } },
         },
       }),
       db.repasseCaptador.findMany({
@@ -61,7 +61,7 @@ export async function GET() {
       comissoes: comissoes.map((c) => ({
         id: c.id,
         paciente:
-          (c.consulta.origem === "captador" && c.consulta.captadorId === perfil.id
+          (c.consulta.agendadoPorUserId === usuario.id && c.consulta.captadorId === perfil.id
             ? c.consulta.pacienteSemConta?.nomeCompleto
             : null) ?? PACIENTE_DA_CARTEIRA,
         valorConsultaCentavos: c.baseCalculoCentavos,

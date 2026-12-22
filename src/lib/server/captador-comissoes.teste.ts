@@ -74,12 +74,13 @@ const reservar = (captadorId: string) =>
 /** Consulta com cobrança pendente. Sem `vinculo`: o paciente marcou direto pelo app (CPF na conta). */
 async function consulta(o: { captadorId?: string; vinculoId?: string; valor?: number; status?: string } = {}) {
   const paciente = await usuario("PACIENTE");
+  const cap = o.captadorId ? await db.perfilCaptador.findUniqueOrThrow({ where: { id: o.captadorId } }) : null;
   if (!o.captadorId) await db.perfilPaciente.create({ data: { userId: paciente.id, cpf } });
   const c = await db.consulta.create({
     data: {
       pacienteId: paciente.id, medicoId, especialidade: "Clínica Geral", dataInicio: new Date(Date.now() + 3 * DIA),
       status: o.status ?? "em_espera", valor: o.valor ?? 200, pago: false,
-      ...(o.captadorId ? { captadorId: o.captadorId, vinculoCaptadorId: o.vinculoId, pacienteSemContaId: pscId, origem: "captador" } : {}),
+      ...(cap ? { captadorId: o.captadorId, vinculoCaptadorId: o.vinculoId, pacienteSemContaId: pscId, agendadoPorUserId: cap.usuarioId } : {}),
     },
   });
   const pagamento = await db.pagamento.create({
@@ -419,6 +420,22 @@ test("painel do captador: números reais, só os dele, sem identificar paciente 
 });
 
 describe.skipIf(!URL_REAL)("Postgres local", () => {
+  test("agenda e link do captador: só as que ele agendou, mesmo com a direta na carteira", async () => {
+    const { cap, c } = await carteiraAtiva();
+    const direta = await consulta();
+    await pagar(direta);
+    expect((await db.consulta.findUnique({ where: { id: direta.id } }))?.captadorId).toBe(cap.id);
+    usuarioCaptadorId = cap.usuarioId;
+    papel = "CAPTADOR";
+    const { GET } = await import("@/app/api/captador/consultas/route");
+    const corpo = await (await GET(new NextRequest("http://x/api/captador/consultas"))).json();
+    expect(corpo.consultas.map((x: { id: string }) => x.id)).toEqual([c.id]);
+    const { POST } = await import("@/app/api/captador/consultas/[id]/link/revogar/route");
+    const revogar = (id: string) => POST(new NextRequest("http://x", { method: "POST" }), { params: Promise.resolve({ id }) });
+    expect((await revogar(direta.id)).status).toBe(404);
+    expect(await (await revogar(c.id)).json()).not.toEqual({ erro: "Consulta não encontrada." });
+  });
+
   test("PATCH cancelar pela API do paciente (com multa) estorna a comissão", async () => {
     const { c } = await carteiraAtiva();
     await db.consulta.update({ where: { id: c.id }, data: { dataInicio: new Date(Date.now() + 3 * 3_600_000), createdAt: new Date(Date.now() - 10 * DIA) } });

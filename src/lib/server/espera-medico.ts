@@ -421,7 +421,7 @@ function cobrancaWire(p: { pagamentoId: string; valorCentavos: number; status: s
 async function carregarParaEscolha(tx: Tx, consultaId: string, pacienteId: string, agora: Date) {
   const consulta = await tx.consulta.findUnique({
     where: { id: consultaId },
-    select: { id: true, pacienteId: true, medicoId: true, especialidade: true, dataInicio: true, status: true, valor: true, pago: true, motivoConsulta: true, origem: true, captadorId: true, vinculoCaptadorId: true, pacienteSemContaId: true, pagamento: { select: { id: true, status: true } } },
+    select: { id: true, pacienteId: true, medicoId: true, especialidade: true, dataInicio: true, status: true, valor: true, pago: true, motivoConsulta: true, agendadoPorUserId: true, captadorId: true, vinculoCaptadorId: true, pacienteSemContaId: true, pagamento: { select: { id: true, status: true } } },
   });
   if (!consulta) return { falha: falhar(404, "nao_encontrada", "Consulta não encontrada.") } as const;
   if (consulta.pacienteId !== pacienteId) return { falha: falhar(403, "acesso_negado", "Acesso negado.") } as const;
@@ -660,7 +660,7 @@ export async function remarcarPorEspera(params: {
         pacienteSemContaId: consulta.pacienteSemContaId,
         captadorId: consulta.captadorId,
         vinculoCaptadorId: consulta.vinculoCaptadorId,
-        ...(consulta.origem === "captador" ? { origem: "captador" } : {}),
+        agendadoPorUserId: consulta.captadorId ? consulta.agendadoPorUserId : null,
       },
       select: { id: true },
     });
