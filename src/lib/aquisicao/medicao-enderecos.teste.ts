@@ -40,7 +40,8 @@ for (const r of ["/meu-acesso", "/meu-acesso/", "/meu-acesso?pagamento=sucesso&c
 }
 igual("/meu-acesso esta na lista sem medicao", (ROTAS_SEM_MEDICAO as readonly string[]).includes("/meu-acesso"), true);
 const aba = ler("src/components/bion/acesso/AbaPaciente.tsx");
-igual("login do paciente abre pagina inteira", /window\.location\.assign\(ROTA_PORTAL\)/.test(aba) && /window\.location\.replace\(ROTA_PORTAL\)/.test(aba), true);
+igual("login do paciente abre pagina inteira", /window\.location\.assign\(ROTA_PAINEL_PACIENTE\)/.test(aba) && /window\.location\.replace\(ROTA_PAINEL_PACIENTE\)/.test(aba), true);
+igual("login do paciente vai para o painel completo", /ROTA_PAINEL_PACIENTE\b/.test(aba) && !/\bROTA_PORTAL\b/.test(aba), true);
 igual("login do paciente sem navegacao interna nem evento", /useRouter|next\/link|dispararMeta|dispararGoogle|aquisicao/.test(aba), false);
 
 // 1d. /entrar (CPF e data de nascimento): zero pixel, nem herdado da página inicial

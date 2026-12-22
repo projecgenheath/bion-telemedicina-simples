@@ -12,6 +12,7 @@ import { notasReais } from "./notas-medico";
 import type { Prisma } from "@prisma/client";
 import type { UsuarioSessao } from "./auth";
 import { whereArquivosVisiveis } from "./arquivos-acesso";
+import { ehSessaoCpf, whereConsultasDoPaciente, whereDocumentosDoPaciente } from "./sessao-paciente-cpf";
 import { CONSULTA_ABRE_HISTORICO, idsPacientesVinculados } from "./vinculo-medico-paciente";
 import { arquivoParaAdmin, auditoriaParaAdmin } from "@/lib/mascara-admin";
 import { alturaCanonica, pesoCanonico } from "@/lib/medidas-paciente";
@@ -564,7 +565,7 @@ export async function carregarDados(usuario: UsuarioSessao) {
   const souPaciente = usuario.role === "PACIENTE";
 
   const consultaWhere = souPaciente
-    ? { pacienteId: usuario.id }
+    ? whereConsultasDoPaciente(usuario)
     : souMedico
       ? { medicoId: usuario.id }
       : {};
@@ -640,7 +641,7 @@ export async function carregarDados(usuario: UsuarioSessao) {
 
   // Visibilidade de documentos (espelha a lógica original do app)
   const documentoWhere: Record<string, unknown> = souPaciente
-    ? { pacienteId: usuario.id }
+    ? whereDocumentosDoPaciente(usuario)
     : souMedico
       ? { OR: [{ medicoId: usuario.id }, { pacienteId: { in: idsPacientes } }] }
       : {};
@@ -809,9 +810,17 @@ export async function carregarDados(usuario: UsuarioSessao) {
       criadoEm: m.criadoEm.toISOString(),
     })),
     exames: exames.map((e) => exameWire(e)),
-    consultas: consultasRaw.map((c) => consultaParaPapel(consultaWire(c), usuario.role)),
+    // Sessão por CPF: consultas/documentos do cadastro sem conta estão no
+    // usuário técnico; para a tela do paciente, o dono é a própria sessão.
+    consultas: consultasRaw.map((c) => {
+      const w = consultaParaPapel(consultaWire(c), usuario.role);
+      return souPaciente && ehSessaoCpf(usuario) && w.pacienteId !== usuario.id ? { ...w, pacienteId: usuario.id } : w;
+    }),
     anamneses: anamnesesRaw.map((a) => anamneseWire(a)),
-    documentos: documentos.map((doc) => documentoParaPapel(documentoWire(doc), usuario.role)),
+    documentos: documentos.map((doc) => {
+      const w = documentoParaPapel(documentoWire(doc), usuario.role);
+      return souPaciente && ehSessaoCpf(usuario) && w.pacienteId !== usuario.id ? { ...w, pacienteId: usuario.id } : w;
+    }),
     // Decisão do Alisson (09/11): admin vê só "Receita.pdf"/"Exame.jpg"…,
     // nunca o nome original (mascara-admin.ts). Médico/paciente: sem mudança.
     arquivos: arquivos.map((a) => (souAdmin ? arquivoParaAdmin(arquivoWire(a)) : arquivoWire(a))),

@@ -2,6 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 const COOKIE_SESSAO = "bion_sessao";
+// Sessão do paciente por CPF + nascimento: vale como sessão de PACIENTE nas rotas
+// do app; cada rota confere o cookie no banco e o papel (sempre PACIENTE).
+const COOKIE_SESSAO_PORTAL = "bion_paciente_portal";
 
 const PUBLICOS: readonly string[] = [
   "/api/auth/login",
@@ -94,7 +97,8 @@ export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (pathname.startsWith("/api") && !ehPublico(pathname)) {
     const legado = req.cookies.get(COOKIE_SESSAO)?.value;
-    if (!temSessaoSupabase && !legado) {
+    const portalCpf = req.cookies.get(COOKIE_SESSAO_PORTAL)?.value;
+    if (!temSessaoSupabase && !legado && !portalCpf) {
       return NextResponse.json({ erro: "Não autenticado" }, { status: 401 });
     }
   }

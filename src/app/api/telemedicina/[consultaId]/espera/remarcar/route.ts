@@ -1,3 +1,4 @@
+import { usuarioDoPacienteNaConsulta } from "@/lib/server/sessao-paciente-cpf";
 import { exigirSessao } from "@/lib/server/auth";
 import { ok, falha } from "@/lib/server/http";
 import { lerPedidoRemarcar } from "@/lib/espera-medico-logica";
@@ -20,7 +21,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ consult
     if (usuario.role !== "PACIENTE") return Response.json({ erro: "Acesso negado.", codigo: "acesso_negado" }, { status: 403 });
     const pedido = lerPedidoRemarcar(await req.json().catch(() => null));
     if (!pedido) return Response.json({ erro: "Envie medicoId e diferencaEsperadaCentavos (inteiro).", codigo: "corpo_invalido" }, { status: 400 });
-    const r = await remarcarPorEspera({ consultaId, pacienteId: usuario.id, ...pedido });
+    const r = await remarcarPorEspera({ consultaId, pacienteId: (await usuarioDoPacienteNaConsulta(usuario, consultaId)).id, ...pedido });
     if (!r.ok) return Response.json({ erro: r.erro, codigo: r.codigo, ...(r.extra ?? {}) }, { status: r.status });
     return ok(r);
   } catch (erro) {

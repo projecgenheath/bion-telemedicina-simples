@@ -151,6 +151,19 @@ export function gravarCookiePortal(res: NextResponse, valor: string, expiraEm: D
   res.cookies.set(COOKIE_SESSAO_PORTAL, valor, { ...opcoesCookie(), expires: expiraEm });
 }
 
+/** Logout do app (/api/auth/logout): revoga a sessão do portal no banco e apaga o cookie. */
+export async function revogarSessaoPortalDoJar(): Promise<void> {
+  const jar = await cookies();
+  const valor = jar.get(COOKIE_SESSAO_PORTAL)?.value ?? "";
+  if (valor) {
+    await db.sessaoPacienteCpf.updateMany({
+      where: { tokenHash: hashTokenAcesso(valor), escopo: "portal", revogadaEm: null },
+      data: { revogadaEm: new Date() },
+    });
+  }
+  jar.set(COOKIE_SESSAO_PORTAL, "", { ...opcoesCookie(), maxAge: 0 });
+}
+
 /** Valor do cookie separado em token e id da conta, ou null fora do formato. */
 async function lerCookiePortal(): Promise<{ valor: string; contaId: string | null } | null> {
   const valor = (await cookies()).get(COOKIE_SESSAO_PORTAL)?.value ?? "";

@@ -1,4 +1,6 @@
 import { precoConsulta } from "@/lib/preco-consulta";
+import { pacienteSemContaDaSessao, vinculoCaptadorParaNovaConsulta } from "@/lib/server/sessao-paciente-cpf";
+import { whereConsultaDoPaciente } from "@/lib/server/sessao-paciente-cpf";
 import { exigirAceiteTermosPaciente } from "@/lib/server/aceite-termos";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
@@ -128,7 +130,7 @@ export async function POST(req: NextRequest) {
     let origemRetorno: { id: string; dataInicio: Date; anamnese: { coleta: string } | null } | null = null;
     if (vinculo) {
       const origem = await db.consulta.findFirst({
-        where: { id: vinculo.consultaOrigemId, pacienteId: usuario.id },
+        where: whereConsultaDoPaciente(usuario, vinculo.consultaOrigemId),
         select: { id: true, medicoId: true, status: true, dataInicio: true, anamnese: { select: { coleta: true } } },
       });
       if (!origem || origem.status !== "concluida") {
@@ -251,6 +253,7 @@ export async function POST(req: NextRequest) {
               medicoId: medico.id,
               dataInicio,
               pacienteId: usuario.id,
+              pacienteSemContaId: pacienteSemContaDaSessao(usuario),
             });
             if (erroConflito) throw new ConflitoHorario(erroConflito);
             // Retorno grátis (até 30 dias da origem, um por origem): decidido
@@ -267,8 +270,13 @@ export async function POST(req: NextRequest) {
             }
             // Retorno pago sem cartão disponível: desfaz a transação (503).
             if (!gratis && decisao === "indisponivel") throw new PagamentoIndisponivel();
+            // Sessão por CPF de paciente agendado por captador: a consulta nova
+            // fica ligada ao mesmo cadastro sem conta (e à carteira vigente do
+            // captador), como se o captador tivesse agendado.
+            const vinculoCaptador = await vinculoCaptadorParaNovaConsulta(t, usuario);
             return t.consulta.create({
             data: {
+              ...vinculoCaptador,
               pacienteId: usuario.id,
               medicoId: medico.id,
               especialidade: medico.perfilMedico?.especialidade ?? "Clínica Geral",

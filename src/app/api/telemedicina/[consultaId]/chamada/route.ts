@@ -9,6 +9,7 @@ import { estadoJanelaSala } from "@/lib/janela-sala";
 import { decidirResposta, lerPedidoResposta } from "@/lib/chamada-recebida-logica";
 import { bloqueioConsultaEncerrada } from "@/lib/server/chamada-resposta";
 import { abrirEspera, fecharEsperaMedicoEntrou, type DesfechoEspera } from "@/lib/server/espera-medico";
+import { consultaDoPaciente } from "@/lib/server/sessao-paciente-cpf";
 import { evolucaoPendenteDoMedico, respostaEvolucaoPendente } from "@/lib/server/evolucao";
 
 /**
@@ -54,11 +55,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ con
 
     const consulta = await db.consulta.findUnique({
       where: { id: consultaId },
-      select: { id: true, pacienteId: true, medicoId: true, dataInicio: true, status: true },
+      select: { id: true, pacienteId: true, pacienteSemContaId: true, medicoId: true, dataInicio: true, status: true },
     });
     if (!consulta) throw comStatus(404, "Consulta não encontrada.");
     const papel =
-      usuario.role === "PACIENTE" && consulta.pacienteId === usuario.id
+      usuario.role === "PACIENTE" && consultaDoPaciente(usuario, consulta)
         ? "paciente"
         : usuario.role === "MEDICO" && consulta.medicoId === usuario.id
           ? "medico"

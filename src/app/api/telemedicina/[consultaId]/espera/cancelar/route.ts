@@ -1,3 +1,4 @@
+import { usuarioDoPacienteNaConsulta } from "@/lib/server/sessao-paciente-cpf";
 import { exigirSessao } from "@/lib/server/auth";
 import { ok, falha } from "@/lib/server/http";
 import { cancelarPorEspera } from "@/lib/server/espera-medico";
@@ -14,7 +15,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ consul
     const usuario = await exigirSessao();
     const { consultaId } = await params;
     if (usuario.role !== "PACIENTE") return Response.json({ erro: "Acesso negado.", codigo: "acesso_negado" }, { status: 403 });
-    const r = await cancelarPorEspera({ consultaId, pacienteId: usuario.id });
+    const r = await cancelarPorEspera({ consultaId, pacienteId: (await usuarioDoPacienteNaConsulta(usuario, consultaId)).id });
     if (!r.ok) return Response.json({ erro: r.erro, codigo: r.codigo, ...(r.extra ?? {}) }, { status: r.status });
     return ok(r);
   } catch (erro) {

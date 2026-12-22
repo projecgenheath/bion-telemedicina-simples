@@ -9,6 +9,8 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
 export const COOKIE_SESSAO = "bion_sessao";
+/** Cookie do portal por CPF (lib/acesso-paciente-portal.ts); o logout também o encerra. */
+const COOKIE_SESSAO_PORTAL = "bion_paciente_portal";
 /**
  * Cookie curto (15 min) que o /auth/callback grava ao trocar um link de
  * RECUPERAÇÃO de senha. Só com ele a rota de confirmar nova senha aceita
@@ -95,6 +97,16 @@ function usuarioDeRow(user: {
  * Sessão atual: 1) Supabase Auth (JWT/cookie) 2) cookie legado bion_sessao.
  */
 export async function getSessao(): Promise<UsuarioSessao | null> {
+  const normal = await getSessaoConta();
+  if (normal) return normal;
+  // CPF + data de nascimento (/entrar): a sessão do portal vale como sessão
+  // de PACIENTE no painel completo (/paciente). Sempre role PACIENTE.
+  const { sessaoPacientePorCpf } = await import("@/lib/server/sessao-paciente-cpf");
+  return sessaoPacientePorCpf();
+}
+
+/** Sessão de conta: 1) Supabase Auth (JWT/cookie) 2) cookie legado bion_sessao. */
+async function getSessaoConta(): Promise<UsuarioSessao | null> {
   // 1) Supabase Auth
   if (supabaseConfigurado()) {
     try {
@@ -157,6 +169,11 @@ export async function destruirSessao(): Promise<void> {
     await db.sessao.deleteMany({ where: { id: token } }).catch(() => {});
   }
   jar.delete(COOKIE_SESSAO);
+  // Sessão por CPF + nascimento: revoga no banco e apaga o cookie do portal.
+  if (jar.get(COOKIE_SESSAO_PORTAL)?.value) {
+    const { revogarSessaoPortalDoJar } = await import("@/lib/server/acesso-paciente-portal");
+    await revogarSessaoPortalDoJar().catch(() => {});
+  }
 }
 
 export async function tokenSessaoAtual(): Promise<string | null> {
