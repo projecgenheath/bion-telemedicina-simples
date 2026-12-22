@@ -75,3 +75,20 @@ test("cron fora da lista continua exigindo sessão", async () => {
   const r = await middleware(post("/api/cron/inventado"));
   expect(r.status).toBe(401);
 });
+
+test("cadastro público do captador passa sem sessão (quem se cadastra está deslogado)", async () => {
+  const r = await middleware(post("/api/captador/cadastro"));
+  expect(r.status).not.toBe(401);
+});
+
+test("perfil do captador logado (/api/captador/me) continua exigindo sessão", async () => {
+  const r = await middleware(new NextRequest("https://app.test/api/captador/me"));
+  expect(r.status).toBe(401);
+});
+
+test("outras rotas /api/captador continuam exigindo sessão", async () => {
+  for (const rota of ["/api/captador", "/api/captador/agendar", "/api/captador/cadastro-falso"]) {
+    const r = await middleware(post(rota));
+    expect(r.status).toBe(401);
+  }
+});
