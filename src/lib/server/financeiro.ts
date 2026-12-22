@@ -26,6 +26,7 @@ import {
 import { statusAposFalhaDoMedico } from "@/lib/atendimento-tipo";
 import { REMARCACAO_PLATAFORMA_DIFERENCA_CENTAVOS } from "@/lib/espera-medico-logica";
 import { estornarDescontoChargeback, type TxDesconto } from "@/lib/server/chargeback";
+import { estornarComissaoCaptador } from "@/lib/server/captador-comissoes";
 
 /* ------------------------------------------------------------------ */
 /* Fase financeira: regras ÚNICAS de multa, reembolso e repasse.       */
@@ -426,7 +427,7 @@ export async function criarReembolsoSeDevido(
 export async function criarReembolsoPorPagamento(
   pagamentoId: string,
   motivo: MotivoEvento | "multa_remarcacao_nao_aplicada" | (string & {}),
-  tx: Prisma.TransactionClient | typeof db = db,
+  tx: Prisma.TransactionClient,
   valores?: { valorCentavos?: number; multaCentavos?: number; solicitadoPor?: string },
 ) {
   const pagamento = await tx.pagamento.findUnique({ where: { id: pagamentoId } });
@@ -437,6 +438,7 @@ export async function criarReembolsoPorPagamento(
     where: { pagamentoId: pagamento.id, status: { in: REEMBOLSO_STATUS_ATIVOS } },
   });
   if (ativo) return ativo;
+  if (pagamento.consultaId) await estornarComissaoCaptador(tx, pagamento.consultaId, `reembolso: ${motivo}`);
   return tx.reembolso.create({
     data: {
       pagamentoId: pagamento.id,
@@ -777,22 +779,26 @@ export async function pedirReembolsoManual(params: {
   if (existente) {
     return { ok: false, erro: "Já existe um pedido de reembolso para esta consulta.", status: 409 };
   }
-  const criado = await db.reembolso
-    .create({
-      data: {
-        pagamentoId: pagamento.id,
-        valorCentavos: reaisParaCentavos(pagamento.valor),
-        multaCentavos: 0,
-        motivo: "falta_paciente",
-        // Aprovado na hora (regra de 20/10): sem fila do admin.
-        status: "aprovado",
-        origem: "manual",
-        justificativa,
-        solicitadoPor: params.pacienteId,
-        decididoPor: "sistema",
-        decididoEm: agora,
-      },
-    })
+  const criado = await db
+    .$transaction(async (tx) => {
+      const r = await tx.reembolso.create({
+        data: {
+          pagamentoId: pagamento.id,
+          valorCentavos: reaisParaCentavos(pagamento.valor),
+          multaCentavos: 0,
+          motivo: "falta_paciente",
+          // Aprovado na hora (regra de 20/10): sem fila do admin.
+          status: "aprovado",
+          origem: "manual",
+          justificativa,
+          solicitadoPor: params.pacienteId,
+          decididoPor: "sistema",
+          decididoEm: agora,
+        },
+      });
+      await estornarComissaoCaptador(tx, consulta.id, "reembolso: falta_paciente", agora);
+      return r;
+    }, OPCOES_TX_TRAVA)
     .catch((e: unknown) => {
       // Clique duplo: os índices únicos parciais barram o 2º pedido.
       if ((e as { code?: string }).code === "P2002") return null;
@@ -814,16 +820,25 @@ export async function decidirReembolsoManual(params: {
     return { ok: false, erro: "Para negar, explique o motivo ao paciente (mínimo de 10 caracteres).", status: 400 };
   }
   // updateMany com status no where: duas decisões ao mesmo tempo não passam.
-  const res = await db.reembolso.updateMany({
-    where: { id: params.reembolsoId, origem: "manual", status: "em_analise" },
-    data: {
-      status: params.decisao === "aprovar" ? "aprovado" : "negado",
-      respostaAdmin: resposta || null,
-      decididoPor: params.adminId,
-      decididoEm: new Date(),
-    },
-  });
-  const r = await db.reembolso.findUnique({ where: { id: params.reembolsoId } });
+  const { res, r } = await db.$transaction(async (tx) => {
+    const res = await tx.reembolso.updateMany({
+      where: { id: params.reembolsoId, origem: "manual", status: "em_analise" },
+      data: {
+        status: params.decisao === "aprovar" ? "aprovado" : "negado",
+        respostaAdmin: resposta || null,
+        decididoPor: params.adminId,
+        decididoEm: new Date(),
+      },
+    });
+    const r = await tx.reembolso.findUnique({
+      where: { id: params.reembolsoId },
+      include: { pagamento: { select: { consultaId: true } } },
+    });
+    if (res.count > 0 && params.decisao === "aprovar" && r?.pagamento?.consultaId) {
+      await estornarComissaoCaptador(tx, r.pagamento.consultaId, `reembolso: ${r.motivo}`);
+    }
+    return { res, r };
+  }, OPCOES_TX_TRAVA);
   if (!r || r.origem !== "manual") return { ok: false, erro: "Pedido de reembolso não encontrado.", status: 404 };
   if (res.count === 0) return { ok: false, erro: "Este pedido já foi decidido.", status: 409 };
   return { ok: true, reembolso: r };

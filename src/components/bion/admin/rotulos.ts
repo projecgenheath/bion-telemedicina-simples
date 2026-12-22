@@ -49,6 +49,13 @@ const CAPTADOR: Record<"pendente" | "aprovado" | "rejeitado" | "suspenso", Estad
 };
 export const estadoCaptador = (s: string | null | undefined) => buscar(CAPTADOR, s);
 
+const REPASSE_CAPTADOR: Record<"aberto" | "pago" | "cancelado", Estado> = {
+  aberto: { rotulo: "Aberto", tom: "atencao" },
+  pago: { rotulo: "Pago", tom: "ok" },
+  cancelado: { rotulo: "Cancelado", tom: "neutro" },
+};
+export const estadoRepasseCaptador = (s: string | null | undefined) => buscar(REPASSE_CAPTADOR, s);
+
 const CHAMADO: Record<"aberto" | "em_andamento" | "resolvido", Estado> = {
   aberto: { rotulo: "Aberto", tom: "atencao" },
   em_andamento: { rotulo: "Em atendimento", tom: "sinal" },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, Ban, PauseCircle, RotateCcw, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { TelaModulo } from "../ui/TelaModulo";
@@ -10,6 +10,7 @@ import { ChipEstado } from "../ui/ChipEstado";
 import { EstadoErro, EstadoVazio, Esqueleto } from "../ui/Estados";
 import { SheetAdmin } from "../ui/SheetAdmin";
 import { estadoCaptador } from "../rotulos";
+import { RepassesCaptadores } from "./RepassesCaptadores";
 import {
   ehTipoChavePixCaptador,
   ROTULOS_TIPO_PIX_CAPTADOR,
@@ -69,6 +70,20 @@ function formatarDataHora(iso: string | null): string {
 }
 
 export function CaptadoresModulo() {
+  const [aba, setAba] = useState<"cadastros" | "repasses">("cadastros");
+  const abas = (
+    <div role="tablist" aria-label="Área de captadores" className="ba-abas">
+      {(["cadastros", "repasses"] as const).map((id) => (
+        <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)} className="ba-aba">
+          {id === "cadastros" ? "Cadastros" : "Repasses"}
+        </button>
+      ))}
+    </div>
+  );
+  return aba === "cadastros" ? <CadastrosCaptadores abas={abas} /> : <RepassesCaptadores abas={abas} />;
+}
+
+function CadastrosCaptadores({ abas }: { abas: ReactNode }) {
   const [captadores, setCaptadores] = useState<CaptadorItem[]>([]);
   const [contadores, setContadores] = useState<Contadores>(CONTADORES_VAZIOS);
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("pendente");
@@ -243,6 +258,8 @@ export function CaptadoresModulo() {
       onAtualizar={() => void carregar()}
       atualizando={carregando}
       ferramentas={
+        <div className="w-full space-y-3">
+        {abas}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filtrar captadores por status">
             {filtros.map((f) => {
@@ -278,6 +295,7 @@ export function CaptadoresModulo() {
               rotulo="Buscar captadores"
             />
           </div>
+        </div>
         </div>
       }
     >

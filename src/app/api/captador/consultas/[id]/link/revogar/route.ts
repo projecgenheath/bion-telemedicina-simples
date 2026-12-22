@@ -25,7 +25,9 @@ export async function POST(_req: NextRequest, context: { params: Promise<{ id: s
     const { id } = await context.params;
 
     const consulta = await db.consulta.findFirst({
-      where: { id, captadorId: perfil.id },
+      // agendadoPorUserId: a consulta que o paciente marcou direto recebe captadorId pela
+      // carteira (PR 7), mas o captador nunca emite nem revoga o link dela.
+      where: { id, captadorId: perfil.id, agendadoPorUserId: usuario.id },
       select: { id: true, acessoConsulta: { select: { id: true } } },
     });
     if (!consulta) {

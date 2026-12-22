@@ -22,6 +22,7 @@ import {
   STATUS_ABERTOS,
   travarDias,
 } from "@/lib/server/financeiro";
+import { creditarComissaoCaptador, estornarComissaoCaptador } from "@/lib/server/captador-comissoes";
 import { confirmarPagamento, modoGateway } from "@/lib/server/pagamentos";
 // B-28: janelas UNIFICADAS com a rota de listagem (medico-livre.ts) — antes
 // havia cópias locais com borda divergente (`lte` aqui, `lt` na listagem):
@@ -420,7 +421,7 @@ function cobrancaWire(p: { pagamentoId: string; valorCentavos: number; status: s
 async function carregarParaEscolha(tx: Tx, consultaId: string, pacienteId: string, agora: Date) {
   const consulta = await tx.consulta.findUnique({
     where: { id: consultaId },
-    select: { id: true, pacienteId: true, medicoId: true, especialidade: true, dataInicio: true, status: true, valor: true, pago: true, motivoConsulta: true, pagamento: { select: { id: true, status: true } } },
+    select: { id: true, pacienteId: true, medicoId: true, especialidade: true, dataInicio: true, status: true, valor: true, pago: true, motivoConsulta: true, agendadoPorUserId: true, captadorId: true, vinculoCaptadorId: true, pacienteSemContaId: true, pagamento: { select: { id: true, status: true } } },
   });
   if (!consulta) return { falha: falhar(404, "nao_encontrada", "Consulta não encontrada.") } as const;
   if (consulta.pacienteId !== pacienteId) return { falha: falhar(403, "acesso_negado", "Acesso negado.") } as const;
@@ -655,6 +656,11 @@ export async function remarcarPorEspera(params: {
         pago: !cobrar,
         remarcada: true,
         consultaOrigemId: consulta.id,
+        // Captadores: a consulta nova continua do mesmo paciente e da mesma carteira.
+        pacienteSemContaId: consulta.pacienteSemContaId,
+        captadorId: consulta.captadorId,
+        vinculoCaptadorId: consulta.vinculoCaptadorId,
+        agendadoPorUserId: consulta.captadorId ? consulta.agendadoPorUserId : null,
       },
       select: { id: true },
     });
@@ -672,6 +678,7 @@ export async function remarcarPorEspera(params: {
         data: { consultaId: nova.id, valor: 0, metodo: "credito", status: "confirmado", via: "espera_medico", gatewayRef: `espera:${espera.id}`, confirmadoEm: agora, ...snapshotComissaoVigente(0) },
       });
       pagamentoNovoId = p.id;
+      await creditarComissaoCaptador(tx, p.id, agora);
       if (dif.acao === "devolver") {
         const reemb = await criarReembolsoSeDevido(tx, {
           consultaId: consulta.id,
@@ -738,6 +745,8 @@ async function cancelarAntiga(tx: Tx, c: { id: string; dataInicio: Date }) {
   if (count === 0) return false;
   await registrarEvento(tx, { consultaId: c.id, tipo: "cancelada", por: "sistema", dataAnterior: c.dataInicio, motivo: "falta_medico", multaCentavos: 0 });
   await cancelarReservasPendentes(tx, c.id);
+  // A comissão passa para a consulta nova, sobre o valor dela.
+  await estornarComissaoCaptador(tx, c.id, "consulta trocada por falta do médico");
   return true;
 }
 

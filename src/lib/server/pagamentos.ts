@@ -2,6 +2,8 @@ import "server-only";
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { registrarAudit } from "@/lib/server/auth";
+import { OPCOES_TX_TRAVA } from "@/lib/server/bloqueio-agenda";
+import { creditarComissaoCaptador } from "@/lib/server/captador-comissoes";
 import { criarReembolsoPorPagamento, snapshotComissaoVigente } from "@/lib/server/financeiro";
 
 /* ------------------------------------------------------------------ */
@@ -151,6 +153,9 @@ export async function confirmarPagamentoSeMudou(pagamentoId: string, via: "webho
         data: { pago: true, ...(statusConsulta ? { status: statusConsulta } : {}) },
       });
     }
+    // Captadores: ativa a carteira de 12 meses e credita os 7,5% junto com a
+    // confirmação (ou os dois gravam, ou nenhum). Cancelada não credita.
+    await creditarComissaoCaptador(tx, p.id);
     // N-01: reembolso integral NA MESMA transação da confirmação. Reentrega do
     // webhook não chega aqui (status já confirmado → return lá em cima) e
     // criarReembolsoPorPagamento é idempotente por pagamento.
@@ -162,7 +167,7 @@ export async function confirmarPagamentoSeMudou(pagamentoId: string, via: "webho
       reembolsoId = reemb?.id ?? null;
     }
     return true;
-  });
+  }, OPCOES_TX_TRAVA);
   if (mudou && reembolsar && p.consulta) {
     await registrarAudit(null, {
       acao: "PAGAMENTO_CONSULTA_CANCELADA_REEMBOLSADO",

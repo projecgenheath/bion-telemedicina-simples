@@ -9,6 +9,7 @@ import { avisarPacienteEspera, confirmarRemarcacaoEspera } from "@/lib/server/es
 import { aprovarMultaRemarcacao, falharMultaRemarcacao, registrarTaxaGateway } from "@/lib/server/financeiro";
 import { cancelarRenovacaoPagamentoFalhou, confirmarPagamentoRenovacao } from "@/lib/server/renovacao-pagamento";
 import { gatewayCheckout } from "@/lib/server/gateway-pagamento";
+import { estornarComissaoPorDisputa, estornarComissaoPorReembolsoStripe } from "@/lib/server/captador-comissoes";
 import { cobrarTaxasChargebackPlataforma, devolverFeeChargeback, registrarDisputaStripe, transferirFalhaBion } from "@/lib/server/chargeback";
 import { liberarEvento, reivindicarEvento, registrarEventoReembolsoStripe, stripe } from "@/lib/server/stripe";
 import { chavesStripeBloqueadas, eventoDoModoCerto } from "@/lib/stripe-modo";
@@ -117,6 +118,7 @@ async function processar(evento: Stripe.Event): Promise<Record<string, unknown>>
     // Reembolsos são do Admin (src/lib/server/stripe.ts). Modelo 21/11: a taxa
     // do cartão NUNCA volta ao médico (regra 6); o #137 saiu do código.
     const atualizados = await registrarEventoReembolsoStripe(evento);
+    await estornarComissaoPorReembolsoStripe(evento);
     return { acao, atualizados };
   }
   if (acao === "disputa") {
@@ -124,12 +126,14 @@ async function processar(evento: Stripe.Event): Promise<Record<string, unknown>>
     const disputa = await registrarDisputaStripe(evento);
     const disputeId = (evento.data.object as { id?: string })?.id;
     let erro: unknown = null;
+    // Captadores: contestação estorna a comissão (idempotente; roda também na reentrega).
+    if (disputeId) await estornarComissaoPorDisputa(disputeId).catch((e) => { erro = e; });
     // Cobrança direta + falha da BION + disputa perdida: BION transfere ao
     // médico (idempotente; erro relança → evento liberado e reentregue).
     const cb = evento.account && disputeId ? await db.chargeback.findUnique({ where: { stripeDisputeId: disputeId }, select: { id: true } }) : null;
     // Perdida: devolve os 15% (independente da falha da BION). As duas rodam
     // mesmo se uma falhar; o primeiro erro relança (ambas idempotentes).
-    const feeRefund = cb ? await devolverFeeChargeback(cb.id).catch((e) => { erro = e; return null; }) : null;
+    const feeRefund = cb ? await devolverFeeChargeback(cb.id).catch((e) => { erro ??= e; return null; }) : null;
     const transferencia = cb ? await transferirFalhaBion(cb.id).catch((e) => { erro ??= e; return null; }) : null;
     // Modo plataforma (alternativa B de 27/11, 20261127c): disputa perdida sem
     // conta Connect → cobra a taxa de contestação do médico (reversão da
