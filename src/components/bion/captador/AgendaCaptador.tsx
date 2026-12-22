@@ -19,6 +19,7 @@ import { mascararCpfDigitacao } from "@/lib/cpf";
 import { mascararTelefoneDigitacao } from "@/lib/telefone";
 import type { ComprovanteConsultaDTO, StatusAcessoConsulta } from "@/lib/acesso-consulta";
 import { ComprovanteQrModal } from "@/components/bion/clinica/ComprovanteQrModal";
+import { ComissoesCaptador } from "@/components/bion/captador/ComissoesCaptador";
 import type { ConsultaCaptadorDTO } from "@/lib/captador-agendamento";
 
 type MedicoCaptador = {
@@ -90,7 +91,7 @@ const ROTULO_STATUS_CONSULTA: Record<string, string> = {
  * Mostra apenas dados administrativos — nenhum dado clínico nem CPF completo.
  */
 export function AgendaCaptador() {
-  const [aba, setAba] = useState<"novo" | "lista">("novo");
+  const [aba, setAba] = useState<"novo" | "lista" | "comissoes">("novo");
   const [resumo, setResumo] = useState<ResumoCaptador | null>(null);
   const [comprovante, setComprovante] = useState<ComprovanteConsultaDTO | null>(null);
   const [versaoLista, setVersaoLista] = useState(0);
@@ -119,16 +120,19 @@ export function AgendaCaptador() {
         <CartaoResumo icone={<Clock className="h-4 w-4" aria-hidden />} rotulo="Pacientes reservados" valor={resumo ? String(resumo.carteiraReservados) : "—"} />
         <CartaoResumo
           icone={<Wallet className="h-4 w-4" aria-hidden />}
-          rotulo="Previsão de comissão (7,5%)"
-          valor={resumo ? reais(resumo.comissaoPrevistaCentavos + resumo.comissaoConfirmadaCentavos) : "—"}
+          rotulo="Comissão a receber"
+          valor={resumo ? reais(resumo.comissaoConfirmadaCentavos) : "—"}
         />
       </section>
       <p className="text-xs text-muted-foreground -mt-3">
-        A previsão é estimada. O valor definitivo é calculado quando o pagamento é confirmado.
+        A comissão de 7,5% entra quando o pagamento é confirmado.
+        {resumo && resumo.comissaoPrevistaCentavos > 0
+          ? ` Consultas ainda não pagas podem somar mais ${reais(resumo.comissaoPrevistaCentavos)}.`
+          : ""}
       </p>
 
       {/* Abas */}
-      <div role="tablist" aria-label="Área do captador" className="inline-flex rounded-2xl border border-border bg-card p-1">
+      <div role="tablist" aria-label="Área do captador" className="flex w-full flex-wrap rounded-2xl border border-border bg-card p-1 sm:inline-flex sm:w-auto">
         <button
           role="tab"
           type="button"
@@ -149,6 +153,16 @@ export function AgendaCaptador() {
           <ClipboardList className="h-4 w-4" aria-hidden />
           Meus Agendamentos
         </button>
+        <button
+          role="tab"
+          type="button"
+          aria-selected={aba === "comissoes"}
+          onClick={() => setAba("comissoes")}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${aba === "comissoes" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+        >
+          <Wallet className="h-4 w-4" aria-hidden />
+          Comissões e Repasses
+        </button>
       </div>
 
       {aba === "novo" ? (
@@ -158,6 +172,8 @@ export function AgendaCaptador() {
             setVersaoLista((v) => v + 1);
           }}
         />
+      ) : aba === "comissoes" ? (
+        <ComissoesCaptador />
       ) : (
         <MeusAgendamentos versao={versaoLista} onComprovante={setComprovante} onMudou={() => setVersaoLista((v) => v + 1)} />
       )}

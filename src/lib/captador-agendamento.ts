@@ -224,7 +224,8 @@ export type LinhaConsultaCaptador = {
     tentativasFalhas: number;
     ultimoAcessoEm: Date | null;
   } | null;
-  comissoesCaptador?: { valorCentavos: number; status: string }[];
+  captadorId?: string | null;
+  comissoesCaptador?: { captadorId?: string; valorCentavos: number; status: string }[];
 };
 
 function dataIsoSp(d: Date): string {
@@ -288,12 +289,16 @@ export function serializarConsultaCaptador(l: LinhaConsultaCaptador, agora: Date
       expiraEm: l.vinculoCaptador?.expiraEm ? l.vinculoCaptador.expiraEm.toISOString() : null,
     },
     acesso: resumoAcessoConsulta(l.acessoConsulta, agora),
+    // Paga usa a comissão registrada (sem registro, estornada ou de outro
+    // captador = 0); só a consulta ainda não paga mostra estimativa.
     comissaoPrevistaCentavos:
-      l.status === "cancelada"
+      l.status === "cancelada" || comissao?.status === "estornada" || (comissao && comissao.captadorId !== l.captadorId)
         ? 0
-        : comissao && comissao.status !== "estornada"
+        : comissao
           ? comissao.valorCentavos
-          : comissaoCaptadorCentavos(valorCentavos, COMISSAO_CAPTADOR_BPS),
+          : l.pago
+            ? 0
+            : comissaoCaptadorCentavos(valorCentavos, COMISSAO_CAPTADOR_BPS),
   };
 }
 

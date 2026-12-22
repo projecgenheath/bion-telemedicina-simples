@@ -55,7 +55,8 @@ function falhaSemCache(erro: unknown) {
 
 /**
  * GET /api/captador/consultas — lista SOMENTE as consultas criadas pelo captador
- * logado (captadorId === perfil.id), com filtros opcionais (busca por nome do
+ * logado (captadorId === perfil.id e origem "captador"; as que o paciente marcou
+ * direto entram só em /api/captador/comissoes, sem identificação), com filtros opcionais (busca por nome do
  * paciente, data, status, medicoId). Whitelist LGPD estrita.
  * Inclui o resumo rápido do painel (agendamentos, carteira, previsão de comissão).
  */
@@ -82,6 +83,7 @@ export async function GET(req: NextRequest) {
       db.consulta.findMany({
         where: {
           captadorId: perfil.id,
+          origem: "captador",
           ...(filtroData ? { dataInicio: filtroData } : {}),
           ...(statusParam ? { status: statusParam } : {}),
           ...(medicoIdParam ? { medicoId: medicoIdParam } : {}),
@@ -91,7 +93,7 @@ export async function GET(req: NextRequest) {
         take: 200,
         select: SELECT_CONSULTA_CAPTADOR,
       }),
-      db.consulta.count({ where: { captadorId: perfil.id } }),
+      db.consulta.count({ where: { captadorId: perfil.id, origem: "captador" } }),
       db.vinculoCaptadorPaciente.count({
         where: { captadorId: perfil.id, status: "ativo", expiraEm: { gt: agora } },
       }),
@@ -105,12 +107,11 @@ export async function GET(req: NextRequest) {
 
     const consultas = (linhas as unknown as LinhaConsultaCaptador[]).map((l) => serializarConsultaCaptador(l, agora));
 
-    // Previsão: comissões já registradas (prevista/confirmada) + estimativa de 7,5%
-    // das consultas ainda não pagas e não canceladas que ainda não têm comissão.
-    // O cálculo definitivo na confirmação do Stripe e o repasse entram no PR 7.
+    // Previsão: estimativa de 7,5% das consultas ainda não pagas e não canceladas.
+    // Os valores reais (confirmada, paga, estornada) vêm de ComissaoCaptador.
     const somaStatus = (s: string) => comissoes.find((c) => c.status === s)?._sum.valorCentavos ?? 0;
     const semComissao = await db.consulta.findMany({
-      where: { captadorId: perfil.id, pago: false, status: { not: "cancelada" }, comissoesCaptador: { none: {} } },
+      where: { captadorId: perfil.id, origem: "captador", pago: false, status: { not: "cancelada" }, comissoesCaptador: { none: {} } },
       select: { valor: true },
       take: 1000,
     });
@@ -128,6 +129,7 @@ export async function GET(req: NextRequest) {
         comissaoPrevistaCentavos: somaStatus("prevista") + estimativaNaoPagas,
         comissaoConfirmadaCentavos: somaStatus("confirmada"),
         comissaoPagaCentavos: somaStatus("paga"),
+        comissaoEstornadaCentavos: somaStatus("estornada"),
       },
     });
   } catch (erro) {

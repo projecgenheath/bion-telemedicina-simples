@@ -26,6 +26,7 @@ import {
   ERRO_HORARIO_VEDADO,
   OPCOES_TX_TRAVA,
 } from "@/lib/server/bloqueio-agenda";
+import { estornarComissaoCaptador } from "@/lib/server/captador-comissoes";
 import { falharPagamento } from "@/lib/server/pagamentos";
 import {ok, falha, lerCorpoJson, textoDoCorpo} from "@/lib/server/http";
 import { expirarCheckoutDaConsultaCancelada } from "@/lib/server/cancelamento-checkout";
@@ -630,6 +631,8 @@ export async function PATCH(
         if (por === "medico" && body.acao === "cancelar" && body.cancelarDia) {
           await cancelarReservasDoDia(tx, consulta.medicoId, consulta.dataInicio);
         }
+        // Captadores: consulta cancelada não gera comissão, mesmo com multa retida.
+        if (data.status === "cancelada") await estornarComissaoCaptador(tx, id, "cancelamento");
         if (re) {
           await criarReembolsoSeDevido(tx, { consultaId: id, solicitadoPor: usuario.id, ...re });
           // Regra 7: a metade do médico na multa de cancelamento é

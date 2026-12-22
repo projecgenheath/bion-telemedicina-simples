@@ -3,6 +3,7 @@ import "server-only";
 /** Select estritamente administrativo — NUNCA lê motivoConsulta, resumoMedico, evolução, documentos ou CPF cifrado/hash. */
 export const SELECT_CONSULTA_CAPTADOR = {
   id: true,
+  captadorId: true,
   dataInicio: true,
   status: true,
   pago: true,
@@ -26,6 +27,6 @@ export const SELECT_CONSULTA_CAPTADOR = {
       ultimoAcessoEm: true,
     },
   },
-  comissoesCaptador: { select: { valorCentavos: true, status: true } },
+  comissoesCaptador: { select: { captadorId: true, valorCentavos: true, status: true } },
 } as const;
 

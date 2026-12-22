@@ -180,6 +180,19 @@ describe("whitelist LGPD das respostas do captador", () => {
     );
   });
 
+  test("comissão da consulta paga vem do registro: estornada, sem registro ou de outro captador = 0", () => {
+    const base = {
+      id: "c1", captadorId: "a", dataInicio: new Date("2027-01-05T12:00:00Z"), status: "confirmada", pago: true, valor: 200,
+      especialidade: "Clínica geral", medico: { id: "m", nome: "Dra. Ana", perfilMedico: null },
+      pacienteSemConta: null, vinculoCaptador: null, acessoConsulta: null,
+    };
+    const prevista = (captadorId: string, status: string) =>
+      serializarConsultaCaptador({ ...base, comissoesCaptador: [{ captadorId, valorCentavos: 1500, status }] }).comissaoPrevistaCentavos;
+    expect([prevista("a", "confirmada"), prevista("a", "estornada"), prevista("b", "confirmada")]).toEqual([1500, 0, 0]);
+    expect(serializarConsultaCaptador(base).comissaoPrevistaCentavos).toBe(0);
+    expect(serializarConsultaCaptador({ ...base, pago: false }).comissaoPrevistaCentavos).toBe(1500);
+  });
+
   test("detector encontra campos proibidos aninhados", () => {
     expect(encontrarCamposProibidos({ a: [{ cpfCifrado: "x" }], motivoConsulta: "y" }).sort()).toEqual(
       ["a[0].cpfCifrado", "motivoConsulta"].sort(),
